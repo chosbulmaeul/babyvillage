@@ -807,7 +807,7 @@ $('bDecor').onclick = () => {
 };
 // 놓기 모드: 미리보기를 보면서 바닥을 눌러 위치를 고르고, 돌리고, 확정해요
 let placing = null, editing = null;
-const rotSnap = r => Math.round(r / (Math.PI / 4)) * (Math.PI / 4);
+const TAU = Math.PI * 2, normRot = r => ((r % TAU) + TAU) % TAU, rotSnap = r => normRot(Math.round(r / (Math.PI / 4)) * (Math.PI / 4));
 function spotBase(spot) { return spot.room ? ROOM : spot.rec.pos; }
 function clampLocal(spot, lx, lz) {
   if (spot.room) return [Math.max(-RW + .6, Math.min(RW - .6, lx)), Math.max(-RD + .6, Math.min(RD - .6, lz))];
@@ -834,7 +834,7 @@ function startPlace(kind, spot, moving) {
   bar(`${ITEMS[kind].n}: 바닥을 눌러 놓을 곳을 고르세요`, [['↺', () => turnGhost(-1)], ['↻', () => turnGhost(1)], ['여기에 놓기', confirmPlace, 'go'], ['취소', cancelPlace]]);
 }
 function moveGhost(wx, wz) { if (!placing) return; const base = spotBase(placing.spot); [placing.lx, placing.lz] = clampLocal(placing.spot, wx - base.x, wz - base.z); placing.ghost.position.set(base.x + placing.lx, 0, base.z + placing.lz); }
-function turnGhost(dir) { if (!placing) return; placing.rot += dir * Math.PI / 4; placing.ghost.rotation.y = placing.rot; }
+function turnGhost(dir) { if (!placing) return; placing.rot = normRot(placing.rot + dir * Math.PI / 4); placing.ghost.rotation.y = placing.rot; }
 function cancelPlace() { if (!placing) return; scene.remove(placing.ghost); if (placing.moving) { placing.moving.g.visible = true; if (placing.moving.el) placing.moving.el.style.visibility = ''; } placing = null; hideBar(); }
 async function confirmPlace() {
   if (!placing) return; const P = placing; placing = null; scene.remove(P.ghost); hideBar();
@@ -871,7 +871,7 @@ function pickItem() {
   editing.sel = obj; obj.g.scale.setScalar(1.15);
   bar(`${ITEMS[obj.row.kind].n}${josa(ITEMS[obj.row.kind].n, '을', '를')} 골랐어요`, [
     ['옮기기', () => { const sp = editing.spot; editing.sel.g.scale.setScalar(1); editing = null; startPlace(obj.row.kind, sp, obj); }, 'go'],
-    ['↻ 돌리기', async () => { const r0 = obj.row.rot || 0, r1 = r0 + Math.PI / 4; obj.row.rot = r1; obj.g.rotation.y = r1; const { error } = await sb.from('bv_gifts').update({ rot: r1 }).eq('id', obj.row.id); if (error) { obj.row.rot = r0; obj.g.rotation.y = r0; toast('돌리지 못했어요'); } else broadcast('gift', { h: spot.rec.data.id }); }],
+    ['↻ 돌리기', async () => { const r0 = obj.row.rot || 0, r1 = normRot(r0 + Math.PI / 4); obj.row.rot = r1; obj.g.rotation.y = r1; const { error } = await sb.from('bv_gifts').update({ rot: r1 }).eq('id', obj.row.id); if (error) { obj.row.rot = r0; obj.g.rotation.y = r0; toast('돌리지 못했어요'); } else broadcast('gift', { h: spot.rec.data.id }); }],
     ['치우기', async () => { const { error } = await sb.from('bv_gifts').delete().eq('id', obj.row.id); if (error) { toast('치우지 못했어요'); return; } dropItemObj(obj); const i = arr.indexOf(obj); if (i >= 0) arr.splice(i, 1); editing.sel = null; toast(`${ITEMS[obj.row.kind].n}${josa(ITEMS[obj.row.kind].n, '을', '를')} 치웠어요`); broadcast('gift', { h: spot.rec.data.id }); bar('옮기거나 치울 물건을 눌러 주세요', [['다 했어요', endEdit]]); }],
     ['다 했어요', endEdit]
   ]);
