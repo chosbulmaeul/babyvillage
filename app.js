@@ -754,7 +754,7 @@ function goHouse(rec, msg) {
   if (msg) toast(msg);
 }
 function goPlaza() {
-  fadeTo(async () => { leaveRoomNow(); zone = 'plaza'; resetMove(); me.g.position.set(PLAZA.x, 0, PLAZA.z + PLAZA.r - 12); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); joinChannel('bv-plaza'); toast(me.riding ? '모두의 광장이에요. 자전거로 둘러보세요' : '모두의 광장이에요. 넓으니까 자전거를 타 보세요', 3200); });
+  fadeTo(async () => { leaveRoomNow(); zone = 'plaza'; resetMove(); me.g.position.set(PLAZA.x, 0, PLAZA.z + PLAZA.r - 26); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); joinChannel('bv-plaza'); toast(me.riding ? '모두의 광장이에요. 자전거로 둘러보세요' : '모두의 광장이에요. 넓으니까 자전거를 타 보세요', 3200); });
 }
 function leavePlaza() {
   fadeTo(async () => { zone = 'village'; resetMove(); me.g.position.set(GATE.x, 0, GATE.z - 3); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); joinChannel('bv-' + village); });
