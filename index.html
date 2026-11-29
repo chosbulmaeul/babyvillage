@@ -7,9 +7,9 @@
 <meta name="description" content="예정일이 같은 해 아기들의 집이 모인 3D 동네. 가족이 놀러 와 아기 방에 선물과 편지를 남겨요.">
 <meta property="og:title" content="아기별 마을">
 <meta property="og:description" content="우리 아기 집에 놀러 와서 선물 하나 놓아 주세요">
-<meta property="og:image" content="img/og.png">
+<meta property="og:image" content="https://babyvillage.netlify.app/img/og.png">
 <meta property="og:type" content="website">
-<meta name="theme-color" content="#bfe3f2">
+<meta name="theme-color" content="#8fb9cc">
 <link rel="icon" href="img/icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -18,28 +18,28 @@
 <canvas id="c" aria-label="아기별 마을 3D 동네"></canvas>
 <div id="labels"></div>
 
-<!-- 화면 위: 우리 집 카드 -->
 <div class="top" id="hud" hidden>
   <button class="card" id="houseCard" type="button"><h1 id="cardTitle">2027년생 마을</h1><p id="cardLine"></p><p id="cardSize" class="size" hidden></p></button>
-  <button class="pill" id="bLanes" type="button">골목 지도</button>
+  <button class="pill" id="bLanes" type="button">지도</button>
 </div>
 <form id="say" autocomplete="off" hidden><input id="sayIn" maxlength="40" placeholder="한마디" aria-label="한마디 하기"><button>말하기</button></form>
 <div id="joy" aria-label="움직이기" hidden><div id="knob"></div></div>
 <button id="act" type="button" hidden></button>
 <div class="emo" id="emo" hidden>
-  <button type="button" data-e="wave">손 흔들기</button><button type="button" data-e="jump">깡충 뛰기</button><button type="button" data-e="heart">하트 날리기</button><button type="button" data-e="dance">춤추기</button>
+  <button type="button" data-e="wave">손 흔들기</button><button type="button" data-e="jump">깡충 뛰기</button><button type="button" data-e="heart">하트 날리기</button><button type="button" data-e="dance">춤추기</button><button type="button" id="bLook">내 모습 바꾸기</button>
 </div>
 <div class="dock" id="dock" hidden>
   <button type="button" id="bGift"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8C10 4 6 4 7 7s5 1 5 1 4 2 5-1-3-3-5 1"/></svg>선물</button>
+  <button type="button" id="bDecor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 22V12M12 12c0-4 3-7 7-7 0 4-3 7-7 7zM12 14c0-3-2.5-5.5-6-5.5 0 3 2.5 5.5 6 5.5z"/></svg>꾸미기</button>
   <button type="button" id="bMail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>편지</button>
   <button type="button" id="bEmo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>표현</button>
+  <button type="button" id="bPlaza"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4M9 21h6M4 7l3-3M20 7l-3-3"/></svg><span id="bPlazaT">광장</span></button>
   <button type="button" id="bHome"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span id="bHomeT">우리 집</span></button>
 </div>
 
-<!-- 첫 화면 -->
 <section class="screen" id="intro" hidden>
   <div class="panel">
-    <div class="hero" aria-hidden="true"><svg viewBox="0 0 220 120"><ellipse cx="110" cy="112" rx="100" ry="8" fill="#8fc77a"/><rect x="72" y="62" width="76" height="48" rx="6" fill="#fff0e2"/><path d="M50 66 Q110 -6 170 66 Z" fill="#f08e75"/><circle cx="92" cy="40" r="6" fill="#fff8ee"/><circle cx="126" cy="32" r="7" fill="#fff8ee"/><circle cx="146" cy="52" r="5" fill="#fff8ee"/><rect x="101" y="80" width="18" height="30" rx="3" fill="#a7714e"/><rect x="80" y="76" width="13" height="13" fill="#ffe6a8"/><rect x="127" y="76" width="13" height="13" fill="#ffe6a8"/><path d="M186 22 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z" fill="#ffd58a"/><path d="M30 34 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z" fill="#ffd58a"/></svg></div>
+    <div class="hero" aria-hidden="true"><svg viewBox="0 0 220 120"><ellipse cx="110" cy="112" rx="100" ry="8" fill="#7fb36b"/><rect x="72" y="62" width="76" height="48" rx="6" fill="#fbe9d8"/><path d="M50 66 Q110 -6 170 66 Z" fill="#e2826b"/><circle cx="92" cy="40" r="6" fill="#fbefe2"/><circle cx="126" cy="32" r="7" fill="#fbefe2"/><circle cx="146" cy="52" r="5" fill="#fbefe2"/><rect x="101" y="80" width="18" height="30" rx="3" fill="#9a6748"/><rect x="80" y="76" width="13" height="13" fill="#f6d896"/><rect x="127" y="76" width="13" height="13" fill="#f6d896"/><path d="M186 22 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z" fill="#f2c46d"/><path d="M30 34 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z" fill="#f2c46d"/></svg></div>
     <h1>아기별 마을</h1>
     <p class="lead">예정일이 같은 해 아기들의 집이 한 동네에 모여요.<br>가족이 놀러 와 걷고, 아기 방에 선물과 편지를 남겨요.</p>
     <button class="primary" type="button" id="goMake">우리 아기 집 짓기</button>
@@ -54,12 +54,13 @@
     <label>출산 예정일<input id="mDue" type="date" required></label>
     <div class="lbl">집 모양</div>
     <div class="choices" id="mStyle">
-      <button type="button" data-v="mushroom" aria-pressed="true"><i style="background:#f08e75"></i>버섯집</button>
-      <button type="button" data-v="cloud" aria-pressed="false"><i style="background:#e7ecff"></i>구름집</button>
-      <button type="button" data-v="star" aria-pressed="false"><i style="background:#7a8ad8"></i>별집</button>
-      <button type="button" data-v="forest" aria-pressed="false"><i style="background:#5f9a6a"></i>숲속집</button>
+      <button type="button" data-v="mushroom" aria-pressed="true"><i style="background:#e2826b"></i>버섯집</button>
+      <button type="button" data-v="cloud" aria-pressed="false"><i style="background:#dfe4f4"></i>구름집</button>
+      <button type="button" data-v="star" aria-pressed="false"><i style="background:#7482c8"></i>별집</button>
+      <button type="button" data-v="forest" aria-pressed="false"><i style="background:#5a8f64"></i>숲속집</button>
     </div>
     <label>내 이름표<input id="mName" maxlength="12" placeholder="콩이 엄마"></label>
+    <div class="lookpick" data-for="make"></div>
     <p class="fine" id="makeLane"></p>
     <button class="primary" id="makeBtn">집 짓기</button>
     <button class="ghost" type="button" data-back>뒤로</button>
@@ -73,20 +74,28 @@
     <h2 id="jTitle">초대받았어요</h2>
     <p class="lead" id="jLine"></p>
     <label>내 이름표<input id="jName" maxlength="12" placeholder="외할머니" required></label>
-    <div class="lbl">내 옷 색</div>
-    <div class="swatches" id="jLook"></div>
+    <div class="lookpick" data-for="join"></div>
     <button class="primary" id="joinBtn">놀러 가기</button>
-    <p class="fine">로그인 없이 들어가요. 가족만 아기 방과 편지를 볼 수 있어요.</p>
+    <p class="fine">로그인 없이 들어가요. 가족만 집 안과 편지를 볼 수 있어요.</p>
   </form>
 </section>
 
 <section class="screen" id="loading"><p>마을로 가는 중…</p></section>
 
-<!-- 시트들 -->
 <div class="sheet" id="sheetGift" hidden>
   <header><h2 id="giftTitle">선물 놓기</h2><button class="x" type="button" data-close>닫기</button></header>
-  <p class="sub" id="giftSub">고르면 내 캐릭터 앞에 놓여요.</p>
+  <p class="sub" id="giftSub">고르면 내 캐릭터 앞에 놓이고 이름표가 붙어요.</p>
   <div class="gifts" id="giftList"></div>
+</div>
+<div class="sheet" id="sheetDecor" hidden>
+  <header><h2 id="decorTitle">꾸미기</h2><button class="x" type="button" data-close>닫기</button></header>
+  <p class="sub" id="decorSub">고르면 내 캐릭터 앞에 놓여요. 가족 누구나 놓고 치울 수 있어요.</p>
+  <div class="gifts" id="decorList"></div>
+  <div id="interiorBox" hidden>
+    <div class="lbl">벽지</div><div class="swatches" id="wallList"></div>
+    <div class="lbl" style="margin-top:10px">바닥</div><div class="swatches" id="floorList"></div>
+  </div>
+  <button class="ghost" type="button" id="removeNear">내 앞에 있는 물건 치우기</button>
 </div>
 <div class="sheet" id="sheetMail" hidden>
   <header><h2 id="mailTitle">우편함</h2><button class="x" type="button" data-close>닫기</button></header>
@@ -104,12 +113,23 @@
   <div class="row"><button class="primary" type="button" id="copyLink">링크 복사</button><button class="ghost" type="button" id="nativeShare" hidden>보내기</button></div>
   <hr>
   <button class="ghost small" type="button" id="closeHouse">집 잠시 닫기</button>
-  <p class="fine" id="closeNote">마을에서 집이 보이지 않고 초대 링크도 멈춰요. 언제든 다시 열 수 있어요.</p>
+  <p class="fine">마을에서 집이 보이지 않고 초대 링크도 멈춰요. 언제든 다시 열 수 있어요.</p>
 </div>
 <div class="sheet" id="sheetLanes" hidden>
-  <header><h2 id="lanesTitle">골목 지도</h2><button class="x" type="button" data-close>닫기</button></header>
+  <header><h2 id="lanesTitle">지도</h2><button class="x" type="button" data-close>닫기</button></header>
+  <button class="primary" type="button" id="goPlazaMap">모두의 광장으로 가기</button>
   <p class="sub">같은 달에 태어날 아기들이 한 골목에 살아요. 누르면 그 골목으로 가요.</p>
   <div class="lanes" id="laneList"></div>
+</div>
+<div class="sheet" id="sheetLook" hidden>
+  <header><h2>내 모습 바꾸기</h2><button class="x" type="button" data-close>닫기</button></header>
+  <div class="lookpick" data-for="edit"></div>
+  <button class="primary" type="button" id="saveLook">이 모습으로 하기</button>
+</div>
+<div class="sheet" id="sheetShop" hidden>
+  <header><h2 id="shopTitle">가게</h2><button class="x" type="button" data-close>닫기</button></header>
+  <p class="sub" id="shopText"></p>
+  <p class="fine">입점 문의는 광장 안내소로 남겨 주세요.</p>
 </div>
 
 <div id="toast" role="status"></div>
