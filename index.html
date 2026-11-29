@@ -20,11 +20,13 @@
 
 <div class="top" id="hud" hidden>
   <button class="card" id="houseCard" type="button"><h1 id="cardTitle">2027년생 마을</h1><p id="cardLine"></p><p id="cardSize" class="size" hidden></p></button>
-  <button class="pill" id="bLanes" type="button">지도</button>
+  <button class="pill" id="bLanes" type="button">마을 안내</button>
 </div>
 <form id="say" autocomplete="off" hidden><input id="sayIn" maxlength="40" placeholder="한마디" aria-label="한마디 하기"><button>말하기</button></form>
 <div id="joy" aria-label="움직이기" hidden><div id="knob"></div></div>
 <button id="act" type="button" hidden></button>
+<button id="bikeBtn" type="button" aria-pressed="false" hidden>자전거 타기</button>
+<div id="placeBar" hidden><p id="placeHint"></p><div id="placeBtns"></div></div>
 <div class="emo" id="emo" hidden>
   <button type="button" data-e="wave">손 흔들기</button><button type="button" data-e="jump">깡충 뛰기</button><button type="button" data-e="heart">하트 날리기</button><button type="button" data-e="dance">춤추기</button><button type="button" id="bLook">내 모습 바꾸기</button>
 </div>
@@ -95,7 +97,7 @@
     <div class="lbl">벽지</div><div class="swatches" id="wallList"></div>
     <div class="lbl" style="margin-top:10px">바닥</div><div class="swatches" id="floorList"></div>
   </div>
-  <button class="ghost" type="button" id="removeNear">내 앞에 있는 물건 치우기</button>
+  <button class="ghost" type="button" id="editItems">놓인 물건 옮기기 · 돌리기 · 치우기</button>
 </div>
 <div class="sheet" id="sheetMail" hidden>
   <header><h2 id="mailTitle">우편함</h2><button class="x" type="button" data-close>닫기</button></header>
@@ -116,10 +118,11 @@
   <p class="fine">마을에서 집이 보이지 않고 초대 링크도 멈춰요. 언제든 다시 열 수 있어요.</p>
 </div>
 <div class="sheet" id="sheetLanes" hidden>
-  <header><h2 id="lanesTitle">지도</h2><button class="x" type="button" data-close>닫기</button></header>
+  <header><h2 id="lanesTitle">마을 안내</h2><button class="x" type="button" data-close>닫기</button></header>
+  <p class="sub">지도에서 가고 싶은 곳을 누르면 바로 가요.</p>
+  <canvas id="mapC" width="680" height="680" aria-label="지도"></canvas>
   <button class="primary" type="button" id="goPlazaMap">모두의 광장으로 가기</button>
-  <p class="sub">같은 달에 태어날 아기들이 한 골목에 살아요. 누르면 그 골목으로 가요.</p>
-  <div class="lanes" id="laneList"></div>
+  <div id="laneBox"><p class="sub">같은 달에 태어날 아기들이 한 골목에 살아요.</p><div class="lanes" id="laneList"></div></div>
 </div>
 <div class="sheet" id="sheetLook" hidden>
   <header><h2>내 모습 바꾸기</h2><button class="x" type="button" data-close>닫기</button></header>

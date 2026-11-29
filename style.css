@@ -108,3 +108,12 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 .chips button[aria-pressed=true]{border-color:var(--night);background:var(--night);color:var(--paper)}
 .lookprev{display:block;width:120px;height:140px;margin:0 auto;border-radius:18px;background:#e8eef0}
 .gifts .tag{font-size:11px;color:var(--muted)}
+
+#mapC{width:100%;height:auto;aspect-ratio:1;border-radius:18px;display:block;cursor:pointer;touch-action:manipulation}
+#bikeBtn{position:fixed;left:max(18px,env(safe-area-inset-left,0px));bottom:calc(142px + env(safe-area-inset-bottom,0px));border:0;border-radius:999px;background:rgba(255,248,238,.96);font:14px var(--font-body);padding:10px 14px;cursor:pointer;box-shadow:0 4px 12px rgba(58,47,69,.15)}
+#bikeBtn[aria-pressed=true]{background:var(--night);color:var(--paper)}
+#placeBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom,0px));width:min(94vw,440px);background:rgba(255,248,238,.97);border-radius:18px;padding:10px 12px;box-shadow:0 8px 24px rgba(58,47,69,.2);display:grid;gap:8px;z-index:5}
+#placeHint{margin:0;font-size:14px;text-align:center}
+#placeBtns{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+#placeBtns button{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:9px 12px;font:14px var(--font-body);cursor:pointer;min-width:44px}
+#placeBtns button.go{background:var(--night);color:var(--paper);border-color:var(--night);font-family:var(--font-display);font-size:15px}
