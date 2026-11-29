@@ -1,0 +1,13 @@
+[build]
+  publish = "."
+  command = ""
+
+# three.js와 사진은 잘 안 바뀌니 브라우저에 오래 저장 (다시 올 때 빠르게, 전송량 절약)
+[[headers]]
+  for = "/vendor/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+[[headers]]
+  for = "/img/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
