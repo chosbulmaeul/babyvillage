@@ -5,7 +5,7 @@
 
 - 화면: `index.html`, `style.css`, `app.js` (three.js r128, supabase-js 2.45.4)
 - DB: `supabase/schema.sql` (촛불 마을과 같은 Supabase 프로젝트, `bv_` 테이블)
-- 배포: Netlify (main 브랜치 자동 배포)
+- 배포: Cloudflare Pages (main 브랜치 자동 배포) → https://babyvillage.pages.dev
 
 ## 구조
 - 마을 = 예정일의 해, 골목 = 예정일의 달, 번지 = 골목 안 순서 (`bv_create_house`가 정해요)
