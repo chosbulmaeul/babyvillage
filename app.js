@@ -4464,6 +4464,7 @@ $('tourAgain').onclick = () => { closeSheets(); showTour(true); };
 $('newsAgain').onclick = () => { closeSheets(); if (!mainRec() || !myHouses.has(mainRec().data.id)) { toast('우리 아기 집이 있으면 소식을 받아요'); return; } dailyNews(true); };
 $('installBtn').onclick = () => { closeSheets(); installApp(); };
 $('inqBtn').onclick = () => { closeSheets(); openInquiry('마을 안내'); };
+$('myDataBtn').onclick = () => { closeSheets(); openMyData(); };
 setInterval(() => { if (zone === 'village' && myHouses && myHouses.size && $('memView').hidden && !document.querySelector('.bpop') && !document.querySelector('.sheet:not([hidden])')) { try { if (localStorage.getItem('bv_tour') === '1') return; } catch { return; } showTour(); } }, 3000);
 /* ---------- 다시 올 이유: 주수별 아기 소식 · 가족이 남긴 새 소식 · 태어난 뒤 이어지기 · 앱처럼 설치 ---------- */
 // 주수별 이야기 (일반적인 정보예요. 아기마다 조금씩 달라요)
@@ -4530,6 +4531,35 @@ function installApp() {
   popup('install', `<header><b>📲 홈 화면에 콩알집 추가하기</b><button type="button" data-x>닫기</button></header><div class="news"><p>홈 화면 아이콘을 눌러 바로 들어올 수 있어요.</p>${kakao ? '<p><b>카톡 안에서 열었다면</b> 오른쪽 아래 <b>⋯ → 다른 브라우저로 열기</b>(사파리)를 먼저 눌러 주세요.</p>' : ''}${ios ? '<p><b>아이폰 사파리</b>: 아래쪽 <b>공유 버튼(□↑)</b> → <b>홈 화면에 추가</b></p>' : '<p><b>안드로이드 크롬·삼성 인터넷</b>: 오른쪽 위 <b>⋮</b> 또는 아래 <b>≡</b> → <b>홈 화면에 추가</b> (또는 <b>앱 설치</b>)</p>'}</div>`);
 }
 
+/* ---------- 내 정보 관리: 집 지우기 · 나가기 · 내 기록 모두 지우기 ---------- */
+async function wipeStorageFolder(houseId) {
+  const B = sb.storage.from('bv-photos'); for (let k = 0; k < 20; k++) { const { data } = await B.list(houseId, { limit: 100 }); if (!data || !data.length) break; const paths = data.filter(f => f.name).map(f => `${houseId}/${f.name}`); if (!paths.length) break; const { error } = await B.remove(paths); if (error) break; }
+}
+async function deleteHouseFully(id) { await wipeStorageFolder(id); const { error } = await sb.rpc('bv_delete_house', { p_house: id }); if (error) throw error; }
+function openMyData() {
+  if (!sb || !myUid) { toast('잠시 후 다시 눌러 주세요'); return; }
+  const rows = [...myHouses.entries()].map(([id, m]) => { const r = houses.get(id), nick = r ? r.data.nick : '우리 아기'; return m.is_mom ? `<button type="button" data-del="${id}" data-nick="${clean(nick)}">🗑 ${clean(nick)}네 집과 모든 기록 지우기</button>` : `<button type="button" data-leave="${id}">🚪 ${clean(nick)}네 집에서 나가기</button>`; }).join('');
+  const ov = popup('mydata', `<header><b>⚙️ 내 정보 관리</b><button type="button" data-x>닫기</button></header><p class="sub">지운 기록은 되돌릴 수 없어요. 소중한 사진은 먼저 휴대폰에 저장해 두세요.</p><div class="menu">${rows || '<p class="sub">아직 들어간 집이 없어요.</p>'}<button type="button" id="delMe">🧹 내 기록 모두 지우고 그만 쓰기</button></div><p class="sub" style="font-size:12px">개인정보 관련 문의: designlabs@kakao.com · <a href="legal/privacy.html" target="_blank" rel="noopener">개인정보처리방침</a></p>`);
+  const sure = (b, text) => { if (b.dataset.sure) return true; b.dataset.sure = '1'; b.dataset.orig = b.textContent; b.textContent = text; b.style.borderColor = '#e2423a'; b.style.color = '#c0303a'; return false; };
+  ov.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    if (!sure(b, `정말 지울까요? 사진·편지·대화가 모두 사라지고 되돌릴 수 없어요. 한 번 더 누르면 지워요`)) return;
+    b.disabled = true; b.textContent = '지우는 중…'; try { await deleteHouseFully(b.dataset.del); toast(`${b.dataset.nick}네 집을 지웠어요`, 3000); setTimeout(() => location.replace(location.pathname), 1200); } catch (er) { b.disabled = false; b.textContent = b.dataset.orig; b.dataset.sure = ''; toast(errText(er, '지우지 못했어요')); } });
+  ov.querySelectorAll('[data-leave]').forEach(b => b.onclick = async () => {
+    if (!sure(b, '정말 나갈까요? 한 번 더 누르면 나가요')) return;
+    const { error } = await sb.rpc('bv_leave_house', { p_house: b.dataset.leave }); if (error) { toast(errText(error, '나가지 못했어요')); return; } toast('집에서 나왔어요'); setTimeout(() => location.replace(location.pathname), 1000); });
+  ov.querySelector('#delMe').onclick = async e => {
+    const b = e.target; if (!sure(b, '정말 모두 지울까요? 내가 만든 집, 올린 사진, 쓴 글, 대화가 모두 사라져요. 한 번 더 누르면 지워요')) return;
+    b.disabled = true; b.textContent = '지우는 중…';
+    try {
+      for (const [id, m] of myHouses) if (m.is_mom) await deleteHouseFully(id);
+      const B = sb.storage.from('bv-photos');
+      for (const t of ['bv_album', 'bv_photos']) { const { data } = await sb.from(t).select('path').eq('owner', myUid).limit(1000); const ps = (data || []).map(r => r.path).filter(Boolean); for (let i = 0; i < ps.length; i += 100) await B.remove(ps.slice(i, i + 100)); }
+      const { error } = await sb.rpc('bv_delete_me'); if (error) throw error;
+      try { await sb.auth.signOut(); } catch { } try { Object.keys(localStorage).filter(k => /^(bv|sb-)/i.test(k)).forEach(k => localStorage.removeItem(k)); } catch { }
+      b.textContent = '모두 지웠어요. 그동안 고마웠어요 💛'; setTimeout(() => location.replace(location.pathname), 1800);
+    } catch (er) { b.disabled = false; b.textContent = b.dataset.orig; b.dataset.sure = ''; toast(errText(er, '지우지 못했어요. designlabs@kakao.com 으로 알려 주세요'), 4000); }
+  };
+}
 /* ---------- 마을 안내 지도: 눌러서 바로 이동 ---------- */
 let mapTf = null, mapPlace = 0;
 function drawMap() {
