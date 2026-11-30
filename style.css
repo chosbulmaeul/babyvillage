@@ -338,3 +338,4 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 .sheet h2{overflow-wrap:anywhere;min-width:0}
 .chat .m{max-width:86%}
 .free{margin:2px 0 4px;text-align:center;font:15px var(--font-display);color:#c0607a;background:#fff0f3;border-radius:999px;padding:7px 12px}
+.lrow .lnk{font-size:13px;color:var(--muted);padding:8px 6px;align-self:center}
