@@ -268,3 +268,6 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 .bpop .wish small{grid-column:1;color:#8a8494;font-size:11px}
 .bpop .wish button{grid-column:2;grid-row:1/span 2}
 #reefOut{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 64px);z-index:40;border:0;border-radius:999px;background:#ffe14d;color:#2b2a3a;padding:9px 18px;font:15px "Jua",sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.2);cursor:pointer}
+.bpop .floors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bpop .floors button{border:1.5px solid #d8b25a;background:#fff;border-radius:14px;padding:12px 4px;font:16px "Jua",sans-serif;color:#2b2a3a;cursor:pointer}
+.bpop .floors button:disabled{background:#2f4a8a;color:#fff;border-color:#2f4a8a}
