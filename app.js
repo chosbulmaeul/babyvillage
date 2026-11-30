@@ -4381,7 +4381,28 @@ function openSheet(id) { closeSheets(); $(id).hidden = false; $('emo').hidden = 
 function closeSheets() { document.querySelectorAll('.sheet').forEach(s => s.hidden = true); momLeave(); wOpen = null; }
 const sheetsClosed = () => [...document.querySelectorAll('.sheet')].every(s => s.hidden);
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheets);
-const itemButtons = cat => Object.entries(ITEMS).filter(([, v]) => v.cat === cat).map(([k, v]) => `<button type="button" data-g="${k}"><i style="background:${v.c}"></i>${v.n}</button>`).join('');
+const itemButtons = cat => Object.entries(ITEMS).filter(([, v]) => v.cat === cat).map(([k, v]) => `<button type="button" data-g="${k}"><i class="th" data-th="${k}" style="background-color:${v.c}"></i>${v.n}</button>`).join('');
+/* ---------- 물건 미리보기 그림: 실제 3D 모양을 작은 사진으로 찍어서 버튼에 보여줘요 ---------- */
+const THUMB = { cache: new Map(), q: [], busy: false, r: null, sc: null, cam: null, idle: 0 };
+function fillThumbs(root) {
+  (root || document).querySelectorAll('i.th[data-th]').forEach(el => { const k = el.dataset.th; let u = THUMB.cache.get(k); if (!u) { try { u = localStorage.getItem('bv_th1_' + k); if (u) THUMB.cache.set(k, u); } catch { } } if (u) { el.style.backgroundImage = `url(${u})`; el.classList.add('ok'); } else if (!THUMB.q.includes(k)) THUMB.q.push(k); });
+  if (!THUMB.busy && THUMB.q.length) thumbNext();
+}
+async function thumbNext() {
+  const k = THUMB.q.shift(); if (!k) { THUMB.busy = false; clearTimeout(THUMB.idle); THUMB.idle = setTimeout(() => { if (!THUMB.busy && THUMB.r) { THUMB.r.dispose(); THUMB.r.forceContextLoss(); THUMB.r = null; } }, 20000); return; }
+  THUMB.busy = true;
+  try {
+    if (!THUMB.r) { THUMB.r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); THUMB.r.setPixelRatio(1); THUMB.r.setSize(128, 128); THUMB.r.outputEncoding = renderer.outputEncoding; THUMB.r.toneMapping = renderer.toneMapping;
+      THUMB.sc = new THREE.Scene(); THUMB.sc.add(new THREE.HemisphereLight('#ffffff', '#c9b8a8', .95)); const dl = new THREE.DirectionalLight('#fff4e6', .8); dl.position.set(3, 5, 4); THUMB.sc.add(dl); THUMB.cam = new THREE.PerspectiveCamera(30, 1, .05, 100); }
+    const g = itemMesh(k); if (KK_ITEMS[k]) await kkLoad(KK_ITEMS[k][0]).catch(() => { }); await new Promise(r => setTimeout(r, 0));
+    g.rotation.y = .6; THUMB.sc.add(g); g.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()), R = Math.max(sz.x, sz.y, sz.z) * .62 || 1;
+    const d = R / Math.sin(THREE.MathUtils.degToRad(15)); THUMB.cam.position.set(c.x, c.y + d * .38, c.z + d * .92); THUMB.cam.lookAt(c); THUMB.cam.near = d / 20; THUMB.cam.far = d * 4; THUMB.cam.updateProjectionMatrix();
+    THUMB.r.render(THUMB.sc, THUMB.cam); const url = THUMB.r.domElement.toDataURL('image/webp', .85); THUMB.sc.remove(g); try { localStorage.setItem('bv_th1_' + k, url); } catch { }
+    THUMB.cache.set(k, url); document.querySelectorAll(`i.th[data-th="${k}"]`).forEach(el => { el.style.backgroundImage = `url(${url})`; el.classList.add('ok'); });
+  } catch (e) { }
+  setTimeout(thumbNext, 16);
+}
 $('giftList').innerHTML = itemButtons('gift');
 
 // 놓을 수 있는 곳: 가족인 집의 마당이나 집 안
@@ -4400,14 +4421,14 @@ $('bGift').onclick = () => {
   const spot = needSpot(); if (!spot) return;
   $('giftTitle').textContent = `${spot.rec.data.nick}에게 선물 놓기`;
   $('giftSub').textContent = spot.room ? '집 안 선물은 가족만 볼 수 있어요. 이름표가 붙어요.' : '마당 선물은 지나가는 이웃도 볼 수 있어요. 이름표가 붙어요.';
-  openSheet('sheetGift');
+  openSheet('sheetGift'); fillThumbs($('giftList'));
 };
 $('bDecor').onclick = () => {
   const spot = needSpot(); if (!spot) return;
   $('decorTitle').textContent = spot.room ? `${spot.rec.data.nick}네 집 안 꾸미기` : `${spot.rec.data.nick}네 정원 꾸미기`;
   $('decorList').innerHTML = itemButtons(spot.room ? 'home' : 'garden') + '';
   $('decorList').insertAdjacentHTML('beforeend', `<p class="sub starnote" style="grid-column:1/-1;margin:6px 0 0">🌺 별빛 해변 소품 · 가방에 있는 것</p><div id="bagItems" style="display:contents"><p class="sub" style="grid-column:1/-1">가방을 여는 중…</p></div>`);
-  if (sb && myUid) loadBag().then(bag => { const el = $('bagItems'); if (!el) return; const ks = BEACH_GOODS.filter(k => bag[k] > 0); el.innerHTML = ks.length ? ks.map(k => `<button type="button" data-g="${k}"><i style="background:${ITEMS[k].c}"></i>${ITEMS[k].n} ×${bag[k]}</button>`).join('') : '<p class="sub" style="grid-column:1/-1">가방이 비었어요. 비행기 타고 별빛 해변 가게에서 담아 오세요 ✈</p>'; });
+  if (sb && myUid) loadBag().then(bag => { const el = $('bagItems'); if (!el) return; const ks = BEACH_GOODS.filter(k => bag[k] > 0); el.innerHTML = ks.length ? ks.map(k => `<button type="button" data-g="${k}"><i class="th" data-th="${k}" style="background-color:${ITEMS[k].c}"></i>${ITEMS[k].n} ×${bag[k]}</button>`).join('') : '<p class="sub" style="grid-column:1/-1">가방이 비었어요. 비행기 타고 별빛 해변 가게에서 담아 오세요 ✈</p>'; fillThumbs(el); });
   $('interiorBox').hidden = !spot.room;
   if (spot.room) {
     const h = spot.rec.data;
@@ -4418,7 +4439,7 @@ $('bDecor').onclick = () => {
   { let fb = $('friendAlbumBox'); if (!fb) { fb = document.createElement('div'); fb.id = 'friendAlbumBox'; $('dadBox').after(fb); } const hid = spot.rec.data.id, par = isParent(hid); fb.hidden = !par;
     if (par) { const on = spot.rec.data.friends_album !== false; fb.innerHTML = `<label class="sub" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="faChk" ${on ? 'checked' : ''}> 👋 친구·지인에게도 앨범 사진 보여주기</label>`;
       $('faChk').onchange = async e => { const v = e.target.checked; const { error } = await sb.rpc('bv_set_friends_album', { p_house: hid, p_on: v }); if (error) { toast('바꾸지 못했어요'); e.target.checked = !v; return; } spot.rec.data.friends_album = v; toast(v ? '친구·지인도 앨범을 볼 수 있어요' : '이제 앨범은 가족만 봐요'); }; } }
-  openSheet('sheetDecor');
+  openSheet('sheetDecor'); fillThumbs($('decorList'));
 };
 // 놓기 모드: 미리보기를 보면서 바닥을 눌러 위치를 고르고, 돌리고, 확정해요
 let placing = null, editing = null;
