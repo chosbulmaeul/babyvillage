@@ -3208,7 +3208,7 @@ $('pvRemove').onclick = async () => {
 
 /* ---------- 추억 극장: 아기방 벽 대형 스크린. 액자·앨범 사진과 가족 편지가 흐르고, 크게 보면 오르골 자장가가 나와요 ---------- */
 const MEM = { c: document.createElement('canvas'), slides: [], t: 0, acc: 0, playing: true, rec: null, sparks: [] };
-MEM.c.width = 960; MEM.c.height = 540; MEM.c.id = 'memC';
+MEM.c.width = 960; MEM.c.height = 540; MEM.c.id = 'memC'; MEM.v = document.createElement('canvas'); MEM.v.id = 'memV';
 MEM.tex = new THREE.CanvasTexture(MEM.c);
 for (let i = 0; i < 60; i++) MEM.sparks.push({ x: Math.random(), y: Math.random(), r: .6 + Math.random() * 1.8, s: .2 + Math.random() * .6, ph: Math.random() * 6 });
 // 뒷벽 한가운데 대형 스크린 (들어가자마자 정면에 보여요)
@@ -3227,15 +3227,18 @@ function wrapText(g, text, x, y, maxW, lh) {
   for (const ch of words) { if (ch === '\n') { lines.push(line); line = ''; continue; } const t = line + ch; if (g.measureText(t).width > maxW && line) { lines.push(line); line = ch; } else line = t; }
   if (line) lines.push(line); lines.slice(0, 6).forEach((l, i) => g.fillText(l, x, y + i * lh)); return lines.length;
 }
-function drawSlide(g, s, p, a) {
-  const W = 960, H = 540; g.save(); g.globalAlpha = a;
+function drawSlide(g, s, p, a, W = 960, H = 540, big = false) {
+  g.save(); g.globalAlpha = a;
   if (s.type === 'photo' && s.img) {
     const k = 1.04 + p * .08, iw = s.img.width, ih = s.img.height, sc = Math.max(W / iw, H / ih) * k;
     g.filter = 'blur(18px) brightness(.55)'; g.drawImage(s.img, (W - iw * sc) / 2, (H - ih * sc) / 2, iw * sc, ih * sc); g.filter = 'none';
-    const fit = Math.min((W * .62) / iw, (H * .7) / ih) * (1 + p * .05), dw = iw * fit, dh = ih * fit, dx = W / 2 - dw / 2 + (s.dir || 1) * (p - .5) * 18, dy = H * .44 - dh / 2;
+    if (big) { const pad = 8, capH = s.caption ? 46 : pad, fit = Math.min((W - 24 - pad * 2) / iw, (H - 70 - pad - capH) / ih) * (1 + p * .025), dw = iw * fit, dh = ih * fit, cy = H / 2 + 8 - (capH - pad) / 2;
+      g.save(); g.translate(W / 2, cy); g.fillStyle = '#fbf6ee'; g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 26; g.fillRect(-dw / 2 - pad, -dh / 2 - pad, dw + pad * 2, dh + pad + capH); g.shadowBlur = 0;
+      g.drawImage(s.img, -dw / 2, -dh / 2, dw, dh); if (s.caption) { g.fillStyle = '#5a4a58'; g.textAlign = 'center'; g.font = '26px "Gowun Dodum", "Jua", sans-serif'; g.fillText(s.caption, 0, dh / 2 + 32); } g.restore(); }
+    else { const fit = Math.min((W * .62) / iw, (H * .7) / ih) * (1 + p * .05), dw = iw * fit, dh = ih * fit, dx = W / 2 - dw / 2 + (s.dir || 1) * (p - .5) * 18, dy = H * .44 - dh / 2;
     g.save(); g.translate(dx + dw / 2, dy + dh / 2); g.rotate((s.tilt || 0) * .03); g.fillStyle = '#fbf6ee'; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 24; g.fillRect(-dw / 2 - 12, -dh / 2 - 12, dw + 24, dh + 58); g.shadowBlur = 0;
     g.drawImage(s.img, -dw / 2, -dh / 2, dw, dh);
-    g.fillStyle = '#5a4a58'; g.textAlign = 'center'; g.font = '26px "Gowun Dodum", "Jua", sans-serif'; g.fillText(s.caption || '', 0, dh / 2 + 34); g.restore();
+    g.fillStyle = '#5a4a58'; g.textAlign = 'center'; g.font = '26px "Gowun Dodum", "Jua", sans-serif'; g.fillText(s.caption || '', 0, dh / 2 + 34); g.restore(); }
     if (s.week) { g.fillStyle = 'rgba(255,248,238,.9)'; g.font = '24px "Jua", sans-serif'; g.textAlign = 'left'; g.fillText(`${s.week}주`, 40, 52); }
   } else {
     const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#2b2540'); grd.addColorStop(1, '#6a4a62'); g.fillStyle = grd; g.fillRect(0, 0, W, H);
@@ -3253,16 +3256,17 @@ function memDraw(dt) {
   if (MEM.playing) MEM.t += dt;
   if (music.mode === 'song' && thT.el && thT.el.duration > 0) { SLIDE = Math.min(10, Math.max(5, thT.el.duration / S2.length)); if (music.on && !thT.el.paused) MEM.t = thT.el.currentTime; }
   const total = S2.length * SLIDE, t = MEM.t % total, i = Math.floor(t / SLIDE), p = (t % SLIDE) / SLIDE;
-  g.fillStyle = '#1e1a28'; g.fillRect(0, 0, W, H);
-  drawSlide(g, S2[i], p, 1);
-  const rem = SLIDE - (t % SLIDE); if (rem < FADE) drawSlide(g, S2[(i + 1) % S2.length], 0, 1 - rem / FADE);
-  // 반짝이
-  const tt = performance.now() / 1000; g.fillStyle = '#fff3c8';
-  MEM.sparks.forEach(sp => { const y = (sp.y - tt * sp.s * .03) % 1, yy = (y < 0 ? y + 1 : y) * H; g.globalAlpha = .25 + .35 * Math.abs(Math.sin(tt * 2 + sp.ph)); g.beginPath(); g.arc(sp.x * W, yy, sp.r, 0, 7); g.fill(); });
-  g.globalAlpha = 1;
-  // 진행 표시
-  g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, H - 4, W, 4); g.fillStyle = '#f0c75a'; g.fillRect(0, H - 4, W * (t / total), 4);
-  MEM.tex.needsUpdate = true;
+  const paint = (g, W, H, big) => {
+    g.fillStyle = '#1e1a28'; g.fillRect(0, 0, W, H);
+    drawSlide(g, S2[i], p, 1, W, H, big);
+    const rem = SLIDE - (t % SLIDE); if (rem < FADE) drawSlide(g, S2[(i + 1) % S2.length], 0, 1 - rem / FADE, W, H, big);
+    const tt = performance.now() / 1000; g.fillStyle = '#fff3c8';
+    MEM.sparks.forEach(sp => { const y = (sp.y - tt * sp.s * .03) % 1, yy = (y < 0 ? y + 1 : y) * H; g.globalAlpha = .25 + .35 * Math.abs(Math.sin(tt * 2 + sp.ph)); g.beginPath(); g.arc(sp.x * W, yy, sp.r, 0, 7); g.fill(); });
+    g.globalAlpha = 1;
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, H - 4, W, 4); g.fillStyle = '#f0c75a'; g.fillRect(0, H - 4, W * (t / total), 4);
+  };
+  if (theaterOpen()) { const v = MEM.v, bw = v.clientWidth, bh = v.clientHeight; if (bw > 10 && bh > 10) { const dpr = Math.min(2, window.devicePixelRatio || 1), pw = Math.round(bw * dpr), ph = Math.round(bh * dpr); if (v.width !== pw || v.height !== ph) { v.width = pw; v.height = ph; } const L = bw >= bh ? 960 : 720, k = pw / L, vg = v.getContext('2d'); vg.setTransform(k, 0, 0, k, 0, 0); paint(vg, L, ph / k, true); } }
+  else { paint(g, W, H, false); MEM.tex.needsUpdate = true; }
 }
 async function loadImg(url) { return new Promise(ok => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = url; }); }
 async function memBuild(rec) {
@@ -3389,7 +3393,7 @@ function musicStop() {
   clearInterval(music.timer); music.on = false; if (music.out) { const g = music.out.gain, t = music.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + .6); setTimeout(() => { if (!music.on) g.value = .55; }, 900); } musicLabel(); }
 function openMemory() {
   if (!inRoom) return;
-  $('memBox').prepend(MEM.c); MEM.t = 0; MEM.playing = true; $('memPlay').textContent = '일시정지';
+  $('memBox').prepend(MEM.v); MEM.t = 0; MEM.playing = true; $('memPlay').textContent = '일시정지';
   $('memView').hidden = false; bgmPause(.8); musicStart(true);
   $('memTitle').textContent = `${inRoom.data.nick}${josa(inRoom.data.nick, '를', '를')} 기다린 날들`;
 }
