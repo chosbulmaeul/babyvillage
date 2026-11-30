@@ -1106,7 +1106,7 @@ function trainFrame(dt, zn) {
   makeTrain({ zone: 'zoo', name: '동물원역', ox: ZOO.x, oz: ZOO.z, y: 4.6, color: '#e8b04a', side: 1, stationT: .25, kiosk: [2.6, 55], f: t => { const a = t * Math.PI * 2; return [Math.cos(a) * 62, Math.sin(a) * 62]; } });
 })();
 function trainNear(p) { return TRAINS.find(tr => tr.zone === zone && Math.hypot(p.x - tr.kiosk.x, p.z - tr.kiosk.z) < 2.6); }
-function boardTrain(tr) { stopWalk(); standUp(); if (me.riding) toggleBike(false); me.ride = { type: 'train', tr, car: 1 + Math.floor(Math.random() * 3), loop0: tr.loops || 0 }; camTilt = tr.float ? 2 : .9; toast(tr.float ? '🚂 별빛 하늘기차 출발! 하늘 높이 거리 위를 한 바퀴 돌아요. 화면을 끌어 내려다보세요' : `🚂 ${tr.name} 출발! 한 바퀴 돌고 돌아와요. 화면을 끌어 구경해 보세요`, 3600); }
+function boardTrain(tr) { stopWalk(); standUp(); if (me.riding) toggleBike(false); tr.t = tr.stationT; tr.stop = 2.5; me.ride = { type: 'train', tr, car: 1 + Math.floor(Math.random() * 3), loop0: tr.loops || 0 }; camSnap = true; camTilt = tr.float ? 2 : .9; toast(tr.float ? '🚂 별빛 하늘기차 출발! 하늘 높이 거리 위를 한 바퀴 돌아요. 화면을 끌어 내려다보세요' : `🚂 ${tr.name} 출발! 한 바퀴 돌고 돌아와요. 화면을 끌어 구경해 보세요`, 3600); }
 // 광장 서쪽 끝: 공항 리무진 정류장
 (function buildAirStop() {
   const g = plazaGroup; if (!g) return; const _B = (R, x, y, z, w, h, d, c) => mesh(new THREE.BoxGeometry(w, h, d), M(c), x, y, z, R); const b = new THREE.Group(); _B(b, 0, 2, 0, 12, 3.2, 3, '#e2826b'); _B(b, 0, 2.6, 0, 11.2, 1.1, 3.05, '#2b3a5a'); _B(b, 0, 3.65, 0, 11.8, .1, 2.9, '#f4f1ea');
@@ -3006,8 +3006,12 @@ function buildAqua() {
   { const cv = document.createElement('canvas'); cv.width = 4; cv.height = 256; const x = cv.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#5fc8f0'); gr.addColorStop(.4, '#1f7fb8'); gr.addColorStop(1, '#0a3a6a'); x.fillStyle = gr; x.fillRect(0, 0, 4, 256); const bm = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), fog: false });
     mesh(new THREE.PlaneGeometry(40, 16), bm, 0, 8, -60, T); [-20, 20].forEach(x => mesh(new THREE.PlaneGeometry(40, 16), bm, x, 8, -40, T).rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2); { const c2 = document.createElement('canvas'); c2.width = c2.height = 256; const q = c2.getContext('2d'); const gr = q.createRadialGradient(128, 128, 10, 128, 128, 180); gr.addColorStop(0, '#d8fbff'); gr.addColorStop(1, '#3fb0dc'); q.fillStyle = gr; q.fillRect(0, 0, 256, 256); q.strokeStyle = 'rgba(255,255,255,.55)'; q.lineWidth = 3; for (let k = 0; k < 60; k++) { q.beginPath(); const x0 = Math.random() * 256, y0 = Math.random() * 256; q.moveTo(x0, y0); q.bezierCurveTo(x0 + 20, y0 - 15, x0 + 30, y0 + 15, x0 + 50, y0); q.stroke(); } const tx = new THREE.CanvasTexture(c2); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(3, 3); AQUA.caust = tx; mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ map: tx, side: THREE.DoubleSide, fog: false }), 0, 16, -40, T).rotation.x = Math.PI / 2; } }
   // 관람창 (거대한 아크릴)
-  mesh(new THREE.BoxGeometry(40, 16, .2), new THREE.MeshStandardMaterial({ color: '#7fd0ff', transparent: true, opacity: .14, roughness: .05, depthWrite: false }), 0, 8, -20, g);
-  B(0, 16.2, -20, 40.4, .4, .6, '#0a1a2a'); B(0, .3, -19.6, 40, .6, .6, '#0a1a2a', true);
+  { const gm = new THREE.MeshStandardMaterial({ color: '#7fd0ff', transparent: true, opacity: .14, roughness: .05, depthWrite: false }); mesh(new THREE.BoxGeometry(8, 16, .2), gm, -16, 8, -20, g); mesh(new THREE.BoxGeometry(28, 16, .2), gm, 6, 8, -20, g); mesh(new THREE.BoxGeometry(4, 12.8, .2), gm, -10, 9.6, -20, g); }
+  B(0, 16.2, -20, 40.4, .4, .6, '#0a1a2a'); B(-16, .3, -19.6, 8, .6, .6, '#0a1a2a', true); B(6, .3, -19.6, 28, .6, .6, '#0a1a2a', true);
+  { const ar = mesh(new THREE.TorusGeometry(3.1, .22, 8, 24, Math.PI), neonMat('#4de8ff'), -10, 0, -19.8, g); }
+  // 들어온 문 = 나가는 문 (입구 벽)
+  B(0, 1.6, 9.7, 4.4, 3.2, .2, '#c8a84a'); B(0, 1.5, 9.6, 3.6, 3, .1, new THREE.MeshStandardMaterial({ color: '#bfefff', emissive: '#7fe8ff', emissiveIntensity: .7 }));
+  { const s = signMesh(['🚪 나가는 곳', '아기별 거리로'], 3.4, .9, '#0a2a4a', '#ffe9a8'); s.position.set(0, 3.8, 9.5); s.rotation.y = Math.PI; g.add(s); }
   { const s = signMesh(['🌊 바다의 품 · 메인 수조', '고래상어 · 쥐가오리 · 정어리 떼'], 6, 1, '#0a2a4a', '#7fe8ff'); s.position.set(10, 1.6, -19.2); g.add(s); }
   // 바위 · 산호 · 다시마
   const CC = ['#ff6f91', '#ffa04d', '#ffe14d', '#b77bff', '#5fd6d0', '#ff8fc8'];
