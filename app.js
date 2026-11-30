@@ -429,7 +429,7 @@ function facadeTex(col) {
     quads.forEach(([sx, sz]) => { mesh(new THREE.BoxGeometry(L - 24, .1, L - 24), M('#6f9a5e'), sx * (L / 2 + 12), .05, sz * (L / 2 + 12), g); for (let a = 30; a < L - 4; a += 9) for (let b2 = 30; b2 < L - 4; b2 += 9) spots.push([sx * a + (Math.random() - .5) * 2, sz * b2 + (Math.random() - .5) * 2]); });
     const bodyGeo = new THREE.BoxGeometry(4.2, 3.2, 4.2), roofGeo = new THREE.ConeGeometry(3.4, 2, 4), trunkGeo = new THREE.CylinderGeometry(.2, .3, 1.6, 6), leafGeo = new THREE.IcosahedronGeometry(1.4, 0);
     const wtex = facadeTex('#efe5d5').clone(); wtex.needsUpdate = true; wtex.repeat.set(1, 1); const wemi = winEmi['#efe5d5'].clone(); wemi.needsUpdate = true;
-    const houses2 = spots.filter((_, i) => i % 5 !== 2), trees2 = spots.filter((_, i) => i % 5 === 2);
+    const houses2 = spots.filter((_, i) => i % 3 === 0), trees2 = spots.filter((_, i) => i % 6 === 1);
     const hb = new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({ map: wtex, emissiveMap: wemi, emissive: '#ffffff', emissiveIntensity: 1, roughness: .85 }), houses2.length);
     const hr = new THREE.InstancedMesh(roofGeo, new THREE.MeshStandardMaterial({ roughness: .8 }), houses2.length);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), col = new THREE.Color(), RC = ['#e2826b', '#8fa6dc', '#7482c8', '#5a8f64', '#c99a6a', '#e8a7b6'];
@@ -440,7 +440,7 @@ function facadeTex(col) {
     [hb, hr, tt, tl].forEach(o => { o.castShadow = false; o.receiveShadow = true; g.add(o); });
     // 뒷골목 길과 가로등
     quads.forEach(([sx, sz]) => {
-      for (let a = 25.5; a < L - 4; a += 9) { mesh(new THREE.BoxGeometry(L - 26, .06, 2.4), M('#cdbd9c'), sx * (L / 2 + 13), .07, sz * a, g); mesh(new THREE.BoxGeometry(2.4, .06, L - 26), M('#cdbd9c'), sx * a, .07, sz * (L / 2 + 13), g); }
+      for (let a = 25.5; a < L - 4; a += 9) { mesh(new THREE.BoxGeometry(L - 26, .04, 2.4), M('#cdbd9c'), sx * (L / 2 + 13), .13, sz * a, g); mesh(new THREE.BoxGeometry(2.4, .04, L - 26), M('#cdbd9c'), sx * a, .15, sz * (L / 2 + 13), g); }
       for (let a = 34.5; a < L - 8; a += 18) for (let b2 = 34.5; b2 < L - 8; b2 += 18) { const x = sx * a + .9, z = sz * b2 + .9; mesh(new THREE.CylinderGeometry(.06, .08, 3, 6), M('#4a4450'), x, 1.5, z, g); mesh(new THREE.SphereGeometry(.22, 10, 8), S('#fff0c8', { emissive: '#f6c770', emissiveIntensity: 1 }), x, 3.1, z, g); }
     });
   }
@@ -484,7 +484,7 @@ function facadeTex(col) {
     { const gx = street === 'main' ? sd * 15.5 : cc + 9 * Math.sign(cc), gz = street === 'main' ? cc + 9 * Math.sign(cc) : sd * 15.5;
       if (Math.abs(street === 'main' ? gz : gx) < L - 4) {
         const along = street === 'main', ln = 16;   // 큰길에서 뒷골목 동네로 이어지는 골목길
-        mesh(new THREE.BoxGeometry(along ? ln : 4, .08, along ? 4 : ln), M('#dccdb3'), along ? sd * (SW + ln / 2) : gx, .045, along ? gz : sd * (SW + ln / 2), g);
+        mesh(new THREE.BoxGeometry(along ? ln : 4, .04, along ? 4 : ln), M('#dccdb3'), along ? sd * (SW + ln / 2) : gx, .17, along ? gz : sd * (SW + ln / 2), g);
         for (let t = 0; t <= 8; t++) { const u = SW + 1 + t * (ln - 2) / 8; mesh(new THREE.SphereGeometry(.09, 6, 4), new THREE.MeshBasicMaterial({ color: ['#ffe3a0', '#ffc8d0', '#c8e0ff', '#d8ffd0'][t % 4], toneMapped: false }), along ? sd * u : gx + Math.sin(t) * .8, 4.2 - Math.sin(t / 8 * Math.PI) * .5, along ? gz + Math.sin(t) * .8 : sd * u, g); }
         const gs = signMesh(['골목'], .9, .4, '#3a3048', '#ffe9a8'); gs.position.set(along ? sd * (SW + .6) : gx - 2.4, 2.6, along ? gz - 2.4 : sd * (SW + .6)); gs.rotation.y = along ? (sd > 0 ? -Math.PI / 2 : Math.PI / 2) : (sd > 0 ? Math.PI : 0); g.add(gs);
       } }
@@ -595,7 +595,7 @@ function facadeTex(col) {
     [[0, 30], [0, -30], [0, 66], [0, -66], [30, 0], [-30, 0], [66, 0], [-66, 0], [0, 0], [40, -40]].forEach(([x, z], k) => { const l = new THREE.PointLight(['#ffd6a0', '#ffb8d8', '#b8d8ff'][k % 3], .9, 34, 1.6); l.position.set(x, 7, z); g.add(l); });
   }
   // 떠 있는 풍선
-  g.userData.balloons = []; for (let k = 0; k < 10; k++) { const bl = mesh(new THREE.SphereGeometry(.5, 12, 10), S(bulbC[k % 4].replace('ff', 'e8'), { roughness: .3 }), (Math.random() - .5) * 12, 8 + Math.random() * 6, (Math.random() - .5) * 120, g); bl.scale.set(1, 1.2, 1); g.userData.balloons.push(bl); }
+  g.userData.balloons = []; for (let k = 0; k < 10; k++) { const bl = mesh(new THREE.SphereGeometry(.5, 12, 10), S(bulbC[k % 4].replace('ff', 'e8'), { roughness: .3 }), (Math.random() - .5) * 16, 18 + Math.random() * 8, (Math.random() - .5) * 160, g); bl.scale.set(1, 1.2, 1); g.userData.balloons.push(bl); }
 })();
 const PLAZA_GATE = { x: PLAZA.x, z: PLAZA.z + PLAZA.r - 4 };
 /* ---------- 아기별 거리 놀거리: 관람차 · 회전목마 · 야외 무대 · 포토 부스 · 이름 투표소 · 출산 축하 전광판 · 오늘의 별 · 가족 별자리 ---------- */
