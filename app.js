@@ -14,6 +14,8 @@ const BAD = ['씨발', '시발', '씨팔', '시팔', 'ㅅㅂ', 'ㅆㅂ', '병신
 const BAD_RE = new RegExp(BAD.map(w => [...w].map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s\\d_.~!*-]{0,2}')).join('|'), 'gi');
 const clean = t => String(t || '').replace(BAD_RE, m => '♡'.repeat(Math.min(3, [...m.replace(/[\s\d_.~!*-]/g, '')].length)));
 const errText = (e, d) => (e && /[가-힣]/.test(e.message || '') ? e.message.replace(/^.*?:\s*/, '') : d);
+// 계절 행사: 11/25~1/6 크리스마스 (주소에 ?season=xmas 를 붙이면 미리 볼 수 있어요)
+const SEASON = (() => { const q = new URLSearchParams(location.search).get('season'); if (q !== null) return q; const d = new Date(Date.now() + 9 * 3600e3), m = d.getUTCMonth() + 1, day = d.getUTCDate(); if ((m === 11 && day >= 25) || m === 12 || (m === 1 && day <= 6)) return 'xmas'; return ''; })();
 const josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1); return (c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28) ? a : b; };
 
 /* ---------- Supabase ---------- */
@@ -51,6 +53,7 @@ const sun = new THREE.DirectionalLight('#ffe7c4', .78); sun.castShadow = true; s
 Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 80 }); scene.add(sun, sun.target);
 const matCache = new Map();
 const M = c => { const k = 'f' + c; if (!matCache.has(k)) matCache.set(k, new THREE.MeshStandardMaterial({ color: c, roughness: .9, flatShading: true })); return matCache.get(k); };
+const neonMat = c => { const k = 'n' + c; if (!matCache.has(k)) matCache.set(k, new THREE.MeshBasicMaterial({ color: c, toneMapped: false })); return matCache.get(k); };
 const S = (c, o) => { if (o) return new THREE.MeshStandardMaterial({ color: c, roughness: .75, ...o }); const k = 's' + c; if (!matCache.has(k)) matCache.set(k, new THREE.MeshStandardMaterial({ color: c, roughness: .75 })); return matCache.get(k); };
 const toonGrad = (() => { const t = new THREE.DataTexture(new Uint8Array([110, 185, 255]), 3, 1, THREE.LuminanceFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; })();
 const hairSide = c => { const k = 'h' + c; if (!matCache.has(k)) matCache.set(k, new THREE.MeshToonMaterial({ color: c, gradientMap: toonGrad, side: THREE.DoubleSide })); return matCache.get(k); };
@@ -169,6 +172,36 @@ function buildVillage() {
   scene.add(fl);
 }
 buildVillage();
+/* ---------- 크리스마스: 눈 · 트리 · 눈사람 · 산타 ---------- */
+function xmasTree(x, z, k, parent) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(k); parent.add(g);
+  mesh(new THREE.CylinderGeometry(.35, .45, 1.6, 8), M('#7a5038'), 0, .8, 0, g);
+  [[3.2, 2.6, 2.2], [2.6, 2.4, 3.8], [2, 2.2, 5.3], [1.3, 2, 6.7]].forEach(([r, h, y]) => mesh(new THREE.ConeGeometry(r, h, 10), M('#2f6a45'), 0, y, 0, g));
+  for (let i = 0; i < 46; i++) { const t = i / 46, a = t * 20, r = 3 * (1 - t) + .2, y = 1.6 + t * 6; mesh(new THREE.SphereGeometry(.13, 6, 4), neonMat(['#ffe14d', '#ff5fa2', '#4de8ff', '#ffffff', '#e2423a'][i % 5]), Math.cos(a) * r, y, Math.sin(a) * r, g); }
+  const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? .3 : .7, a = i / 10 * Math.PI * 2 - Math.PI / 2; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+  const st = mesh(new THREE.ExtrudeGeometry(sh, { depth: .2, bevelEnabled: false }), neonMat('#ffe14d'), 0, 8.3, -.1, g); st.rotation.z = Math.PI;
+  [[-1.4, .4, '#e2423a'], [1.2, .9, '#8fa6dc'], [.3, -1.5, '#f0c75a'], [-.5, 1.6, '#8cc4af']].forEach(([a, b, c]) => { mesh(new THREE.BoxGeometry(.7, .55, .7), M(c), a, .28, b, g); mesh(new THREE.BoxGeometry(.72, .12, .2), M('#fbf6ee'), a, .5, b, g); });
+  shadows(g); return g;
+}
+function snowman(x, z, parent, ry = 0) { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; parent.add(g); mesh(new THREE.SphereGeometry(.75, 14, 10), S('#ffffff'), 0, .7, 0, g); mesh(new THREE.SphereGeometry(.5, 14, 10), S('#ffffff'), 0, 1.7, 0, g); [-.16, .16].forEach(a => mesh(new THREE.SphereGeometry(.06, 6, 4), M('#2b2a33'), a, 1.82, .44, g)); const n = mesh(new THREE.ConeGeometry(.08, .35, 8), M('#ff9a4d'), 0, 1.7, .6, g); n.rotation.x = Math.PI / 2; mesh(new THREE.CylinderGeometry(.3, .35, .45, 12), M('#3a3048'), 0, 2.32, 0, g); mesh(new THREE.TorusGeometry(.42, .08, 6, 16), M('#e2423a'), 0, 1.3, 0, g).rotation.x = Math.PI / 2; shadows(g); return g; }
+const SNOW = { pts: null, n: 1600 };
+if (SEASON === 'xmas') {
+  xmasTree(10, 31, 1, scene); solids.push({ x: 10, z: 31, r: 3 });
+  [[-8, 30], [7, 14]].forEach(([x, z], k) => { snowman(x, z, scene, k ? -1 : .8); solids.push({ x, z, r: .8 }); });
+  const pos = new Float32Array(SNOW.n * 3); for (let i = 0; i < SNOW.n; i++) { pos[i * 3] = (Math.random() - .5) * 70; pos[i * 3 + 1] = Math.random() * 30; pos[i * 3 + 2] = (Math.random() - .5) * 70; }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const fl = document.createElement('canvas'); fl.width = fl.height = 32; { const x = fl.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32); }
+  SNOW.pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: .35, map: new THREE.CanvasTexture(fl), transparent: true, depthWrite: false, color: '#ffffff' })); SNOW.pts.frustumCulled = false; scene.add(SNOW.pts);
+}
+function snowFrame(dt) {
+  if (!SNOW.pts) return; const out = zone === 'room' || zone === 'shop' || zone === 'cafe'; SNOW.pts.visible = !out; if (out) return;
+  const a = SNOW.pts.geometry.attributes.position.array, c = camera.position;
+  for (let i = 0; i < SNOW.n; i++) { let x = a[i * 3], y = a[i * 3 + 1], z = a[i * 3 + 2]; y -= dt * (1.2 + (i % 5) * .25); x += Math.sin(T + i) * dt * .3;
+    if (y < c.y - 12 || y < 0) { y = c.y + 18 + Math.random() * 4; x = c.x + (Math.random() - .5) * 70; z = c.z + (Math.random() - .5) * 70; }
+    if (Math.abs(x - c.x) > 36) x = c.x + (Math.random() - .5) * 70; if (Math.abs(z - c.z) > 36) z = c.z + (Math.random() - .5) * 70;
+    a[i * 3] = x; a[i * 3 + 1] = y; a[i * 3 + 2] = z; }
+  SNOW.pts.geometry.attributes.position.needsUpdate = true;
+}
 const clouds = [];
 for (let i = 0; i < 9; i++) { const g = new THREE.Group(); for (let j = 0; j < 4; j++) mesh(new THREE.SphereGeometry(1.4 + Math.random(), 10, 8), S('#eef2f4'), j * 1.6 - 2.4, Math.random() * .6, Math.random() - .5, g); g.position.set(-90 + i * 22, 17 + Math.random() * 6, -40 - Math.random() * 120); scene.add(g); clouds.push(g); }
 const ducks = [];
@@ -372,7 +405,6 @@ function streetWalkable(lx, lz) {
 }
 const winTexCache = {}, winEmi = {};
 const NEON = ['#ff5fa2', '#4de8ff', '#ffe14d', '#b77bff', '#5dffa8', '#ff9a4d'];
-const neonMat = c => { const k = 'n' + c; if (!matCache.has(k)) matCache.set(k, new THREE.MeshBasicMaterial({ color: c, toneMapped: false })); return matCache.get(k); };
 function facadeTex(col) {
   if (winTexCache[col]) return winTexCache[col];
   const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d');
@@ -595,10 +627,15 @@ function glowSprite(c1, sz) { const cv = document.createElement('canvas'); cv.wi
     [-6.8, 6.8].forEach(x => mesh(new THREE.BoxGeometry(.6, 8, .6), M('#2b2a3a'), x, 4, -3.2, s));
     const curtain = new THREE.MeshStandardMaterial({ color: '#c94a6a', roughness: .9 }); const cl = mesh(new THREE.BoxGeometry(6.6, 6.6, .2), curtain, -3.3, 4.5, -3.2, s), cr = mesh(new THREE.BoxGeometry(6.6, 6.6, .2), curtain, 3.3, 4.5, -3.2, s);
     const scv = document.createElement('canvas'); scv.width = 512; scv.height = 160; const stex = new THREE.CanvasTexture(scv);
-    mesh(new THREE.PlaneGeometry(8, 2.5), new THREE.MeshBasicMaterial({ map: stex, toneMapped: false }), 0, 9.6, -3.3, s);
     const spots = [-4, 0, 4].map((x, k) => { const sp = glowSprite(['rgba(255,140,200,.7)', 'rgba(140,220,255,.7)', 'rgba(255,230,120,.7)'][k], 5); sp.position.set(x, 3, -2.5); s.add(sp); return sp; });
     const sl = new THREE.SpotLight('#ffd8f0', 0, 30, .5, .5); sl.position.set(0, 12, 8); sl.target.position.set(STAGE.x, 1, STAGE.z); g.add(sl, sl.target); sl.position.add(new THREE.Vector3(STAGE.x, 0, STAGE.z));
-    FUN.stage = { cl, cr, scv, stex, spots, sl, last: '' }; solid(STAGE.x, STAGE.z, 7.4); solid(STAGE.x - 5, STAGE.z, 2.5); solid(STAGE.x + 5, STAGE.z, 2.5);
+    // 무대 위 대형 전광판 + 하늘로 뻗는 조명
+    const bcv = document.createElement('canvas'); bcv.width = 1024; bcv.height = 512; const btex = new THREE.CanvasTexture(bcv);
+    mesh(new THREE.BoxGeometry(17, 8.6, .6), M('#2b2a33'), 0, 14.2, -3.9, s); mesh(new THREE.PlaneGeometry(16.2, 7.9), new THREE.MeshBasicMaterial({ map: btex, toneMapped: false }), 0, 14.2, -3.58, s);
+    [-6, 6].forEach(x => mesh(new THREE.BoxGeometry(.5, 6, .5), M('#2b2a33'), x, 9, -4.2, s));
+    mesh(new THREE.BoxGeometry(17.2, .18, .18), neonMat('#ff8fc8'), 0, 18.6, -3.5, s); mesh(new THREE.BoxGeometry(17.2, .18, .18), neonMat('#7fe8ff'), 0, 9.8, -3.5, s);
+    const beams = [-6, -2, 2, 6].map((x, k) => { const bm = new THREE.Mesh(new THREE.CylinderGeometry(2.2, .25, 34, 16, 1, true), new THREE.MeshBasicMaterial({ color: ['#ff5fa2', '#4de8ff', '#ffe14d', '#b77bff'][k], transparent: true, opacity: .16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); bm.geometry.translate(0, 17, 0); bm.position.set(x, 1.2, 2.8); bm.visible = false; s.add(bm); return bm; });
+    FUN.stage = { cl, cr, scv, stex, spots, sl, last: '', bcv, btex, beams, bt: 0 }; solid(STAGE.x, STAGE.z, 7.4); solid(STAGE.x - 5, STAGE.z, 2.5); solid(STAGE.x + 5, STAGE.z, 2.5);
     plazaMarks.push({ n: '야외 무대', x: STAGE.x, z: STAGE.z, kind: 'fun' });
   }
   // 포토 부스 (네컷 · 주수 기념)
@@ -641,6 +678,12 @@ function glowSprite(c1, sz) { const cv = document.createElement('canvas'); cv.wi
     const zs = signMesh(['🦒 아기별 동물원', '이 문으로 가요'], 7, 1.4, '#fbf3e6', '#5a3e4e'); zs.position.set(-.53, 6.8, 0); zs.rotation.y = -Math.PI / 2; ar.add(zs);
     for (let k = 0; k < 7; k++) mesh(new THREE.SphereGeometry(.14, 8, 6), neonMat(['#ffe14d', '#ff8fc8', '#7fe8ff'][k % 3]), -.55, 7.6, -3.6 + k * 1.2, ar);
     ar.position.set(PLAZA.r - 1.5, 0, 0); g.add(shadows(ar)); solid(PLAZA.r - 1.5, -4.4, .7); solid(PLAZA.r - 1.5, 4.4, .7); plazaMarks.push({ n: '동물원 가는 문', x: PLAZA.r - 6, z: 0, kind: 'fun' }); }
+  // 크리스마스: 큰길 남쪽 대형 트리 · 눈사람 · 산타
+  if (SEASON === 'xmas') {
+    xmasTree(0, 46, 2.1, g); solid(0, 46, 3.4);
+    const ts = signMesh(['🎄 메리 크리스마스', '아기별 거리 크리스마스 축제'], 6, 1.6, '#e2423a', '#fff8ec'); ts.position.set(0, 3.2, 52.5); g.add(ts);
+    [[-6, 34, .6], [6, 34, -.6], [-5.5, -20, 2.6], [28, -16, -2]].forEach(([x, z, ry]) => { snowman(x, z, g, ry); solid(x, z, .8); });
+  }
   // 가족 별자리 (북쪽 하늘)
   { const sky = new THREE.Group(); sky.position.set(0, 120, -175); g.add(sky); FUN.sky = { g: sky, n: -1 }; }
 })();
@@ -672,7 +715,7 @@ function startRide(type) {
 }
 function endRide() {
   if (!me.ride) return; const r = me.ride; me.ride = null; me.sitH = 0; me.g.position.y = 0; me.g.visible = true;
-  const out = r.type === 'wheel' ? { x: PLAZA.x + FW.x - 6.5, z: PLAZA.z + FW.z } : { x: PLAZA.x + CARO.x, z: PLAZA.z + CARO.z + CARO.r + 3.2 };
+  const out = r.type === 'train' ? r.tr.kiosk : r.type === 'wheel' ? { x: PLAZA.x + FW.x - 6.5, z: PLAZA.z + FW.z } : { x: PLAZA.x + CARO.x, z: PLAZA.z + CARO.z + CARO.r + 3.2 };
   me.g.position.set(out.x, 0, out.z); camSnap = true; pushMe(true);
 }
 function rideFrame(dt) {
@@ -680,7 +723,7 @@ function rideFrame(dt) {
   W2.a += dt * FW.speed; W2.rim.rotation.x = W2.a;
   W2.gons.forEach((gd, k) => { const a = k / FW.n * Math.PI * 2 - W2.a; gd.position.set(FW.x, FW.hub + Math.sin(a) * FW.r, FW.z + Math.cos(a) * FW.r); });
   C2.a += dt * CARO.speed; C2.rot.rotation.y = -C2.a; C2.horses.forEach((h, k) => { h.h.position.y = Math.sin(T * 2.2 + k) * .25; });
-  if (me && me.ride) {
+  if (me && me.ride && me.ride.type !== 'train') {
     const r = me.ride, s = rideSpot(r); r.t += dt;
     me.g.position.set(s.x, 0, s.z); me.g.rotation.y = s.ry; me.sitH = s.y + .5;
     if (r.type === 'wheel' && r.t > 45 && s.y < FW.hub - FW.r + .5) { endRide(); toast('관람차 한 바퀴 끝! 또 타러 와요'); }
@@ -689,14 +732,48 @@ function rideFrame(dt) {
 
 /* 야외 무대: 매시 정각과 30분에 3분 동안 자장가 공연과 불꽃놀이 */
 function showState() { const d = new Date(), m = d.getMinutes(), on = m % 30 < 3, sec = (m % 30) * 60 + d.getSeconds(); const nx = new Date(d); nx.setSeconds(0, 0); nx.setMinutes(m < 30 ? 30 : 60); return { on, sec, next: `${nx.getHours() % 24}:${String(nx.getMinutes()).padStart(2, '0')}` }; }
-const fwGeo = new THREE.BufferGeometry(), FW_N = 1200, fwPos = new Float32Array(FW_N * 3), fwCol = new Float32Array(FW_N * 3), fwVel = new Float32Array(FW_N * 3), fwLife = new Float32Array(FW_N);
+const fwGeo = new THREE.BufferGeometry(), FW_N = 7000, fwPos = new Float32Array(FW_N * 3), fwCol = new Float32Array(FW_N * 3), fwVel = new Float32Array(FW_N * 3), fwLife = new Float32Array(FW_N), fwMax = new Float32Array(FW_N), fwBase = new Float32Array(FW_N * 3), fwKind = new Uint8Array(FW_N);
+fwPos.fill(-999);
 fwGeo.setAttribute('position', new THREE.BufferAttribute(fwPos, 3)); fwGeo.setAttribute('color', new THREE.BufferAttribute(fwCol, 3));
-const fwPts = new THREE.Points(fwGeo, new THREE.PointsMaterial({ size: 1.4, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); fwPts.frustumCulled = false; plazaGroup.add(fwPts);
-let fwNext = 0, fwHead = 0;
-function burst(x, y, z) {
-  const c = new THREE.Color(['#ff8fc8', '#ffe14d', '#7fe8ff', '#b77bff', '#5dffa8', '#ffffff'][Math.floor(Math.random() * 6)]);
-  for (let k = 0; k < 90; k++) { const i = fwHead++ % FW_N, th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1), sp = 7 + Math.random() * 4;
-    fwPos[i * 3] = x; fwPos[i * 3 + 1] = y; fwPos[i * 3 + 2] = z; fwVel[i * 3] = Math.sin(ph) * Math.cos(th) * sp; fwVel[i * 3 + 1] = Math.cos(ph) * sp; fwVel[i * 3 + 2] = Math.sin(ph) * Math.sin(th) * sp; fwLife[i] = 1.8; fwCol[i * 3] = c.r; fwCol[i * 3 + 1] = c.g; fwCol[i * 3 + 2] = c.b; }
+const fwPts = new THREE.Points(fwGeo, new THREE.PointsMaterial({ size: 3, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })() }));
+fwPts.frustumCulled = false; plazaGroup.add(fwPts);
+const fwFlash = new THREE.PointLight('#ffd8f0', 0, 160, 1.2); plazaGroup.add(fwFlash);
+let fwNext = 0, fwHead = 0; const rockets = [];
+const FW_COLORS = ['#ff5fa2', '#ffe14d', '#4de8ff', '#b77bff', '#5dffa8', '#ffffff', '#ff9a4d', '#ff3b5c'];
+function fwP(x, y, z, vx, vy, vz, c, life, kind = 0) { const i = fwHead++ % FW_N; fwPos[i * 3] = x; fwPos[i * 3 + 1] = y; fwPos[i * 3 + 2] = z; fwVel[i * 3] = vx; fwVel[i * 3 + 1] = vy; fwVel[i * 3 + 2] = vz; fwLife[i] = fwMax[i] = life; fwBase[i * 3] = c.r; fwBase[i * 3 + 1] = c.g; fwBase[i * 3 + 2] = c.b; fwKind[i] = kind; }
+// 모양: 국화 · 이중 고리 · 하트 · 금빛 버드나무 · 반짝이 · 별
+function burst(x, y, z, type) {
+  type = type || ['peony', 'peony', 'ring', 'heart', 'willow', 'crackle', 'star', 'double'][Math.floor(Math.random() * 8)];
+  const c = new THREE.Color(FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)]), c2 = new THREE.Color(FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)]);
+  const sz = 1.2 + Math.random() * .6;
+  if (type === 'peony' || type === 'double') { for (let k = 0; k < 220; k++) { const th = Math.random() * 6.283, ph = Math.acos(2 * Math.random() - 1), sp = (13 + Math.random() * 3) * sz; fwP(x, y, z, Math.sin(ph) * Math.cos(th) * sp, Math.cos(ph) * sp, Math.sin(ph) * Math.sin(th) * sp, c, 2.4); } if (type === 'double') for (let k = 0; k < 120; k++) { const th = Math.random() * 6.283, ph = Math.acos(2 * Math.random() - 1), sp = 7 * sz; fwP(x, y, z, Math.sin(ph) * Math.cos(th) * sp, Math.cos(ph) * sp, Math.sin(ph) * Math.sin(th) * sp, c2, 2); } }
+  if (type === 'ring') { const tilt = Math.random() * 1.2; for (let k = 0; k < 160; k++) { const a = k / 160 * 6.283, sp = 15 * sz; fwP(x, y, z, Math.cos(a) * sp, Math.sin(a) * Math.cos(tilt) * sp, Math.sin(a) * Math.sin(tilt) * sp, c, 2.2); } for (let k = 0; k < 60; k++) { const th = Math.random() * 6.283, ph = Math.acos(2 * Math.random() - 1); fwP(x, y, z, Math.sin(ph) * Math.cos(th) * 4, Math.cos(ph) * 4, Math.sin(ph) * Math.sin(th) * 4, c2, 1.6); } }
+  if (type === 'heart') { const hc = new THREE.Color('#ff5fa2'); for (let k = 0; k < 200; k++) { const t = k / 200 * 6.283, hx = 16 * Math.pow(Math.sin(t), 3), hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t); fwP(x, y, z, hx * .9 * sz, hy * .9 * sz + 2, (Math.random() - .5) * 2, hc, 2.6, 2); } }
+  if (type === 'willow') { const gc = new THREE.Color('#ffd27a'); for (let k = 0; k < 240; k++) { const th = Math.random() * 6.283, ph = Math.acos(2 * Math.random() - 1), sp = 10 * sz; fwP(x, y, z, Math.sin(ph) * Math.cos(th) * sp, Math.cos(ph) * sp + 3, Math.sin(ph) * Math.sin(th) * sp, gc, 4.2, 1); } }
+  if (type === 'crackle') { const wc = new THREE.Color('#ffffff'); for (let k = 0; k < 260; k++) { const th = Math.random() * 6.283, ph = Math.acos(2 * Math.random() - 1), sp = (6 + Math.random() * 10) * sz; fwP(x, y, z, Math.sin(ph) * Math.cos(th) * sp, Math.cos(ph) * sp, Math.sin(ph) * Math.sin(th) * sp, Math.random() < .5 ? wc : c, 2.2, 3); } }
+  if (type === 'star') { for (let k = 0; k < 250; k++) { const a = k / 250 * 6.283, arm = Math.abs(Math.cos(a * 2.5)), sp = (8 + arm * 10) * sz; fwP(x, y, z, Math.cos(a) * sp, Math.sin(a) * sp, (Math.random() - .5) * 2, c, 2.4); } }
+  fwFlash.position.set(x, y, z); fwFlash.color.copy(c); fwFlash.intensity = 3.2;
+}
+function launch(x, z, y, type) { rockets.push({ x, z, y: 0, ty: y, vy: 34 + Math.random() * 8, type }); }
+function fwFrame(dt, st) {
+  const S2 = FUN.stage; const sx = STAGE.x, sz2 = STAGE.z - 6;
+  if (st.on && st.sec != null && st.sec > 30 && st.sec < 174 && T > fwNext) {
+    const fin = st.sec > 158, n = fin ? 3 + Math.floor(Math.random() * 3) : 1 + (Math.random() < .5 ? 1 : 0);
+    fwNext = T + (fin ? .35 : .9 + Math.random() * .6);
+    for (let k = 0; k < n; k++) launch(sx + (Math.random() - .5) * 60, sz2 - Math.random() * 20, 30 + Math.random() * 26, fin && Math.random() < .3 ? 'heart' : null);
+  }
+  for (let i = rockets.length - 1; i >= 0; i--) { const r = rockets[i]; r.y += r.vy * dt; r.vy *= .985; fwP(r.x + (Math.random() - .5) * .3, r.y, r.z, (Math.random() - .5) * 1.5, -3, (Math.random() - .5) * 1.5, new THREE.Color('#ffd8a0'), .5); if (r.y >= r.ty || r.vy < 8) { burst(r.x, r.y, r.z, r.type); rockets.splice(i, 1); } }
+  fwFlash.intensity = Math.max(0, fwFlash.intensity - dt * 4);
+  let any = false;
+  for (let i = 0; i < FW_N; i++) {
+    if (fwLife[i] <= 0) continue; any = true; fwLife[i] -= dt; const k = fwKind[i], g = k === 1 ? 2.2 : k === 2 ? 1.2 : 6, drag = k === 1 ? .965 : .975;
+    fwVel[i * 3 + 1] -= g * dt; fwVel[i * 3] *= drag; fwVel[i * 3 + 1] *= drag; fwVel[i * 3 + 2] *= drag;
+    fwPos[i * 3] += fwVel[i * 3] * dt; fwPos[i * 3 + 1] += fwVel[i * 3 + 1] * dt; fwPos[i * 3 + 2] += fwVel[i * 3 + 2] * dt;
+    let f = Math.min(1, fwLife[i] / fwMax[i] * 1.6); if (k === 3) f *= Math.random() < .5 ? 1 : .15;
+    fwCol[i * 3] = fwBase[i * 3] * f; fwCol[i * 3 + 1] = fwBase[i * 3 + 1] * f; fwCol[i * 3 + 2] = fwBase[i * 3 + 2] * f;
+    if (fwLife[i] <= 0) fwPos[i * 3 + 1] = -999;
+  }
+  if (any) { fwGeo.attributes.position.needsUpdate = true; fwGeo.attributes.color.needsUpdate = true; }
 }
 // 공연 출연진: 사회자 별이 언니 · 자장가 가수 · 춤추는 곰돌이 둘. 3분 동안 대본대로 진행해요
 const SHOW_SCRIPT = [
@@ -707,6 +784,7 @@ const SHOW_SCRIPT = [
   [85, 'mc', '가족 분들 손 한번 흔들어 주세요! 👋', 'wave'], [100, 'all', '', 'dance'], [120, 'mc', '오늘 소원 분수에 소원 비셨나요? ✨', 'heart'],
   [140, 'all', '', 'dance'], [160, 'mc', '마지막 불꽃 갑니다! 🎆🎆', 'jump'], [172, 'mc', '고마워요! 다음 공연에서 또 만나요 💕', 'wave'], [176, 'all', '', 'wave']
 ];
+if (SEASON === 'xmas') { SHOW_SCRIPT[12] = [120, 'mc', '메리 크리스마스! 🎄 큰길 트리 앞에 산타 할아버지도 오셨어요!', 'heart']; SHOW_SCRIPT[9] = [60, 'singer', '🎵 루돌프 사슴코는 매우 반짝이는 코 🎵', '']; }
 const CAST = { on: false, people: {}, step: -1 };
 function showCast(st) {
   const want = st.on && zone === 'plaza';
@@ -729,6 +807,20 @@ function castFrame(dt) {
   if (!CAST.on) return;
   Object.values(CAST.people).forEach((pp, k) => { animPerson(pp, dt, false); if (pp.emote !== 'jump' && pp.emote !== 'dance') pp.g.position.y = pp.baseY; else pp.g.position.y += pp.baseY; placeLabel(pp.el, pp.g.position.x, pp.g.position.y + 2.05, pp.g.position.z, 60); });
 }
+function stageScreen(dt, st) {
+  const S2 = FUN.stage; S2.bt -= dt;
+  S2.beams.forEach((b, k) => { b.visible = st.on; if (st.on) { b.rotation.z = Math.sin(T * .8 + k * 1.3) * .5; b.rotation.x = Math.cos(T * .6 + k) * .25 - .15; } });
+  if (S2.bt > 0) return; S2.bt = st.on ? .08 : 1;
+  const x = S2.bcv.getContext('2d'), W = 1024, H = 512, sec = st.sec || 0;
+  const gr = x.createLinearGradient(0, 0, W, H); gr.addColorStop(0, st.on ? `hsl(${(T * 40) % 360},60%,22%)` : '#1e1a30'); gr.addColorStop(1, st.on ? `hsl(${(T * 40 + 120) % 360},60%,18%)` : '#2b2350'); x.fillStyle = gr; x.fillRect(0, 0, W, H);
+  for (let k = 0; k < 70; k++) { const px = (k * 137 + T * (st.on ? 60 : 8) * (k % 3 + 1)) % W, py = (k * 71) % H; x.fillStyle = ['#ffe9a8', '#ffc8e0', '#c8e8ff'][k % 3]; x.globalAlpha = .3 + .5 * Math.abs(Math.sin(T * 3 + k)); x.beginPath(); x.arc(px, py, 2 + k % 4, 0, 7); x.fill(); } x.globalAlpha = 1;
+  x.textAlign = 'center'; x.fillStyle = '#ffffff';
+  if (!st.on) { x.font = '84px "Jua", sans-serif'; x.fillText('🎆 아기별 불꽃 공연', W / 2, 210); x.font = '52px "Jua", sans-serif'; x.fillStyle = '#ffc8e0'; x.fillText(`다음 공연 ${st.next} · 3분 동안`, W / 2, 310); x.font = '36px "Jua", sans-serif'; x.fillStyle = '#c8e8ff'; x.fillText('매시 정각과 30분에 시작해요', W / 2, 380); }
+  else if (sec < 25) { x.font = '96px "Jua", sans-serif'; x.fillText('🎤 아기별 자장가 공연', W / 2, 220); x.font = '48px "Jua", sans-serif'; x.fillStyle = '#ffe14d'; x.fillText('곧 태어날 아기들을 위해', W / 2, 320); }
+  else if (sec < 31) { const n = Math.max(1, 3 - Math.floor((sec - 25) / 2)); x.font = `${230 + Math.sin(T * 12) * 20}px "Jua", sans-serif`; x.fillStyle = '#ffe14d'; x.fillText(sec >= 30 ? '🎆' : String(n), W / 2, 330); }
+  else { x.font = `${100 + Math.sin(T * 6) * 8}px "Jua", sans-serif`; x.fillStyle = '#ffffff'; x.fillText(sec > 158 ? '🎆 피날레! 🎆' : '건강하게 만나자 💕', W / 2, 230); x.font = '46px "Jua", sans-serif'; x.fillStyle = '#ffc8e0'; x.fillText('하늘을 올려다보세요!', W / 2, 330); for (let k = 0; k < 6; k++) { x.fillStyle = '#ff5fa2'; x.font = '54px "Jua", sans-serif'; x.fillText('♥', (k * 190 + T * 120) % W, 440 + Math.sin(T * 4 + k) * 20); } }
+  S2.btex.needsUpdate = true;
+}
 function stageFrame(dt) {
   const S2 = FUN.stage; if (!S2) return; const st = showState();
   const txt = st.on ? '🎶 지금 자장가 공연 중 · 불꽃놀이 🎆' : `다음 공연 ${st.next} · 자장가와 불꽃놀이`;
@@ -737,10 +829,7 @@ function stageFrame(dt) {
   S2.spots.forEach((s, k) => { s.material.opacity = st.on ? .6 + .4 * Math.sin(T * 3 + k * 2) : .25; });
   S2.sl.intensity = st.on ? 1.4 : 0;
   showCast(st);
-  if (st.on && (st.sec == null || st.sec > 30) && st.sec < 172 && T > fwNext) { fwNext = T + .6 + Math.random() * .7; { const c0 = me && zone === 'plaza' ? { x: me.g.position.x - PLAZA.x, z: me.g.position.z - PLAZA.z } : { x: 40, z: -50 }; const a = Math.random() * Math.PI * 2, d = 25 + Math.random() * 30; burst(c0.x + Math.cos(a) * d, 18 + Math.random() * 12, c0.z + Math.sin(a) * d); } }
-  let any = false;
-  for (let i = 0; i < FW_N; i++) { if (fwLife[i] <= 0) continue; any = true; fwLife[i] -= dt; fwVel[i * 3 + 1] -= 6 * dt; fwPos[i * 3] += fwVel[i * 3] * dt; fwPos[i * 3 + 1] += fwVel[i * 3 + 1] * dt; fwPos[i * 3 + 2] += fwVel[i * 3 + 2] * dt; if (fwLife[i] <= 0) fwPos[i * 3 + 1] = -999; fwVel[i * 3] *= .985; fwVel[i * 3 + 2] *= .985; }
-  if (any) { fwGeo.attributes.position.needsUpdate = true; fwPts.material.opacity = 1; }
+  fwFrame(dt, st); stageScreen(dt, st);
 }
 
 /* 오늘의 별: 날짜로 정해지는 다섯 자리. 하루에 다섯 개까지 주워요 */
@@ -926,7 +1015,77 @@ function feedPen(pen) {
 function goZoo() { fadeTo(async () => { leaveRoomNow(); if (me.ride) endRide(); zone = 'zoo'; resetMove(); me.g.position.set(ZOO.x, 0, ZOO.z + ZOO.gateZ - 4); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); pushMe(true); toast('아기별 동물원이에요! 동물 우리 앞에서 먹이를 줘 보세요 🦒', 3600); }); }
 function leaveZoo() { fadeTo(async () => { zone = 'plaza'; resetMove(); me.g.position.set(PLAZA.x + PLAZA.r - 7, 0, PLAZA.z); me.g.rotation.y = -Math.PI / 2; camYaw = Math.PI / 2; refreshCard(); pushMe(true); }); }
 
-function plazaFunFrame(dt) { rideFrame(dt); if (zone !== 'plaza') return; stageFrame(dt); castFrame(dt); boardFrame(dt); starFrame(); }
+/* ---------- 꼬마기차: 아기별 거리 공원 위 하늘길과 동물원 바깥 하늘길을 한 바퀴 돌아요 ---------- */
+const TRAINS = [];
+function makeTrain(o) {
+  const g = new THREE.Group(); g.position.set(o.ox, 0, o.oz); (o.parent || scene).add(g);
+  const N = 220, pts = []; for (let k = 0; k < N; k++) pts.push(o.f(k / N));
+  let len = 0; for (let k = 0; k < N; k++) { const a = pts[k], b = pts[(k + 1) % N]; len += Math.hypot(b[0] - a[0], b[1] - a[1]); }
+  const rail = M('#8a8f9a'), sleeper = M('#8a5e40'), beam = M('#e8e2f0');
+  for (let k = 0; k < N; k++) {
+    const a = pts[k], b = pts[(k + 1) % N], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), ang = Math.atan2(dx, dz), mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+    const deck = mesh(new THREE.BoxGeometry(1.9, .25, l + .05), beam, mx, o.y - .2, mz, g); deck.rotation.y = ang;
+    [-.55, .55].forEach(s => { const r = mesh(new THREE.BoxGeometry(.1, .12, l + .05), rail, mx + Math.cos(ang) * s, o.y, mz - Math.sin(ang) * s, g); r.rotation.y = ang; });
+    const sl = mesh(new THREE.BoxGeometry(1.5, .06, .25), sleeper, mx, o.y - .05, mz, g); sl.rotation.y = ang;
+    if (k % 9 === 0) mesh(new THREE.CylinderGeometry(.22, .3, o.y - .3, 8), M('#cfc6dc'), a[0], (o.y - .3) / 2, a[1], g);
+    if (k % 5 === 0) [-1, 1].forEach(s => mesh(new THREE.SphereGeometry(.1, 6, 4), neonMat(['#ffe14d', '#ff8fc8', '#7fe8ff'][k % 3]), a[0] + Math.cos(ang) * s, o.y - .05, a[1] - Math.sin(ang) * s, g));
+  }
+  // 역: 승강장 + 계단 + 간판
+  const sp = o.f(o.stationT), sp2 = o.f(o.stationT + .004), sa = Math.atan2(sp2[0] - sp[0], sp2[1] - sp[1]), out = [Math.cos(sa) * o.side, -Math.sin(sa) * o.side];
+  const st = new THREE.Group(); st.position.set(sp[0] + out[0] * 2.2, 0, sp[1] + out[1] * 2.2); st.rotation.y = sa; g.add(st);
+  mesh(new THREE.BoxGeometry(2.4, .3, 8), M('#f3e7d4'), 0, o.y - .35, 0, st);
+  [-3.5, 3.5].forEach(z => mesh(new THREE.BoxGeometry(.3, o.y - .5, .3), M('#cfc6dc'), 0, (o.y - .5) / 2, z, st));
+  mesh(new THREE.BoxGeometry(2.6, .15, 8.2), M(o.color), 0, o.y + 2.6, 0, st); [-1.1, 1.1].forEach(x => [-3.8, 3.8].forEach(z => mesh(new THREE.BoxGeometry(.12, 2.6, .12), M('#ffffff'), x, o.y + 1.3, z, st)));
+  const sg = signMesh(['🚂 ' + o.name, '꼬마기차 타는 곳'], 3, .9, '#fbf3e6', '#5a3e4e'); sg.position.set(o.side * 1.25, o.y + 3.25, 0); sg.rotation.y = o.side > 0 ? Math.PI / 2 : -Math.PI / 2; st.add(sg);
+  const kiosk = { x: o.ox + o.kiosk[0], z: o.oz + o.kiosk[1] };
+  const ks = new THREE.Group(); ks.position.set(o.kiosk[0], 0, o.kiosk[1]); g.add(ks); mesh(new THREE.BoxGeometry(.15, 2.2, .15), M('#8a5e40'), 0, 1.1, 0, ks); const ksg = signMesh(['🚂 꼬마기차', '여기서 타요'], 1.8, .8, o.color, '#2b2a3a'); ksg.position.set(0, 2.3, .1); ks.add(ksg); ks.lookAt(o.ox + sp[0], 0, o.oz + sp[1]);
+  // 기차: 기관차 + 객차 3량
+  const cars = [], colors = ['#e2826b', '#8fa6dc', '#f0c75a', '#8cc4af'];
+  for (let k = 0; k < 4; k++) {
+    const c = new THREE.Group();
+    if (k === 0) { mesh(new THREE.BoxGeometry(1.4, .5, 2.4), M('#3a3048'), 0, .35, 0, c); mesh(new THREE.CylinderGeometry(.55, .55, 1.5, 14), M(colors[0]), 0, .95, .35, c).rotation.x = Math.PI / 2; mesh(new THREE.BoxGeometry(1.3, 1.3, .9), M(colors[0]), 0, 1.15, -.7, c); mesh(new THREE.BoxGeometry(1.5, .15, 1.1), M('#fbf6ee'), 0, 1.88, -.7, c); mesh(new THREE.CylinderGeometry(.16, .22, .6, 10), M('#3a3048'), 0, 1.6, .8, c); mesh(new THREE.SphereGeometry(.14, 8, 6), neonMat('#fff3c8'), 0, .95, 1.12, c); }
+    else { mesh(new THREE.BoxGeometry(1.4, .5, 2.3), M('#3a3048'), 0, .35, 0, c); mesh(new THREE.BoxGeometry(1.4, .7, 2.3), M(colors[k]), 0, .85, 0, c); mesh(new THREE.BoxGeometry(1.2, .2, 2.1), M('#fbf6ee'), 0, 1.1, 0, c); [-1.05, 1.05].forEach(z => mesh(new THREE.BoxGeometry(.06, .9, .06), M('#ffffff'), .62, 1.6, z, c)); mesh(new THREE.BoxGeometry(1.5, .1, 2.4), M(colors[k]), 0, 2.05, 0, c); }
+    [-0.55, .55].forEach(z => [-.7, .7].forEach(x => { const w = mesh(new THREE.CylinderGeometry(.2, .2, .1, 12), M('#2b2a33'), x, .2, z, c); w.rotation.z = Math.PI / 2; }));
+    c.traverse(m => { if (m.isMesh) m.castShadow = true; }); g.add(c); cars.push(c);
+  }
+  const tr = { ...o, g, pts, len, cars, t: o.stationT, stop: 3, kiosk, loopStart: 0, smoke: [] };
+  TRAINS.push(tr); return tr;
+}
+function trainPos(tr, t) { t = ((t % 1) + 1) % 1; const a = tr.f(t), b = tr.f(t + .002); return { x: tr.ox + a[0], z: tr.oz + a[1], ry: Math.atan2(b[0] - a[0], b[1] - a[1]) }; }
+function trainFrame(dt, zn) {
+  TRAINS.forEach(tr => {
+    if (tr.zone !== zn) return;
+    const speed = 7 / tr.len, prev = tr.t;
+    if (tr.stop > 0) tr.stop -= dt; else tr.t = (tr.t + speed * dt) % 1;
+    const crossed = tr.stop <= 0 && ((prev < tr.stationT && tr.t >= tr.stationT) || (prev > tr.t && (tr.stationT >= prev || tr.stationT < tr.t)));
+    if (crossed) { tr.t = tr.stationT; tr.stop = 5; tr.loops = (tr.loops || 0) + 1; }
+    const gap = 2.8 / tr.len;
+    tr.cars.forEach((c, k) => { const q = trainPos(tr, tr.t - k * gap); c.position.set(q.x - tr.ox, tr.y + Math.sin(T * 9 + k) * .02, q.z - tr.oz); c.rotation.y = q.ry; });
+    if (me && me.ride && me.ride.type === 'train' && me.ride.tr === tr) {
+      const q = trainPos(tr, tr.t - me.ride.car * gap); me.g.position.set(q.x, 0, q.z); me.g.rotation.y = q.ry; me.sitH = tr.y + 1.2;
+      if (crossed && tr.loops > me.ride.loop0) { endRide(); toast(`${tr.name}에 도착했어요. 또 타러 와요!`); }
+    }
+  });
+}
+(function buildTrains() {
+  makeTrain({ zone: 'plaza', name: '별빛역', ox: PLAZA.x, oz: PLAZA.z, y: 5.2, color: '#ff8fc8', side: -1, stationT: .5, kiosk: [19.2, -48], f: t => { const a = t * Math.PI * 2; return [50 + Math.cos(a) * 26, -52 + Math.sin(a) * 28]; } });
+  makeTrain({ zone: 'zoo', name: '동물원역', ox: ZOO.x, oz: ZOO.z, y: 4.6, color: '#e8b04a', side: 1, stationT: .25, kiosk: [2.6, 55], f: t => { const a = t * Math.PI * 2; return [Math.cos(a) * 62, Math.sin(a) * 62]; } });
+})();
+function trainNear(p) { return TRAINS.find(tr => tr.zone === zone && Math.hypot(p.x - tr.kiosk.x, p.z - tr.kiosk.z) < 2.6); }
+function boardTrain(tr) { stopWalk(); standUp(); if (me.riding) toggleBike(false); me.ride = { type: 'train', tr, car: 1 + Math.floor(Math.random() * 3), loop0: tr.loops || 0 }; camTilt = .9; toast(`🚂 ${tr.name} 출발! 한 바퀴 돌고 돌아와요. 화면을 끌어 구경해 보세요`, 3200); }
+
+const SANTA = { p: null, a: 0, t: 6 };
+const SANTA_LINES = ['호호호! 메리 크리스마스! 🎅', '착한 아기들에게 선물을 주러 왔단다', '트리 앞에서 가족사진 찍어 보렴 📸', '올해 태어날 아기들 모두 건강하렴 🎁'];
+function santaFrame(dt) {
+  if (SEASON !== 'xmas') return;
+  if (zone !== 'plaza') { if (SANTA.p) { dropPerson(SANTA.p); SANTA.p = null; } return; }
+  if (!SANTA.p) { SANTA.p = makePerson({ name: '산타 할아버지', look: '0300', cls: 'fam' }); }
+  const p = SANTA.p; SANTA.a += dt * .12; const x = PLAZA.x + Math.cos(SANTA.a) * 5.2, z = PLAZA.z + 46 + Math.sin(SANTA.a) * 5.2;
+  p.g.position.set(x, 0, z); p.g.rotation.y = Math.atan2(-Math.sin(SANTA.a), Math.cos(SANTA.a)); animPerson(p, dt, true); placeLabel(p.el, x, 2.05, z, 50);
+  SANTA.t -= dt; if (SANTA.t < 0) { SANTA.t = 12 + Math.random() * 8; say(p, SANTA_LINES[Math.floor(Math.random() * SANTA_LINES.length)], 4500); }
+}
+function santaHello() { const r = mainRec(), nick = r ? r.data.nick : ''; say(me, '산타 할아버지 안녕하세요!', 2500); setTimeout(() => { if (SANTA.p) { say(SANTA.p, nick ? `호호호! ${nick}${josa(nick, '아', '야')}, 메리 크리스마스! 건강하게 만나자 🎁` : '호호호! 메리 크리스마스! 🎁', 5000); doEmote(SANTA.p, 'heart'); hearts(SANTA.p.g.position, 10); } }, 900); }
+function plazaFunFrame(dt) { rideFrame(dt); trainFrame(dt, 'plaza'); santaFrame(dt); if (zone !== 'plaza') return; stageFrame(dt); castFrame(dt); boardFrame(dt); starFrame(); }
 function enterPlazaFun() { layStars(); skyVisit(); loadBoard(); }
 
 
@@ -969,6 +1128,7 @@ function makeHouseMesh(h) {
   [-.32, .32].forEach(x => mesh(new THREE.CylinderGeometry(.02, .02, 1.6, 4), M('#e7d9c2'), x, -.8, 0, swing));
   mesh(new THREE.BoxGeometry(.8, .08, .36), M('#e2826b'), 0, -1.6, 0, swing); tg.add(swing);
   tg.position.set(4.3, 0, D / 2 + 3.6); g.add(tg);
+  if (SEASON === 'xmas') { const wr = mesh(new THREE.TorusGeometry(.32, .1, 8, 18), M('#3f7a4e'), 0, 1.75, D / 2 + .14, g); [0, 1.2, 2.4, 3.6, 4.8].forEach(a => mesh(new THREE.SphereGeometry(.06, 6, 4), S('#e2423a'), Math.cos(a) * .32, 1.75 + Math.sin(a) * .32, D / 2 + .22, g)); mesh(new THREE.BoxGeometry(.22, .14, .06), S('#e2423a'), 0, 1.45, D / 2 + .2, g); for (let k = 0; k < 14; k++) mesh(new THREE.SphereGeometry(.07, 6, 4), neonMat(['#ffe14d', '#ff5fa2', '#4de8ff', '#5dffa8'][k % 4]), -3 + k * 6 / 13, H - .05, D / 2 + .05, g); }
   return { g: shadows(g), sign, swing };
 }
 function signFor(h) {
@@ -1888,6 +2048,7 @@ function buildBody(o, g) {
 }
 function makePerson(o) {
   const g = new THREE.Group(); const parts = buildBody(o, g);
+  if (SEASON === 'xmas' && parts.head) { const hat = new THREE.Group(); mesh(new THREE.ConeGeometry(.34, .6, 14), TN('#e2423a'), 0, .3, 0, hat); const br = mesh(new THREE.TorusGeometry(.33, .07, 8, 18), TN('#ffffff'), 0, 0, 0, hat); br.rotation.x = Math.PI / 2; mesh(new THREE.SphereGeometry(.09, 8, 6), TN('#ffffff'), .12, .58, 0, hat); hat.position.set(0, .3, -.04); hat.rotation.set(-.25, 0, -.18); parts.head.add(hat); }
   g.traverse(m => { if (m.isMesh) m.castShadow = true; });
   scene.add(g);
   const el = document.createElement('div'); el.className = 'nm'; el.innerHTML = '<u></u><i></i>';
@@ -2153,7 +2314,8 @@ function standUp() {
 const actBtn = $('act');
 function nearTarget() {
   const p = me.g.position;
-  if (me.ride) return { k: 'unride', label: me.ride.type === 'wheel' ? '관람차에서 내리기' : '회전목마에서 내리기' };
+  if (me.ride) return { k: 'unride', label: me.ride.type === 'wheel' ? '관람차에서 내리기' : me.ride.type === 'train' ? '🚂 기차에서 내리기' : '회전목마에서 내리기' };
+  if (zone === 'plaza' || zone === 'zoo') { const tn = trainNear(p); if (tn) return { k: 'train', tr: tn, label: `🚂 꼬마기차 타기 · ${tn.name}` }; if (SEASON === 'xmas' && zone === 'plaza' && SANTA.p && Math.hypot(p.x - SANTA.p.g.position.x, p.z - SANTA.p.g.position.z) < 2.6) return { k: 'santa', label: '🎅 산타 할아버지께 인사하기' }; }
   if (me.seat) return zone === 'cafe' ? { k: 'momchat', label: '이야기 나누기' } : { k: 'stand', label: '일어나기' };
   if (zone === 'zoo') {
     if (Math.hypot(p.x - ZOO.x, p.z - (ZOO.z + ZOO.gateZ - 1.5)) < 3) return { k: 'leaveZoo', label: '아기별 거리로 돌아가기' };
@@ -2220,6 +2382,8 @@ actBtn.onclick = () => {
   else if (t.k === 'shop' && enterShop(t.s)) {}
   else if (t.k === 'mom') enterCafe();
   else if (t.k === 'unride') endRide();
+  else if (t.k === 'train') boardTrain(t.tr);
+  else if (t.k === 'santa') santaHello();
   else if (t.k === 'zoo') goZoo();
   else if (t.k === 'leaveZoo') leaveZoo();
   else if (t.k === 'feed') feedPen(t.pen);
@@ -3053,7 +3217,8 @@ function frame(now) {
       if (d < .35) { stopWalk(); dx = dz = 0; }
       else { walkT += dt; if (d < walkBest - .25) { walkBest = d; walkT = 0; } if (walkT > .7) { stopWalk(); dx = dz = 0; } }
     }
-    if (zone === 'plaza') plazaFunFrame(dt); else if (CAST.on) showCast({ on: false });
+    if (zone === 'plaza') plazaFunFrame(dt); else { if (CAST.on) showCast({ on: false }); if (SANTA.p) santaFrame(dt); }
+    snowFrame(dt);
     const moving = !swinging && !me.seat && !me.ride && Math.hypot(dx, dz) > .1 && stepMove(me, dx, dz, me.riding ? 12 : 5.5, dt);
     if (walkTo && !moving) stopWalk();
     animPerson(me, dt, moving);
@@ -3080,7 +3245,7 @@ function frame(now) {
     camPos.set(p.x + Math.sin(camYaw) * dist, hgt, p.z + Math.cos(camYaw) * dist);
     if (zone === 'plaza') { for (let t = 1; t > .25; t -= .08) { const cx = p.x + (camPos.x - p.x) * t, cz = p.z + (camPos.z - p.z) * t; if (streetWalkable(cx - PLAZA.x, cz - PLAZA.z) && (camPos.y > 5 || !plazaSolids.some(q => Math.abs(cx - q.x) < q.r + .5 && Math.abs(cz - q.z) < q.r + .5))) { camPos.x = cx; camPos.z = cz; break; } if (t <= .33) { camPos.x = p.x + (camPos.x - p.x) * .18; camPos.z = p.z + (camPos.z - p.z) * .18; camPos.y = Math.max(camPos.y, 11); } } }
     let rideLook = null;
-    if (me.ride && zone === 'plaza') {
+    if (me.ride && (zone === 'plaza' || zone === 'zoo')) {
       // 타는 중에는 내 어깨 뒤에서, 화면을 끄는 대로 사방·위아래를 둘러봐요
       const yaw = camYaw, pitch = (1 - camTilt) * .75, hx = p.x, hy = p.y + 1.35, hz = p.z;
       const dx0 = -Math.sin(yaw) * Math.cos(pitch), dy0 = Math.sin(pitch), dz0 = -Math.cos(yaw) * Math.cos(pitch), back = me.ride.type === 'wheel' ? 0 : 3.4;
@@ -3090,7 +3255,7 @@ function frame(now) {
     if (zone === 'room') camLook.set(p.x * .6 + ROOM.x * .4, 2.2, p.z - 2.5); else camLook.set(p.x, (zone === 'plaza' ? 2.6 : 1) + (zone === 'room' || zone === 'shop' || zone === 'cafe' ? 0 : Math.max(0, .55 - camTilt) / 1.45 * 26), p.z); if (rideLook) camLook.set(...rideLook); camera.lookAt(camLook);
     sun.position.set(p.x - 12, 22, p.z + 10); sun.target.position.set(p.x, 0, p.z);
     if (zone === 'room') { cutWalls(); MEM.acc += dt; if (MEM.acc > ($('memView').hidden ? 1 / 15 : 1 / 30)) { memDraw(MEM.acc); MEM.acc = 0; } }
-    if (zone === 'zoo') zooFrame(dt);
+    if (zone === 'zoo') { zooFrame(dt); trainFrame(dt, 'zoo'); }
     if (zone === 'cafe') { cutWallsOf(CU.walls, CAFE); if (CU.npc) { animPerson(CU.npc, dt, false); placeLabel(CU.npc.el, CU.npc.g.position.x, 2.05, CU.npc.g.position.z); CU.chatT -= dt; if (CU.chatT < 0) { CU.chatT = 22 + Math.random() * 14; say(CU.npc, CAFE_LINES[Math.floor(Math.random() * CAFE_LINES.length)], 4200); } } }
     if (zone === 'shop') { cutShopWalls(); drawShopScreen(dt); if (SU.hero) SU.hero.rotation.y += dt * .6; if (SU.npc) { animPerson(SU.npc, dt, false); placeLabel(SU.npc.el, SU.npc.g.position.x, 2.05, SU.npc.g.position.z); } SU.anim.forEach(a => a.position.y = 3.6 + Math.sin(T * 2) * .08); }
     if ((zone === 'plaza') !== nightOn) setNight(zone === 'plaza');
