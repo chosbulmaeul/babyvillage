@@ -24,10 +24,10 @@
 
 <div class="top" id="hud" hidden>
   <button class="card" id="houseCard" type="button"><h1 id="cardTitle">2027년생 마을</h1><p id="cardLine"></p><p id="cardSize" class="size" hidden></p></button>
-  <div class="tr"><button class="pill" id="bTalk" type="button" aria-label="대화">💬<span class="pt"> 대화</span><i id="talkBadge" hidden></i></button><button class="pill" id="bSound" type="button" aria-pressed="true" aria-label="배경음악 끄기">♪<span class="pt"> 음악</span></button><button class="pill" id="bLanes" type="button">마을 안내</button></div>
+  <div class="tr"><button class="pill" id="bTalk" type="button" aria-label="대화">💬<span class="pt"> 대화</span><i id="talkBadge" hidden></i></button><button class="pill" id="bLanes" type="button">마을 안내</button></div>
 </div>
 <div id="sayLog" hidden></div>
-<form id="say" autocomplete="off" hidden><input id="sayIn" maxlength="40" placeholder="한마디" aria-label="한마디 하기"><button>말하기</button></form>
+<form id="say" class="mini" autocomplete="off" hidden><button type="button" id="sayOpen">✏️ 한마디</button><input id="sayIn" maxlength="40" placeholder="한마디" aria-label="한마디 하기"><button>말하기</button></form>
 <div id="joy" aria-label="움직이기" hidden><div id="knob"></div></div>
 <button id="act" type="button" hidden></button>
 <button id="bikeBtn" type="button" aria-pressed="false" hidden>자전거 타기</button>
@@ -132,7 +132,7 @@
   <p class="sub">지도에서 가고 싶은 곳을 누르면 바로 가요. 마을에서는 장소를 누르면 크게 보여요.</p>
   <canvas id="mapC" width="680" height="680" aria-label="지도"></canvas>
   <button class="primary" type="button" id="goPlazaMap">아기별 거리로 가기</button>
-  <div class="lrow"><button type="button" id="newsAgain">🌟 오늘의 소식</button><button type="button" id="installBtn">📲 앱처럼 설치</button><button type="button" id="tourAgain">처음 안내</button><button type="button" id="inqBtn">🏪 입점 문의</button></div>
+  <div class="lrow"><button type="button" id="bSound" aria-pressed="true" aria-label="배경음악 끄기">♪ 배경음악</button><button type="button" id="newsAgain">🌟 오늘의 소식</button><button type="button" id="installBtn">📲 앱처럼 설치</button><button type="button" id="tourAgain">처음 안내</button><button type="button" id="inqBtn">🏪 입점 문의</button></div>
   <div id="laneBox"><p class="sub">같은 해에 태어날 아기들이 한 마을에 살아요. 가고 싶은 곳을 눌러요.</p><div class="lanes" id="laneList"></div><p class="sub" style="margin-top:6px">집 찾기 · 이름을 누르면 바로 가요</p><div class="hlist" id="houseList"></div></div>
 </div>
 <div class="sheet" id="sheetMom" hidden>
@@ -146,7 +146,7 @@
   <div id="talkBox"></div>
 </div>
 <div class="sheet" id="sheetFam" hidden>
-  <header><h2 id="famTitle">우리 가족 대화</h2><button class="x" type="button" id="famBack">목록</button><button class="x" type="button" data-close>닫기</button></header>
+  <header><h2 id="famTitle">우리 가족 대화</h2><button class="x" type="button" id="famMail">💌 편지</button><button class="x" type="button" id="famBack">목록</button><button class="x" type="button" data-close>닫기</button></header>
   <p class="sub">우리 집 가족만 보는 대화방이에요. 대화는 저장돼요.</p>
   <div class="chat" id="famList" aria-live="polite"></div>
   <form class="chatf" id="famForm" autocomplete="off"><input id="famIn" maxlength="300" placeholder="가족에게 한마디" aria-label="가족 대화 쓰기"><button>보내기</button></form>
@@ -158,7 +158,7 @@
   <form class="chatf" id="wForm" autocomplete="off"><input id="wIn" maxlength="120" placeholder="살짝 한마디" aria-label="귓속말 쓰기"><button>보내기</button></form>
 </div>
 <div class="sheet" id="sheetWish" hidden>
-  <header><h2>✨ 소원 분수</h2><button class="x" type="button" data-close>닫기</button></header>
+  <header><h2>✨ 소원 분수 · 우리 가족만</h2><button class="x" type="button" data-close>닫기</button></header>
   <p class="sub" id="wishSub">별 동전을 던지며 아기에게 바라는 소원을 빌어요. 소원은 우리 가족만 보고, 아기방 추억 극장에도 흘러나와요.</p>
   <div class="chat" id="wishList"></div>
   <form class="chatf" id="wishForm" autocomplete="off"><input id="wishIn" maxlength="60" placeholder="건강하게만 와 주렴" aria-label="소원 쓰기"><button>동전 던지기</button></form>

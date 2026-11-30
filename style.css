@@ -329,3 +329,7 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 .bpop .inqm button{border:1px solid #d8b25a;background:#fff;border-radius:999px;padding:6px 12px;font:13px "Jua",sans-serif;cursor:pointer}
 .bpop .inqf{display:grid;gap:8px}
 .bpop .inqf input,.bpop .inqf select,.bpop .inqf textarea{width:100%;box-sizing:border-box;border:1.5px solid #e6dccb;border-radius:12px;padding:10px;font:15px "Gowun Dodum",sans-serif;background:#fff}
+#sayOpen{display:none}
+@media (max-width:560px){#say.mini{right:auto}#say.mini input,#say.mini>button:not(#sayOpen){display:none}#say.mini #sayOpen{display:block;border:0;border-radius:999px;background:rgba(255,248,238,.9);color:var(--ink);font:13px var(--font-body);padding:8px 13px;box-shadow:0 3px 10px rgba(58,47,69,.12);cursor:pointer}}
+.sheet header .x{white-space:nowrap}
+#sheetFam header h2{font-size:17px;min-width:0}

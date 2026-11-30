@@ -9,6 +9,7 @@ const $ = id => document.getElementById(id);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 let toastT = 0;
+function toastOnce(k, t, ms) { let seen = false; try { seen = localStorage.getItem('bv_tip_' + k) === '1'; localStorage.setItem('bv_tip_' + k, '1'); } catch { } if (!seen) toast(t, ms); }
 function toast(t, ms = 2600) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); }
 const BAD = ['씨발', '시발', '씨팔', '시팔', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '븅신', '개새끼', '개새', '좆', '존나', '졸라', 'ㅈㄴ', '지랄', 'ㅈㄹ', '닥쳐', '엿먹', '느금', '니애미', '니엄마', '창녀', '죽어라', '미친놈', '미친년', 'fuck', 'shit', 'bitch'];
 const BAD_RE = new RegExp(BAD.map(w => [...w].map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s\\d_.~!*-]{0,2}')).join('|'), 'gi');
@@ -388,29 +389,29 @@ const TIER_TEXT = {
 const LOTS = [
   ['main', -1, -14, '아기옷 브랜드관', 'premium', '#e8a7b6', '배냇저고리, 우주복, 첫 신발까지. 마음에 드는 옷을 골라 가족 아기에게 선물할 수 있게 준비하고 있어요.', 24],
   ['main', -1, -26, '그림책 도서관', 'place', '#8fa6dc', '태교 동화와 첫 그림책이 가득한 조용한 도서관이에요. 창가 자리에서 쉬어 가세요.'],
-  ['main', -1, -38, '장난감 가게', 'standard', '#8cc4af', '딸랑이, 모빌, 첫 그림책. 아기 방에 바로 놓아 줄 수 있는 선물을 준비하고 있어요.'],
-  ['main', -1, -50, '손뜨개 공방', 'small', '#c9b8f2', '작은 공방 자리예요. 작게 시작하는 브랜드를 위한 가게예요.'],
+  ['main', -1, -38, '빈 가게', 'vacant', '#d8cbb8'],
+  ['main', -1, -50, '빈 가게', 'vacant', '#d8cbb8'],
   ['main', -1, -62, '사진관', 'standard', '#b3a0e0', '만삭 사진, 50일·백일 촬영. 찍은 사진은 아기 방 액자에 걸 수 있게 할 거예요.'],
   ['main', -1, 14, '카페 별빛', 'place', '#c9946c', '가족들과 만나 쉬어 가는 동네 카페예요. 옆 테라스에 앉아 이야기 나눠 보세요.'],
-  ['main', -1, 26, '구름빵 베이커리', 'place', '#e8c26e', '갓 구운 구름빵 냄새가 나는 빵집이에요.'],
+  ['main', -1, 26, '빈 가게', 'vacant', '#d8cbb8'],
   ['main', -1, 38, '꽃집 봄', 'place', '#ec9fb6', '아기 방에 놓을 꽃다발을 고르는 곳이에요.'],
-  ['main', -1, 50, '키즈 헤어', 'standard', '#7cc2a8', '첫 이발 기념 촬영까지 해 주는 아기 미용실 자리예요.'],
+  ['main', -1, 50, '빈 가게', 'vacant', '#d8cbb8'],
   ['main', -1, 62, '빈 가게', 'vacant', '#d8cbb8'],
   ['main', 1, 14, '육아용품 플래그십', 'premium', '#8fa6dc', '유모차, 카시트, 젖병. 가족이 함께 출산 준비물을 고를 수 있는 곳이 될 거예요.', 22],
   ['main', 1, 26, '아이스크림 가게', 'place', '#f0b8c8', '산책하다 들르는 아이스크림 가게예요.'],
   ['main', 1, 38, '돌잔치 홀', 'standard', '#ec9fb6', '백일·돌잔치를 준비하는 가족을 위한 자리예요.'],
   ['main', 1, 50, '빈 가게', 'vacant', '#d8cbb8'],
-  ['main', 1, 62, '수유·이유식', 'standard', '#e8907c', '수유용품과 이유식 재료를 파는 가게 자리예요.'],
+  ['main', 1, 62, '빈 가게', 'vacant', '#d8cbb8'],
   ['cross', -1, -26, '키즈카페 뭉게', 'place', '#a9c9e8', '아이들이 뛰어노는 실내 놀이터예요. 백일 지나면 놀러 와요.'],
   ['cross', -1, -38, '유아 가구 쇼룸', 'premium', '#c9946c', '아기 침대, 범퍼 침대, 수납장. 고른 가구를 우리 아기 집 안에 놓아 볼 수 있게 할 거예요.', 19],
   ['cross', -1, -50, '빈 가게', 'vacant', '#d8cbb8'],
   ['cross', -1, -62, '거리 안내소', 'place', '#8fa6dc', '아기별 거리 안내소예요. 제휴·입점 문의를 받고 있어요.'],
-  ['cross', 1, -38, '문구·선물', 'standard', '#f0c75a', '축하 카드와 작은 선물을 파는 가게 자리예요.'],
+  ['cross', 1, -38, '빈 가게', 'vacant', '#d8cbb8'],
   ['cross', 1, -50, '빈 가게', 'vacant', '#d8cbb8'],
   ['cross', 1, -62, '빈 가게', 'vacant', '#d8cbb8'],
   ['cross', 1, 26, '산후조리원 홍보관', 'premium', '#a9a0d8', '산후조리원과 산부인과를 둘러보고 상담을 예약할 수 있는 곳이 될 거예요.', 18],
-  ['cross', 1, 38, '동네 약국', 'place', '#7cc2a8', '임산부 영양제와 아기 상비약을 챙기는 약국이에요.'],
-  ['cross', 1, 50, '반찬가게', 'place', '#e8c26e', '엄마 밥 걱정 덜어 주는 반찬가게예요.'],
+  ['cross', 1, 38, '빈 가게', 'vacant', '#d8cbb8'],
+  ['cross', 1, 50, '빈 가게', 'vacant', '#d8cbb8'],
   ['cross', 1, 62, '빈 가게', 'vacant', '#d8cbb8']
 ];
 const plazaSolids = [], shopDoors = [], plazaSeats = [], plazaMarks = [];
@@ -530,7 +531,7 @@ function facadeTex(col) {
     if (tier !== 'vacant' && tier !== 'premium') for (let k = 0; k < 8; k++) { const aw = mesh(new THREE.BoxGeometry(W / 8, .12, 1.5), M(k % 2 ? '#f6efe4' : col), -W / 2 + W / 16 + k * W / 8, 3.1, Dp / 2 + .6, b); aw.rotation.x = .32; }
     if (tier === 'place') { const roof = mesh(new THREE.BoxGeometry(W + .2, 1.6, Dp * .7), M(col), 0, H + 1, 0, b); roof.rotation.x = 0; mesh(new THREE.CylinderGeometry(.45, .45, .6, 10), M('#e7dcc8'), W * .3, H + 2, -Dp * .1, b); }
     const sd0 = SHOP_DATA[name], title = sd0 ? sd0.brand : name;
-    const sign = tier === 'vacant' ? signMesh(['임대', '입점 문의'], 3.2, 1.1, '#fbf3e6', '#8a7a6a') : sd0 && tier !== 'premium' ? signMesh([title, name], Math.min(W * .85, 3.6 + title.length * .5), 1.35, '#fbf3e6', '#3a2f3a') : signMesh([name], Math.min(W * .8, 1.2 + name.length * .7), 1.05, tier === 'premium' ? col : '#fbf3e6', '#3a2f3a');
+    const sign = tier === 'vacant' ? signMesh(['입점 준비 중', '이 자리 입점 문의'], 3.2, 1.1, '#fbf3e6', '#8a7a6a') : sd0 && tier !== 'premium' ? signMesh([title, name], Math.min(W * .85, 3.6 + title.length * .5), 1.35, '#fbf3e6', '#3a2f3a') : signMesh([name], Math.min(W * .8, 1.2 + name.length * .7), 1.05, tier === 'premium' ? col : '#fbf3e6', '#3a2f3a');
     sign.position.set(0, tier === 'premium' ? 3.75 : 3.85, Dp / 2 + .06); b.add(sign);
     if (tier === 'premium') {
       // 상호가 멀리서도 보이게: 2층 큰 간판 + 모서리 세로 간판 + 옥상 양면 간판
@@ -1064,7 +1065,7 @@ function feedPen(pen) {
   pen.animals.forEach((a, k) => { const ang = Math.atan2(pen.feed.z - pen.cz, pen.feed.x - pen.cx); a.tx = pen.cx + Math.cos(ang + (k - 1) * .25) * pen.r * .82; a.tz = pen.cz + Math.sin(ang + (k - 1) * .25) * pen.r * .82; a.wait = 0; setTimeout(() => { a.hop = 1.2; hearts(a.g.position, 3); }, 1800 + k * 200); });
   setTimeout(() => toast(`${pen.n}${josa(pen.n, '이', '가')} ${pen.food}${josa(pen.food, '을', '를')} 맛있게 먹었어요! 💕`), 2400);
 }
-function goZoo() { fadeTo(async () => { leaveRoomNow(); if (me.ride) endRide(); zone = 'zoo'; resetMove(); me.g.position.set(ZOO.x, 0, ZOO.z + ZOO.gateZ - 4); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); pushMe(true); toast('아기별 동물원이에요! 동물 우리 앞에서 먹이를 줘 보세요 🦒', 3600); }); }
+function goZoo() { fadeTo(async () => { leaveRoomNow(); if (me.ride) endRide(); zone = 'zoo'; resetMove(); me.g.position.set(ZOO.x, 0, ZOO.z + ZOO.gateZ - 4); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); pushMe(true); toastOnce('zoo', '아기별 동물원이에요! 동물 우리 앞에서 먹이를 줘 보세요 🦒', 3600); }); }
 function leaveZoo() { fadeTo(async () => { zone = 'plaza'; resetMove(); me.g.position.set(PLAZA.x + PLAZA.r - 7, 0, PLAZA.z); me.g.rotation.y = -Math.PI / 2; camYaw = Math.PI / 2; refreshCard(); pushMe(true); }); }
 
 /* ---------- 꼬마기차: 아기별 거리 공원 위 하늘길과 동물원 바깥 하늘길을 한 바퀴 돌아요 ---------- */
@@ -1645,7 +1646,7 @@ function beachNear(p) {
   if (sh) { const sells = ['사롱 가게', '기념품', '서핑 숍'].includes(sh.n), snork = sh.n === '스노클 투어'; return { k: 'bAct', label: sells ? `🧺 ${sh.n} · 한정 소품 담기` : snork ? '🤿 스노클링 하러 가기' : `🌺 ${sh.n} 둘러보기`, fn: () => { const o = beachNPC.find(q => q.sh === sh); if (o) say(o.p, sh.line, 3800); if (sells) openBeachShop(sh.n); else if (snork) goReef(); else doEmote(me, 'heart'); } }; }
   const shell = BFX && BFX.shells.find(s2 => s2.m.visible && Math.hypot(lx - s2.x, lz - s2.z) < 1.8);
   if (shell) return { k: 'bAct', label: '🐚 조개 줍기', fn: () => { shell.m.visible = false; shell.t = 90; const n = +(store.get('bvShell') || 0) + 1; store.set('bvShell', String(n)); hearts(me.g.position, 6); toast(`🐚 예쁜 조개를 주웠어요! 지금까지 ${n}개`, 2400); } };
-  if (Math.hypot(lx - 5, lz + 56) < 3.2 || Math.hypot(lx - 13, lz + 56.5) < 3) return { k: 'bAct', label: '🙏 소원 적기 · 소원 게시판', fn: openTemple };
+  if (Math.hypot(lx - 5, lz + 56) < 3.2 || Math.hypot(lx - 13, lz + 56.5) < 3) return { k: 'bAct', label: '🙏 모두의 소원 게시판', fn: openTemple };
   return null;
 }
 function boardCart() {
@@ -1662,7 +1663,7 @@ function goBeachNow() {
   buildBeach(); BEACH.g.visible = true; zone = 'beach'; resetMove(); beachNPCs(); beachMood(true);
   AIRP.stamps = AIRP.stamps || []; AIRP.stamps.push({ k: '별빛<br>해변', d: new Date().toISOString().slice(0, 10) }); if (AIRP.stamps.length > 30) AIRP.stamps.shift(); airSave();
   me.g.position.set(BEACH.x + 92, 0, BEACH.z); me.g.rotation.y = -Math.PI / 2; camYaw = Math.PI / 2; camTilt = .85; camSnap = true; refreshCard(); pushMe(true);
-  toast('🌺 별빛 해변에 왔어요! 노을 지는 서쪽 바닷가로 걸어가 보세요. 여권에 도장도 쾅!', 4600);
+  toastOnce('beach', '🌺 별빛 해변에 왔어요! 노을 지는 서쪽 바닷가로 걸어가 보세요. 여권에 도장도 쾅!', 4600);
 }
 function beachCleanup() { if (BEACH.under) leaveReef(true); beachNPC.forEach(o => dropPerson(o.p)); beachNPC = []; if (BEACH.g) BEACH.g.visible = false; beachMood(false); if (me.ride && me.ride.type === 'cart') { me.ride = null; me.sitH = 0; me.g.visible = true; } }
 function leaveBeach() { fadeTo(async () => { beachCleanup(); buildAir(); AIR.g.visible = true; zone = 'air'; resetMove(); airNPCs(); if (airFx) airFx.lastZ = null; me.g.position.set(AIR.x + AIR_MY_GATE.x, 0, AIR.z - 54); me.g.rotation.y = 0; camYaw = 0; camTilt = 1; refreshCard(); pushMe(true); toast('✈ 아기별 국제공항에 돌아왔어요. 또 놀러 가요!', 3400); }); }
@@ -1683,7 +1684,7 @@ async function openBeachShop(shopName) {
 }
 // 사원 소원 게시판
 async function openTemple() {
-  const ov = popup('btemple', `<header><b>🛕 작은 사원 · 소원 게시판</b><button type="button" data-x>닫기</button></header><p class="sub">조용히 소원을 적어 걸어 두세요. 모든 엄마 아빠가 함께 읽어요.</p><form id="tForm"><textarea id="tBody" maxlength="80" rows="2" placeholder="우리 아기 건강하게 만나게 해 주세요"></textarea><button class="primary" type="submit">🙏 소원 걸기</button></form><div class="wishes" id="tList"><p class="sub">소원을 불러오는 중…</p></div>`);
+  const ov = popup('btemple', `<header><b>🛕 모두의 소원 게시판 · 누구나 봐요</b><button type="button" data-x>닫기</button></header><p class="sub">조용히 소원을 적어 걸어 두세요. 모든 엄마 아빠가 함께 읽어요.</p><form id="tForm"><textarea id="tBody" maxlength="80" rows="2" placeholder="우리 아기 건강하게 만나게 해 주세요"></textarea><button class="primary" type="submit">🙏 소원 걸기</button></form><div class="wishes" id="tList"><p class="sub">소원을 불러오는 중…</p></div>`);
   const list = async () => { const { data } = await sb.from('bv_temple').select('id,uid,name,body,created_at').order('created_at', { ascending: false }).limit(60); const L = ov.querySelector('#tList'); L.innerHTML = ''; if (!data || !data.length) { L.innerHTML = '<p class="sub">아직 걸린 소원이 없어요. 첫 소원을 걸어 보세요.</p>'; return; }
     data.forEach(r => { const d = document.createElement('div'); d.className = 'wish'; const p = document.createElement('p'); p.textContent = clean(r.body); const s = document.createElement('small'); s.textContent = `${clean(r.name)} · ${new Date(r.created_at).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })}`; d.append(p, s); if (r.uid === myUid) { const x = document.createElement('button'); x.type = 'button'; x.textContent = '내리기'; x.onclick = async () => { await sb.from('bv_temple').delete().eq('id', r.id); list(); templeBoard(); }; d.appendChild(x); } L.appendChild(d); }); };
   try { await ensureAuth(); } catch {} list();
@@ -1747,7 +1748,7 @@ function goReef() {
     scene.background.set('#1d6f98'); scene.fog.color.set('#2b8ab4'); hemi.color.set('#bff0ff'); hemi.groundColor.set('#2a6a8a'); hemi.intensity = .85; sun.color.set('#d6f6ff');
     me.g.position.set(BEACH.x + REEF.x, 0, BEACH.z + REEF.z + 52); me.g.rotation.y = Math.PI; camYaw = 0; camTilt = .8; camSnap = true;
     if (me.head && !me.mask) { const mk = new THREE.Group(); mesh(new THREE.BoxGeometry(.62, .22, .1), new THREE.MeshStandardMaterial({ color: '#9fe8f4', transparent: true, opacity: .7 }), 0, .05, .36, mk); TB(mk, 0, .05, 0, .7, .06, .72, '#ff8fc8'); TC2(mk, .3, .35, .25, .04, .04, .6, '#ffe14d', 6); me.head.add(mk); me.mask = mk; }
-    reefHud(true); pushMe(true); toast('🤿 바닷속이에요! 알록달록 물고기와 거북이를 만나 봐요. 노란 줄 쪽에서 물 밖으로 나가요', 4200);
+    reefHud(true); pushMe(true); toastOnce('reef', '🤿 바닷속이에요! 알록달록 물고기와 거북이를 만나 봐요. 노란 줄 쪽에서 물 밖으로 나가요', 4200);
   });
 }
 function leaveReef(now) {
@@ -2901,7 +2902,7 @@ function hotelWalkable(x, z) {
   return false;
 }
 function goHotel() {
-  fadeTo(async () => { leaveRoomNow(); if (me.ride) endRide(); resetMove(); zone = 'hotel'; hotelShow('lobby'); me.g.position.set(HI.x, 0, HI.z + 9.5); me.g.rotation.y = Math.PI; camYaw = 0; camTilt = .8; camSnap = true; refreshCard(); pushMe(true); toast('🏨 아기별 그랜드 호텔이에요! 뒤쪽 엘리베이터로 객실이나 40층 스카이 라운지에 올라가 보세요', 4200); });
+  fadeTo(async () => { leaveRoomNow(); if (me.ride) endRide(); resetMove(); zone = 'hotel'; hotelShow('lobby'); me.g.position.set(HI.x, 0, HI.z + 9.5); me.g.rotation.y = Math.PI; camYaw = 0; camTilt = .8; camSnap = true; refreshCard(); pushMe(true); toastOnce('hotel', '🏨 아기별 그랜드 호텔이에요! 뒤쪽 엘리베이터로 객실이나 40층 스카이 라운지에 올라가 보세요', 4200); });
 }
 function hotelCleanup() { HT.npc.forEach(p => dropPerson(p)); HT.npc = []; if (HT.g) HT.g.visible = false; HT.mode = null; hroomOff(); }
 function leaveHotel() { fadeTo(async () => { hotelCleanup(); zone = 'plaza'; resetMove(); me.g.position.set(PLAZA.x + HOTEL.lx, 0, PLAZA.z + HOTEL.lz + HOTEL.D / 2 + 9); me.g.rotation.y = 0; camYaw = Math.PI; camTilt = .55; camSnap = true; refreshCard(); pushMe(true); toast('고개를 들어 보세요. 40층 타워가 보여요 ✨', 2600); }); }
@@ -3094,7 +3095,7 @@ function aquaMood(on) {
   if (on) { scene.background.set('#06142a'); scene.fog.color.set('#0a2a4a'); hemi.color.set('#9fd8ff'); hemi.groundColor.set('#1a2a4a'); hemi.intensity = .8; sun.intensity = .35; }
   else setNight(nightOn);
 }
-function goAqua() { fadeTo(async () => { leaveRoomNow(); if (me.ride) endRide(); resetMove(); buildAqua(); AQUA.g.visible = true; zone = 'aqua'; aquaMood(true); aquaNPCs(); me.g.position.set(AQUA.x, 0, AQUA.z + 7); me.g.rotation.y = Math.PI; camYaw = 0; camTilt = .75; camSnap = true; refreshCard(); pushMe(true); toast('🐋 아기별 아쿠아리움이에요! 메인 수조 → 해저 터널 → 해파리관 → 펭귄·물개 순서로 구경해요', 4600); }); }
+function goAqua() { fadeTo(async () => { leaveRoomNow(); if (me.ride) endRide(); resetMove(); buildAqua(); AQUA.g.visible = true; zone = 'aqua'; aquaMood(true); aquaNPCs(); me.g.position.set(AQUA.x, 0, AQUA.z + 7); me.g.rotation.y = Math.PI; camYaw = 0; camTilt = .75; camSnap = true; refreshCard(); pushMe(true); toastOnce('aqua', '🐋 아기별 아쿠아리움이에요! 메인 수조 → 해저 터널 → 해파리관 → 펭귄·물개 순서로 구경해요', 4600); }); }
 function aquaCleanup() { AQN.forEach(o => dropPerson(o.p)); AQN = []; if (AQUA.g) AQUA.g.visible = false; aquaMood(false); }
 function leaveAqua() { fadeTo(async () => { aquaCleanup(); zone = 'plaza'; resetMove(); me.g.position.set(PLAZA.x + PLAZA.r - 10, 0, PLAZA.z - 11.5); me.g.rotation.y = 0; camYaw = 0; camSnap = true; refreshCard(); pushMe(true); }); }
 function aquaShow() { const m = new Date().getMinutes(), s = new Date().getSeconds(); return m % 10 < 2 ? { on: true, t: (m % 10) * 60 + s } : { on: false, next: 10 - (m % 10) }; }
@@ -4044,7 +4045,7 @@ function goHouse(rec, msg) {
   if (msg) toast(msg);
 }
 function goPlaza() {
-  fadeTo(async () => { leaveRoomNow(); zone = 'plaza'; resetMove(); me.g.position.set(PLAZA.x, 0, PLAZA.z + PLAZA.r - 14); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); joinChannel('bv-plaza'); enterPlazaFun(); toast('아기별 거리예요. 분수에 소원을 빌고, 공원의 관람차와 회전목마도 타 보세요!', 4200); });
+  fadeTo(async () => { leaveRoomNow(); zone = 'plaza'; resetMove(); me.g.position.set(PLAZA.x, 0, PLAZA.z + PLAZA.r - 14); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); joinChannel('bv-plaza'); enterPlazaFun(); toastOnce('plaza', '아기별 거리예요. 분수에 소원을 빌고, 공원의 관람차와 회전목마도 타 보세요!', 4200); });
 }
 function leavePlaza() {
   fadeTo(async () => { zone = 'village'; resetMove(); me.g.position.set(GATE.x, 0, GATE.z - 3); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); joinChannel('bv-' + village); });
@@ -4228,7 +4229,9 @@ $('mailForm').onsubmit = async e => {
 let emoteSeq = 0, myEmote = '', saySeq = 0, mySay = '';
 $('bEmo').onclick = () => { $('emo').hidden = !$('emo').hidden; };
 $('emo').onclick = e => { const b = e.target.closest('button[data-e]'); if (!b) return; $('emo').hidden = true; resetMove(); doEmote(me, b.dataset.e); emoteSeq++; myEmote = b.dataset.e; pushMe(true); };
-$('say').onsubmit = e => { e.preventDefault(); const t = $('sayIn').value.trim().slice(0, 40); if (!t) return; say(me, t); logSay('나', t, true); mySay = t; saySeq++; pushMe(true); $('sayIn').value = ''; $('sayIn').blur(); };
+$('sayOpen').onclick = () => { $('say').classList.remove('mini'); setTimeout(() => $('sayIn').focus(), 30); };
+$('sayIn').addEventListener('blur', () => setTimeout(() => { if (!$('sayIn').value.trim() && document.activeElement !== $('sayIn')) $('say').classList.add('mini'); }, 250));
+$('say').onsubmit = e => { e.preventDefault(); setTimeout(() => $('say').classList.add('mini'), 50); const t = $('sayIn').value.trim().slice(0, 40); if (!t) return; say(me, t); logSay('나', t, true); mySay = t; saySeq++; pushMe(true); $('sayIn').value = ''; $('sayIn').blur(); };
 
 // 캐릭터 고르기 (집 짓기·초대 입장·내 모습 바꾸기 공용)
 const pickers = {};
@@ -4374,7 +4377,7 @@ function showTour(force) {
   let i = 0; const ov = popup('tour', '<div id="tourBody"></div>');
   const draw = () => { const [e, t, d] = TOUR[i]; ov.querySelector('#tourBody').innerHTML = `<div class="tour"><div class="te">${e}</div><small>${i + 1} / ${TOUR.length}</small><b>${t}</b><p>${d}</p><div class="tb"><button type="button" class="skip">건너뛰기</button><button type="button" class="go">${i < TOUR.length - 1 ? '다음' : '시작하기 ✨'}</button></div></div>`;
     ov.querySelector('.skip').onclick = done; ov.querySelector('.go').onclick = () => { if (i < TOUR.length - 1) { i++; draw(); } else done(); }; };
-  const done = () => { ov.remove(); try { localStorage.setItem('bv_tour', '1'); } catch { } };
+  const done = () => { ov.remove(); try { localStorage.setItem('bv_tour', '1'); if (!localStorage.getItem('bv_tour_day')) localStorage.setItem('bv_tour_day', kstDay()); } catch { } };
   draw();
 }
 $('tourAgain').onclick = () => { closeSheets(); showTour(true); };
@@ -4412,6 +4415,7 @@ async function dailyNews(force) {
   if (!force) { let tourOk = true; try { tourOk = localStorage.getItem('bv_tour') === '1'; } catch { } if (!tourOk || document.querySelector('.bpop') || !$('memView').hidden || zone === 'fly') { setTimeout(dailyNews, 5000); return; } }
   const r = mainRec(); if (!r || !myHouses.has(r.data.id) || !sb || !myUid) return; const h = r.data, id = h.id;
   const today = kstDay(); if (!force && newsShown === id + today) return;
+  if (!force) { let td = ''; try { td = localStorage.getItem('bv_tour_day') || ''; } catch { } if (td === today) { newsShown = id + today; return; } }
   let st = {}; try { st = JSON.parse(localStorage.getItem('bv_news_' + id) || '{}') || {}; } catch { }
   const bi = bornInfo(h), wl = bi ? null : weekLine(h);
   const weekNew = wl && st.w !== wl.w, monthNew = bi && st.m !== bi.months, mile = bi && [100, 200, 365].includes(bi.days) && st.mile !== bi.days;
@@ -4558,6 +4562,7 @@ $('mapC').addEventListener('click', e => {
 
 /* ---------- 위 카드 ---------- */
 function refreshCard() {
+  { const homeZ = zone === 'village' || zone === 'room'; $('bGift').hidden = !homeZ; $('bDecor').hidden = !homeZ; $('bMail').hidden = true; }
   $('bikeBtn').hidden = zone === 'room' || zone === 'shop' || zone === 'cafe';
   if (zone === 'aqua') { $('bPlazaT').textContent = '거리로'; $('cardTitle').textContent = '아기별 아쿠아리움 🐋'; const sh = aquaShow(); $('cardLine').textContent = sh.on ? '🦭 지금 물개 공연 중이에요!' : `메인 수조 · 해저 터널 · 해파리관 · 펭귄 · 물개 공연 ${sh.next}분 뒤`; $('cardSize').hidden = true; resize(); return; }
   if (zone === 'hotel' || zone === 'hroom') { $('bPlazaT').textContent = '거리로'; $('cardTitle').textContent = '아기별 그랜드 호텔 🏨'; $('cardLine').textContent = zone === 'hroom' ? (HR.lounge ? '40층 스카이 라운지' : `${HR.f}층 · ${HR.no}`) : HT.mode === 'hall' ? `${HT.floor}층 객실 복도` : '1층 로비 · 엘리베이터로 올라가요'; $('cardSize').hidden = true; resize(); return; }
@@ -4565,9 +4570,9 @@ function refreshCard() {
   if (zone === 'fly') { $('bPlazaT').textContent = '비행 중'; $('cardTitle').textContent = '아기별항공 KB 0412'; $('cardLine').textContent = '별빛 해변으로 날아가는 중 ✈'; $('cardSize').hidden = true; resize(); return; }
   if (zone === 'air') { $('bPlazaT').textContent = '거리로'; $('cardTitle').textContent = '아기별 국제공항'; $('cardLine').textContent = AIRP.pass ? `탑승권 있음 · ${AIR_MY_GATE.n}번 게이트 별빛 해변행` : '체크인하고 해외여행 떠나요 ✈'; $('cardSize').hidden = true; resize(); return; }
   if (zone === 'zoo') { $('bPlazaT').textContent = '거리로'; $('cardTitle').textContent = '아기별 동물원'; $('cardLine').textContent = '동물 친구들에게 먹이를 줘요'; $('cardSize').hidden = true; resize(); return; }
-  if (zone === 'cafe') { $('bPlazaT').textContent = '마을로'; $('cardTitle').textContent = '엄마들 사랑방'; $('cardLine').textContent = `${village}년생 엄마들 · 수다 한 잔`; $('cardSize').hidden = true; resize(); return; }
+  if (zone === 'cafe') { $('bPlazaT').textContent = '우리 마을'; $('cardTitle').textContent = '엄마들 사랑방'; $('cardLine').textContent = `${village}년생 엄마들 · 수다 한 잔`; $('cardSize').hidden = true; resize(); return; }
   if (zone === 'shop' && curShop) { $('bPlazaT').textContent = '거리로'; $('cardTitle').textContent = curShop.brand; $('cardLine').textContent = (curShop.label || (SHOP_TIERS[curShop.tier] || SHOP_TIERS.standard).label) + (curShop.sample ? ' · 입점 예시' : ''); $('cardSize').hidden = true; resize(); return; }
-  $('bPlazaT').textContent = zone === 'plaza' ? '마을로' : '거리';
+  $('bPlazaT').textContent = zone === 'plaza' ? '우리 마을' : '거리 가기';
   const r = mainRec();
   $('bHomeT').textContent = !myHouses.size ? '집 짓기' : zone === 'room' ? '마당으로' : '우리 집';
   if (zone === 'plaza') { $('cardTitle').textContent = '아기별 거리'; $('cardLine').textContent = '모든 마을 사람이 모이는 곳'; $('cardSize').hidden = true; resize(); return; }
@@ -4799,6 +4804,7 @@ $('famForm').onsubmit = async e => {
   catch (er) { $('famIn').value = body; toast(errText(er, '보내지 못했어요. 잠시 후 다시 해주세요')); }
 };
 $('famBack').onclick = () => { famOpen = null; openTalk(); };
+$('famMail').onclick = () => { const r = famOpen && houses.get(famOpen); if (!r) return; closeSheets(); openMail(r); };
 $('bTalk').onclick = openTalk;
 /* 차단 · 신고 */
 async function blockUser(uid, name) {
