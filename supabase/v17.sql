@@ -1,8 +1,12 @@
 -- v17: 집 지우기 · 집에서 나가기 · 내 기록 모두 지우기 (개인정보 삭제)
 create or replace function public.bv_delete_house(p_house uuid) returns void language plpgsql security definer set search_path = public as $$
+declare r record;
 begin
   if not public.bv_is_mom(p_house) then raise exception '집을 만든 엄마만 지울 수 있어요'; end if;
-  delete from public.bv_houses where id = p_house;   -- 가족·사진 기록·편지·소원·대화 등은 함께 지워져요 (on delete cascade)
+  for r in select table_name from information_schema.columns where table_schema = 'public' and column_name = 'house_id' and table_name like 'bv\_%' and table_name <> 'bv_houses' loop
+    execute format('delete from public.%I where house_id = $1', r.table_name) using p_house;
+  end loop;
+  delete from public.bv_houses where id = p_house;
 end $$;
 grant execute on function public.bv_delete_house(uuid) to authenticated;
 
