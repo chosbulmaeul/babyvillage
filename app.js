@@ -812,7 +812,7 @@ function blocked(x, z) {
 function stepMove(p, dx, dz, sp, dt) {
   const len = Math.hypot(dx, dz); if (len < .01) return false;
   dx /= len; dz /= len; const nx = p.g.position.x + dx * sp * dt, nz = p.g.position.z + dz * sp * dt;
-  if (!blocked(nx, nz)) { p.g.position.x = nx; p.g.position.z = nz; } else if (!blocked(nx, p.g.position.z)) p.g.position.x = nx; else if (!blocked(p.g.position.x, nz)) p.g.position.z = nz; else return false;
+  if (!blocked(nx, nz) || blocked(p.g.position.x, p.g.position.z)) { p.g.position.x = nx; p.g.position.z = nz; } else if (!blocked(nx, p.g.position.z)) p.g.position.x = nx; else if (!blocked(p.g.position.x, nz)) p.g.position.z = nz; else return false;
   const ry = Math.atan2(dx, dz); let d = ry - p.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); p.g.rotation.y += d * Math.min(1, dt * 12);
   return true;
 }
@@ -837,7 +837,15 @@ function seatsHere() {
   return out;
 }
 function sitOn(seat) { stopWalk(); stopSwing(); if (me.riding) toggleBike(false); me.seat = seat; me.sitH = seat.h; me.g.position.set(seat.x, 0, seat.z); me.g.rotation.y = seat.ry; pushMe(true); }
-function standUp() { if (!me || !me.seat) return; const s = me.seat; me.seat = null; me.sitH = 0; me.g.position.set(s.x + Math.sin(s.ry) * .95, 0, s.z + Math.cos(s.ry) * .95); pushMe(true); }
+function standUp() {
+  if (!me || !me.seat) return; const s = me.seat; me.seat = null; me.sitH = 0;
+  const f = { x: Math.sin(s.ry), z: Math.cos(s.ry) }, tries = [[f.x, f.z], [-f.x, -f.z], [f.z, -f.x], [-f.z, f.x]];
+  let spot = null;
+  for (const d of [.9, 1.3, 1.8]) { for (const [dx, dz] of tries) { const x = s.x + dx * d, z = s.z + dz * d; if (!blocked(x, z)) { spot = [x, z]; break; } } if (spot) break; }
+  if (!spot) for (let r = .6; r < 4 && !spot; r += .4) for (let a = 0; a < 6.28; a += .4) { const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r; if (!blocked(x, z)) { spot = [x, z]; break; } }
+  if (spot) me.g.position.set(spot[0], 0, spot[1]);
+  pushMe(true);
+}
 const actBtn = $('act');
 function nearTarget() {
   const p = me.g.position;
