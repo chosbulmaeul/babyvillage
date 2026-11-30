@@ -497,7 +497,7 @@ $('pvFile').onchange = async e => {
     const path = `${rec.data.id}/${f.slot}-${Date.now()}.jpg`;
     const up = await sb.storage.from('bv-photos').upload(path, blob, { contentType: 'image/jpeg' }); if (up.error) throw up.error;
     const caption = clean($('pvCapIn').value.trim()).slice(0, 40), old = f.photo && f.photo.path;
-    const { error } = await sb.from('bv_photos').upsert({ house_id: rec.data.id, slot: f.slot, path, caption }, { onConflict: 'house_id,slot' }); if (error) { await sb.storage.from('bv-photos').remove([path]); throw error; }
+    const { error } = f.photo ? await sb.from('bv_photos').update({ path, caption }).eq('house_id', rec.data.id).eq('slot', f.slot) : await sb.from('bv_photos').insert({ house_id: rec.data.id, slot: f.slot, path, caption }); if (error) { await sb.storage.from('bv-photos').remove([path]); throw error; }
     if (old) sb.storage.from('bv-photos').remove([old]);
     toast('액자에 사진을 넣었어요'); broadcast('photo', { h: rec.data.id }); closePhoto(); dressRoom(rec);
   } catch (err) { toast(errText(err, '사진을 올리지 못했어요')); }
