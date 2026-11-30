@@ -348,3 +348,6 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 .gifts i.th{transition:width .2s,height .2s}
 .gifts i.th.ok{width:56px;height:56px;border-radius:0;background-color:transparent!important;background-size:contain;background-position:center;background-repeat:no-repeat}
 .gifts button:has(i.th.ok){gap:2px;padding-top:4px}
+.uprev{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.uprev img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px}
+#tidyBtn{border:1.5px dashed var(--line);background:#fffaf2;border-radius:14px;font:14px var(--font-body)}

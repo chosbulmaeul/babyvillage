@@ -29,7 +29,12 @@ let myUid = null;
 async function ensureAuth() {
   if (myUid) return myUid;
   const { data: s } = await sb.auth.getSession();
-  if (s && s.session) { myUid = s.session.user.id; return myUid; }
+  if (s && s.session) {   // 저장된 계정이 서버에서 지워졌으면(초기화 등) 새로 시작해요
+    const { data: u, error: ue } = await sb.auth.getUser();
+    if (u && u.user) { myUid = u.user.id; return myUid; }
+    if (ue && (ue.status === 401 || ue.status === 403 || /not.*found|does not exist|invalid/i.test(ue.message || ''))) { try { await sb.auth.signOut({ scope: 'local' }); } catch { } }
+    else { myUid = s.session.user.id; return myUid; }   // 잠깐 연결이 안 될 때는 그대로 써요
+  }
   const { data, error } = await sb.auth.signInAnonymously();
   if (error) throw error; myUid = data.user.id; return myUid;
 }
@@ -3389,14 +3394,14 @@ async function openPhoto(slot) {
   const member = myHouses.has(rec.data.id); viewing = { rec, f };
   $('pvImg').hidden = true; $('pvEmpty').hidden = true; $('pvCap').textContent = '';
   if (f.photo) { const url = await signedUrl(f.photo.path); if (url) { $('pvImg').src = url; $('pvImg').hidden = false; } $('pvCap').textContent = (f.photo.week ? f.photo.week + '주 · ' : '') + (f.photo.caption || ''); }
-  else { $('pvEmpty').textContent = member ? '추억 극장 앨범에 사진을 올리면 액자가 최신 사진으로 자동으로 채워져요.' : '비어 있는 액자예요.'; $('pvEmpty').hidden = false; }
-  $('pvPick').hidden = !member; $('pvPick').textContent = '📷 앨범에 사진 올리기'; $('pvRemove').hidden = true; $('pvCapIn').hidden = true;
+  else { $('pvEmpty').textContent = member ? '사진을 올리면 액자에 자동으로 걸려요.' : '비어 있는 액자예요.'; $('pvEmpty').hidden = false; }
+  $('pvPick').hidden = !member || !!f.photo; $('pvPick').textContent = '📷 사진 올리기'; $('pvRemove').hidden = true; $('pvCapIn').hidden = true;
   $('photoView').hidden = false;
 }
 function closePhoto() { $('photoView').hidden = true; viewing = null; }
 $('pvClose').onclick = closePhoto;
 $('photoView').addEventListener('click', e => { if (e.target === $('photoView')) closePhoto(); });
-$('pvPick').onclick = () => { closePhoto(); openAlbum(); };
+$('pvPick').onclick = () => { closePhoto(); openUpload(); };
 async function shrink(file) {
   const url = URL.createObjectURL(file); try {
     const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
@@ -3677,7 +3682,7 @@ $('memAlbum').onclick = () => { closeMemory(); openAlbum(); };
 async function openAlbum() { ping('album');
   const rec = inRoom || mainRec(); if (!rec) return;
   const member = myHouses.has(rec.data.id), mom = member && isParent(rec.data.id);
-  $('albumTitle').textContent = `${rec.data.nick}네 앨범`; $('albumAdd').hidden = !member; $('albumCap').hidden = !member;
+  $('albumTitle').textContent = `${rec.data.nick}네 앨범`; $('albumAdd').hidden = !member; $('albumCap').hidden = true; $('albumAdd').textContent = '📷 사진 올리기';
   const box = $('albumGrid'); box.innerHTML = '<p class="empty">사진을 불러오는 중…</p>'; openSheet('sheetAlbum');
   let off = 0; box.innerHTML = '';
   const page = async () => { const more = box.querySelector('.more'); if (more) more.remove();
@@ -3695,7 +3700,40 @@ async function openAlbum() { ping('album');
   if (data && data.length === 60) { const m = document.createElement('button'); m.type = 'button'; m.className = 'more'; m.textContent = '사진 더 보기'; m.style.gridColumn = '1/-1'; m.onclick = page; box.appendChild(m); } };
   await page();
 }
-$('albumAdd').onclick = () => $('albumFile').click();
+/* ---------- 📷 사진 올리기: 올리는 곳은 하나, 보여주는 곳(액자·추억 극장·이번 주의 한 장)은 알아서 ---------- */
+async function openUpload(opt = {}) {
+  const rec = inRoom || mainRec(); if (!rec || !sb) return; const h = rec.data;
+  if (!myHouses.has(h.id)) { toast('가족만 사진을 올릴 수 있어요'); return; }
+  const wNow = Math.min(40, weekInfo(h.due).w), wk = opt.week || (!h.born_on && wNow >= 4 ? wNow : 0);
+  const ov = popup('upl', `<header><b>📷 사진 올리기</b><button type="button" data-x>닫기</button></header>
+    <p class="sub">사진은 <b>앨범 한 곳</b>에 모여요. 방 액자, 추억 극장${h.born_on ? ', 월별 성장 사진' : ', 이번 주의 한 장'}이 알아서 보여줘요.</p>
+    <button type="button" class="go2" id="uplPick" style="width:100%">🖼️ 사진 고르기 (여러 장 가능)</button>
+    <div id="uplPrev" class="uprev"></div>
+    <input id="uplCap" maxlength="40" class="cap" placeholder="사진 설명 (예: 첫 초음파, 태교 여행)" style="width:100%;margin-top:8px">
+    ${wk ? `<label class="sub" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="uplWeek"> 📖 <b>${wk}주의 한 장</b>으로도 남기기 <small>(첫 번째 사진)</small></label>` : ''}
+    <div class="nb" style="margin-top:10px"><button type="button" class="primary" id="uplGo" style="width:100%" disabled>올리기</button></div>
+    <input type="file" id="uplFile" accept="image/*" multiple hidden>`);
+  const file = ov.querySelector('#uplFile'), go = ov.querySelector('#uplGo'), prev = ov.querySelector('#uplPrev'), wkc = ov.querySelector('#uplWeek'); let files = [];
+  if (wkc) { if (opt.week) wkc.checked = true; else sb.from('bv_album').select('id').eq('house_id', h.id).eq('slot_week', wk).limit(1).then(({ data }) => { if (!data || !data.length) wkc.checked = true; }); }
+  ov.querySelector('#uplPick').onclick = () => file.click();
+  file.onchange = () => { files = [...(file.files || [])].slice(0, 20); prev.innerHTML = ''; files.forEach(f => { const im = document.createElement('img'); im.src = URL.createObjectURL(f); im.alt = ''; prev.appendChild(im); }); go.disabled = !files.length; go.textContent = files.length ? `${files.length}장 올리기` : '올리기'; };
+  go.onclick = async () => {
+    if (!files.length) return; go.disabled = true; const cap = clean(ov.querySelector('#uplCap').value.trim()).slice(0, 40), asWeek = wkc && wkc.checked ? wk : null; let ok = 0;
+    for (const [i, f] of files.entries()) {
+      go.textContent = `올리는 중… ${i + 1}/${files.length}`;
+      try { const blob = await shrink(f); if (!blob) continue; const path = `${h.id}/album-${Date.now()}-${i}.jpg`;
+        const upr = await sb.storage.from('bv-photos').upload(path, blob, { contentType: 'image/jpeg' }); if (upr.error) throw upr.error;
+        const row = { house_id: h.id, path, caption: cap || (i === 0 && asWeek ? `${asWeek}주의 한 장` : '') }; if (i === 0 && asWeek) row.slot_week = asWeek;
+        const { error } = await sb.from('bv_album').insert(row); if (error) { await sb.storage.from('bv-photos').remove([path]); throw error; } ok++;
+      } catch (err) { toast(errText(err, '사진을 올리지 못했어요')); }
+    }
+    ov.remove();
+    if (ok) { toast(asWeek ? `📷 ${ok}장을 올렸어요. ${asWeek}주의 한 장에도 남겼어요` : `📷 ${ok}장을 앨범에 올렸어요. 액자와 추억 극장에 나와요`, 3000); hearts(me.g.position, 6); broadcast('photo', { h: h.id });
+      if (inRoom) { memBuild(inRoom); loadPhotos(inRoom); try { refreshWeekBook(inRoom); } catch { } } if (!$('sheetAlbum').hidden) openAlbum(); if (opt.after) opt.after(); }
+  };
+}
+$('albumAdd').onclick = () => openUpload();
+$('bPhoto').onclick = () => { closeSheets(); openUpload(); };
 $('albumFile').onchange = async e => {
   const files = [...(e.target.files || [])]; e.target.value = ''; if (!files.length) return;
   const rec = inRoom || mainRec(); if (!rec) return; const btn = $('albumAdd'); btn.disabled = true;
@@ -3888,10 +3926,10 @@ function addItemObj(row, base) {
   const o = { row, g, el, x, z }; itemObjs.push(o); return o;
 }
 function dropItemObj(o) { scene.remove(o.g); if (o.el) o.el.remove(); const i = itemObjs.indexOf(o); if (i >= 0) itemObjs.splice(i, 1); }
-const ITEM_COLS = 'id,house_id,kind,x,z,name,in_room,rot,owner';
+const ITEM_COLS = 'id,house_id,kind,x,z,name,in_room,rot,owner,stored';
 async function loadYardItems(ids) {
   if (!sb || !ids.length) return;
-  const { data } = await sb.from('bv_gifts').select(ITEM_COLS).in('house_id', ids).eq('in_room', false).order('id').limit(3000);
+  const { data } = await sb.from('bv_gifts').select(ITEM_COLS).in('house_id', ids).eq('in_room', false).eq('stored', false).order('id').limit(3000);
   (data || []).forEach(r => { const rec = houses.get(r.house_id); if (!rec || rec.items.some(o => o.row.id === r.id)) return; rec.items.push(addItemObj(r, rec.pos)); });
 }
 async function reloadHouseItems(id) {
@@ -3904,7 +3942,7 @@ let roomItems = [];
 async function loadRoomItems(rec) {
   roomItems.forEach(dropItemObj); roomItems = [];
   if (!sb) return;
-  const { data } = await sb.from('bv_gifts').select(ITEM_COLS).eq('house_id', rec.data.id).eq('in_room', true).order('id').limit(500);
+  const { data } = await sb.from('bv_gifts').select(ITEM_COLS).eq('house_id', rec.data.id).eq('in_room', true).eq('stored', false).order('id').limit(500);
   if (inRoom !== rec) return;
   (data || []).forEach(r => { r.x = Math.max(-RW + .6, Math.min(RW - .6, r.x)); r.z = Math.max(-RD + .6, Math.min(RD - .6, r.z)); roomItems.push(addItemObj(r, ROOM)); });
 }
@@ -4184,7 +4222,7 @@ async function openWeekBook() { ping('weekbook');
     const r = by.get(w), b = document.createElement('button'); b.type = 'button'; b.className = 'wk' + (w === nowW && !h.born_on ? ' now' : '') + (w > last ? ' later' : ''); b.innerHTML = `<span>${w}주</span>`;
     if (r) signedUrl(r.path).then(u => { if (u) { b.style.backgroundImage = `url("${u}")`; b.classList.add('has'); } });
     b.onclick = () => { if (r) { signedUrl(r.path).then(u => { if (u) { $('pvImg').src = u; $('pvImg').hidden = false; $('pvEmpty').hidden = true; $('pvCap').textContent = `${w}주의 한 장`; $('pvPick').hidden = true; $('pvRemove').hidden = true; $('pvCapIn').hidden = true; $('photoView').hidden = false; } }); return; }
-      if (!can) { toast('가족이 남긴 사진을 기다려요'); return; } if (w > last) { toast('아직 오지 않은 주예요'); return; } pick = w; file.click(); };
+      if (!can) { toast('가족이 남긴 사진을 기다려요'); return; } if (w > last) { toast('아직 오지 않은 주예요'); return; } ov.remove(); openUpload({ week: w, after: () => openWeekBook() }); };
     G.appendChild(b);
   }
   file.onchange = async () => { const f = file.files[0]; file.value = ''; if (!f || !pick) return; const w = pick; toast(`${w}주 사진을 올리는 중…`);
@@ -4429,6 +4467,8 @@ $('bDecor').onclick = () => {
   $('decorList').innerHTML = itemButtons(spot.room ? 'home' : 'garden') + '';
   $('decorList').insertAdjacentHTML('beforeend', `<p class="sub starnote" style="grid-column:1/-1;margin:6px 0 0">🌺 별빛 해변 소품 · 가방에 있는 것</p><div id="bagItems" style="display:contents"><p class="sub" style="grid-column:1/-1">가방을 여는 중…</p></div>`);
   if (sb && myUid) loadBag().then(bag => { const el = $('bagItems'); if (!el) return; const ks = BEACH_GOODS.filter(k => bag[k] > 0); el.innerHTML = ks.length ? ks.map(k => `<button type="button" data-g="${k}"><i class="th" data-th="${k}" style="background-color:${ITEMS[k].c}"></i>${ITEMS[k].n} ×${bag[k]}</button>`).join('') : '<p class="sub" style="grid-column:1/-1">가방이 비었어요. 비행기 타고 별빛 해변 가게에서 담아 오세요 ✈</p>'; fillThumbs(el); });
+  $('decorList').insertAdjacentHTML('afterbegin', `<div style="grid-column:1/-1;display:flex;gap:8px"><button type="button" class="ghost" id="tidyBtn" style="flex:1;min-height:44px;flex-direction:row">🧹 방 정리 · 모두 보관함으로</button></div><p class="sub starnote" style="grid-column:1/-1;margin:2px 0 0">📦 보관함</p><div id="storeItems" style="display:contents"><p class="sub" style="grid-column:1/-1">보관함을 여는 중…</p></div><p class="sub starnote" style="grid-column:1/-1;margin:6px 0 0">🛋️ 새로 놓기</p>`);
+  loadStore(spot); $('tidyBtn').onclick = e => tidyRoom(spot, e.currentTarget);
   $('interiorBox').hidden = !spot.room;
   if (spot.room) {
     const h = spot.rec.data;
@@ -4441,6 +4481,23 @@ $('bDecor').onclick = () => {
       $('faChk').onchange = async e => { const v = e.target.checked; const { error } = await sb.rpc('bv_set_friends_album', { p_house: hid, p_on: v }); if (error) { toast('바꾸지 못했어요'); e.target.checked = !v; return; } spot.rec.data.friends_album = v; toast(v ? '친구·지인도 앨범을 볼 수 있어요' : '이제 앨범은 가족만 봐요'); }; } }
   openSheet('sheetDecor'); fillThumbs($('decorList'));
 };
+// 📦 보관함: 치운 물건은 지우지 않고 여기 모여요. 누르면 다시 꺼내 놓아요
+let STORE = [];
+async function loadStore(spot) {
+  const el = $('storeItems'); if (!el || !sb) return; const par = isParent(spot.rec.data.id);
+  let q = sb.from('bv_gifts').select(ITEM_COLS).eq('house_id', spot.rec.data.id).eq('in_room', !!spot.room).eq('stored', true).order('id', { ascending: false }).limit(120); if (!par) q = q.eq('owner', myUid);
+  const { data } = await q; STORE = data || [];
+  el.innerHTML = STORE.length ? STORE.map(r => `<button type="button" data-st="${r.id}"><i class="th" data-th="${r.kind}" style="background-color:${(ITEMS[r.kind] || {}).c || '#ddd'}"></i>${(ITEMS[r.kind] || {}).n || r.kind}${isGift(r.kind) ? `<span class="tag">${clean(r.name || '')}의 선물</span>` : ''}</button>`).join('') : '<p class="sub" style="grid-column:1/-1">비어 있어요. 놓인 물건을 골라 "📦 보관함에"를 누르면 여기로 와요.</p>';
+  fillThumbs(el);
+  el.onclick = e => { const b = e.target.closest('button[data-st]'); if (!b) return; const row = STORE.find(r => String(r.id) === b.dataset.st); if (!row) return; closeSheets(); const o = addItemObj({ ...row }, spotBase(spot)); o.fromStore = true; startPlace(row.kind, spot, o); };
+}
+async function tidyRoom(spot, btn) {
+  if (btn.dataset.sure !== '1') { btn.dataset.sure = '1'; btn.textContent = '정말 모두 넣을까요? 한 번 더 누르세요'; setTimeout(() => { if (btn.isConnected) { btn.dataset.sure = ''; btn.textContent = '🧹 방 정리 · 모두 보관함으로'; } }, 4000); return; }
+  const arr = spot.room ? roomItems : spot.rec.items, par = isParent(spot.rec.data.id), mine = arr.filter(o => o.row.id > 0 && (par || o.row.owner === myUid)); if (!mine.length) { toast('정리할 물건이 없어요'); return; }
+  btn.disabled = true; const { error } = await sb.from('bv_gifts').update({ stored: true }).in('id', mine.map(o => o.row.id)); btn.disabled = false;
+  if (error) { toast(errText(error, '정리하지 못했어요')); return; }
+  mine.forEach(o => { dropItemObj(o); const i = arr.indexOf(o); if (i >= 0) arr.splice(i, 1); }); toast(`🧹 ${mine.length}개를 보관함에 넣었어요. 필요한 것만 다시 꺼내 놓아요`, 3200); broadcast('gift', { h: spot.rec.data.id }); loadStore(spot); btn.dataset.sure = ''; btn.textContent = '🧹 방 정리 · 모두 보관함으로';
+}
 // 놓기 모드: 미리보기를 보면서 바닥을 눌러 위치를 고르고, 돌리고, 확정해요
 let placing = null, editing = null;
 const TAU = Math.PI * 2, normRot = r => ((r % TAU) + TAU) % TAU, rotSnap = r => normRot(Math.round(r / (Math.PI / 4)) * (Math.PI / 4));
@@ -4464,7 +4521,8 @@ function startPlace(kind, spot, moving) {
   scene.add(ghost);
   const base = spotBase(spot);
   let lx, lz, rot;
-  if (moving) { lx = moving.row.x; lz = moving.row.z; rot = moving.row.rot || 0; moving.g.visible = false; if (moving.el) moving.el.style.visibility = 'hidden'; }
+  if (moving) { moving.g.visible = false; if (moving.el) moving.el.style.visibility = 'hidden'; }
+  if (moving && !moving.fromStore) { lx = moving.row.x; lz = moving.row.z; rot = moving.row.rot || 0; }
   else { const f = { x: Math.sin(me.g.rotation.y), z: Math.cos(me.g.rotation.y) }; lx = me.g.position.x + f.x * 1.5 - base.x; lz = me.g.position.z + f.z * 1.5 - base.z; rot = rotSnap(me.g.rotation.y + Math.PI); }
   [lx, lz] = clampLocal(spot, lx, lz);
   placing = { kind, spot, ghost, lx, lz, rot, moving, tilt0: camTilt };
@@ -4475,14 +4533,15 @@ function startPlace(kind, spot, moving) {
 }
 function moveGhost(wx, wz) { if (!placing) return; const base = spotBase(placing.spot); [placing.lx, placing.lz] = clampLocal(placing.spot, wx - base.x, wz - base.z); placing.ghost.position.set(base.x + placing.lx, 0, base.z + placing.lz); }
 function turnGhost(dir) { if (!placing) return; placing.rot = normRot(placing.rot + dir * Math.PI / 4); placing.ghost.rotation.y = placing.rot; }
-function cancelPlace() { if (!placing) return; camTilt = placing.tilt0 ?? camTilt; scene.remove(placing.ghost); if (placing.moving) { placing.moving.g.visible = true; if (placing.moving.el) placing.moving.el.style.visibility = ''; } placing = null; hideBar(); }
+function cancelPlace() { if (!placing) return; camTilt = placing.tilt0 ?? camTilt; scene.remove(placing.ghost); if (placing.moving && placing.moving.fromStore) { dropItemObj(placing.moving); placing.moving = null; } if (placing.moving) { placing.moving.g.visible = true; if (placing.moving.el) placing.moving.el.style.visibility = ''; } placing = null; hideBar(); }
 async function confirmPlace() {
   if (!placing) return; const P = placing; placing = null; camTilt = P.tilt0 ?? camTilt; scene.remove(P.ghost); hideBar();
   const { kind, spot, lx, lz, rot, moving } = P, base = spotBase(spot);
   if (moving) {
     const old = { ...moving.row };
     Object.assign(moving.row, { x: lx, z: lz, rot }); moving.x = base.x + lx; moving.z = base.z + lz; moving.g.position.set(moving.x, 0, moving.z); moving.g.rotation.y = rot; moving.g.visible = true; if (moving.el) moving.el.style.visibility = '';
-    const { error } = await sb.from('bv_gifts').update({ x: lx, z: lz, rot }).eq('id', moving.row.id);
+    const fromStore = !!moving.fromStore, { error } = await sb.from('bv_gifts').update(fromStore ? { x: lx, z: lz, rot, stored: false } : { x: lx, z: lz, rot }).eq('id', moving.row.id);
+    if (fromStore) { if (error) { dropItemObj(moving); toast('꺼내지 못했어요'); return; } moving.fromStore = false; moving.row.stored = false; (spot.room ? roomItems : spot.rec.items).push(moving); toast(`📦 ${ITEMS[kind].n}${josa(ITEMS[kind].n, '을', '를')} 보관함에서 꺼내 놓았어요`); broadcast('gift', { h: spot.rec.data.id }); return; }
     if (error) { Object.assign(moving.row, old); moving.x = base.x + old.x; moving.z = base.z + old.z; moving.g.position.set(moving.x, 0, moving.z); moving.g.rotation.y = old.rot || 0; toast('옮기지 못했어요'); return; }
     toast(`${ITEMS[kind].n}${josa(ITEMS[kind].n, '을', '를')} 옮겼어요`); broadcast('gift', { h: spot.rec.data.id }); return;
   }
@@ -4514,7 +4573,7 @@ function pickItem() {
   bar(`${ITEMS[obj.row.kind].n}${josa(ITEMS[obj.row.kind].n, '을', '를')} 골랐어요`, [
     ['옮기기', () => { const sp = editing.spot; editing.sel.g.scale.setScalar(1); editing = null; startPlace(obj.row.kind, sp, obj); }, 'go'],
     ['↻ 돌리기', async () => { const r0 = obj.row.rot || 0, r1 = normRot(r0 + Math.PI / 4); obj.row.rot = r1; obj.g.rotation.y = r1; const { error } = await sb.from('bv_gifts').update({ rot: r1 }).eq('id', obj.row.id); if (error) { obj.row.rot = r0; obj.g.rotation.y = r0; toast('돌리지 못했어요'); } else broadcast('gift', { h: spot.rec.data.id }); }],
-    ['치우기', async () => { const { error } = await sb.from('bv_gifts').delete().eq('id', obj.row.id); if (error) { toast('치우지 못했어요'); return; } dropItemObj(obj); const i = arr.indexOf(obj); if (i >= 0) arr.splice(i, 1); editing.sel = null; toast(`${ITEMS[obj.row.kind].n}${josa(ITEMS[obj.row.kind].n, '을', '를')} 치웠어요`); broadcast('gift', { h: spot.rec.data.id }); bar('옮기거나 치울 물건을 눌러 주세요', [['다 했어요', endEdit]]); }],
+    ['📦 보관함에', async () => { const { error } = await sb.from('bv_gifts').update({ stored: true }).eq('id', obj.row.id); if (error) { toast('넣지 못했어요'); return; } dropItemObj(obj); const i = arr.indexOf(obj); if (i >= 0) arr.splice(i, 1); editing.sel = null; toast(`📦 ${ITEMS[obj.row.kind].n}${josa(ITEMS[obj.row.kind].n, '을', '를')} 보관함에 넣었어요. 꾸미기에서 언제든 다시 꺼낼 수 있어요`, 3000); broadcast('gift', { h: spot.rec.data.id }); bar('옮기거나 치울 물건을 눌러 주세요', [['다 했어요', endEdit]]); }],
     ['다 했어요', endEdit]
   ]);
 }
@@ -4780,7 +4839,7 @@ async function dailyNews(force) {
   ov.querySelector('#newsOk').onclick = done; ov.querySelector('[data-x]').onclick = done;
   ov.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { done(); const k = b.dataset.n; if (k === 'chat') openFam(id); else if (k === 'album') { goRoomAnd(id, () => openAlbum()); } else if (k === 'mail') { goRoomAnd(id, () => $('bMail') && $('bMail').click()); } else if (k === 'wish') toast('광장 가운데 별 분수에서 가족의 소원을 볼 수 있어요', 3200); });
   { const nw = ov.querySelector('#newsWeek'); if (nw) nw.onclick = () => { done(); goRoomAnd(id, () => openWeekBook()); }; }
-  { const np = ov.querySelector('#newsPhoto'); if (np) np.onclick = () => { done(); goRoomAnd(id, () => { openAlbum(); toast(`${bi.months}개월 ${h.nick} 사진을 올려 주세요. 매달 같은 자리에서 찍으면 크는 게 한눈에 보여요 📸`, 4200); }); }; }
+  { const np = ov.querySelector('#newsPhoto'); if (np) np.onclick = () => { done(); goRoomAnd(id, () => { openUpload(); toast(`${bi.months}개월 ${h.nick} 사진을 올려 주세요. 매달 같은 자리에서 찍으면 크는 게 한눈에 보여요 📸`, 4200); }); }; }
   const sh = ov.querySelector('#newsShare'); if (sh) sh.onclick = async () => {
     const body = bi ? `📢 ${h.nick} 태어난 지 ${bi.days}일째예요! ${MONTH_DEV[Math.min(12, Math.max(1, bi.months + 1))]}` : `📢 ${wl.w}주 소식: ${h.nick}${josa(h.nick, '는', '는')} 이제 ${wl.fruit}만 해요 ${wl.e} ${wl.dev}`;
     try { const { error } = await sb.from('bv_famchat').insert({ house_id: id, body: body.slice(0, 300) }); if (error) throw error; toast('가족 대화방에 알렸어요 💬'); sh.disabled = true; sh.textContent = '알렸어요 ✓'; } catch (er) { toast(errText(er, '알리지 못했어요')); }
@@ -4942,7 +5001,7 @@ $('mapC').addEventListener('click', e => {
 
 /* ---------- 위 카드 ---------- */
 function refreshCard() {
-  { const homeZ = zone === 'village' || zone === 'room'; $('bGift').hidden = !homeZ; $('bDecor').hidden = !homeZ; $('bMail').hidden = true; }
+  { const homeZ = zone === 'village' || zone === 'room'; $('bGift').hidden = !homeZ; $('bDecor').hidden = !homeZ; $('bMail').hidden = true; $('bPhoto').hidden = !(zone === 'room' && inRoom && myHouses.has(inRoom.data.id)); }
   $('bikeBtn').hidden = zone === 'room' || zone === 'shop' || zone === 'cafe';
   if (zone === 'aqua') { $('bPlazaT').textContent = '거리로'; $('cardTitle').textContent = '콩알 아쿠아리움 🐋'; const sh = aquaShow(); $('cardLine').textContent = sh.on ? '🦭 지금 물개 공연 중이에요!' : `메인 수조 · 해저 터널 · 해파리관 · 펭귄 · 물개 공연 ${sh.next}분 뒤`; $('cardSize').hidden = true; resize(); return; }
   if (zone === 'hotel' || zone === 'hroom') { $('bPlazaT').textContent = '거리로'; $('cardTitle').textContent = '콩알 그랜드 호텔 🏨'; $('cardLine').textContent = zone === 'hroom' ? (HR.lounge ? '40층 스카이 라운지' : `${HR.f}층 · ${HR.no}`) : HT.mode === 'hall' ? `${HT.floor}층 객실 복도` : '1층 로비 · 엘리베이터로 올라가요'; $('cardSize').hidden = true; resize(); return; }
