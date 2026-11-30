@@ -2158,6 +2158,15 @@ const THEMES = {
 
 /* ---------- 놀거리 가게 안 (입점 없이 그냥 노는 곳) ---------- */
 function getAC() { try { const C = window.AudioContext || window.webkitAudioContext; audioCtx = audioCtx || new C(); if (audioCtx.state !== 'running') audioCtx.resume(); return audioCtx; } catch { return null; } }
+// 음악 트랙 (힐링 · 클럽): WebAudio로 반복 재생, 부드럽게 커지고 작아져요
+const TRK = { k: '', src: null, g: null, buf: {} };
+async function trackPlay(k, vol) {
+  if (TRK.k === k) return; trackStop(); TRK.k = k; const ac = getAC(); if (!ac) return;
+  try { if (!TRK.buf[k]) TRK.buf[k] = await (await fetch(`audio/${k}.mp3`)).arrayBuffer().then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))); } catch { TRK.k = ''; return; }
+  if (TRK.k !== k) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = TRK.buf[k]; s.loop = true; g.gain.setValueAtTime(0, ac.currentTime); g.gain.linearRampToValueAtTime(vol, ac.currentTime + 2); s.connect(g); g.connect(ac.destination); s.start(); TRK.src = s; TRK.g = g;
+}
+function trackStop() { const ac = getAC(), s = TRK.src, g = TRK.g; TRK.k = ''; TRK.src = TRK.g = null; if (!s || !ac) return; try { g.gain.cancelScheduledValues(ac.currentTime); g.gain.setValueAtTime(g.gain.value, ac.currentTime); g.gain.linearRampToValueAtTime(0, ac.currentTime + .8); s.stop(ac.currentTime + .9); } catch { } }
+function healMusic() { bgm.hush = true; bgmPause(.4); trackPlay('heal1', .5); }
 // 클럽 비트 (직접 만든 소리)
 const BEAT = { on: false, timer: 0, next: 0, step: 0, out: null };
 function beatStart() {
@@ -2211,7 +2220,7 @@ const VENUE_THEMES = {
     [[-6, 4, -3, '#ff2f8a'], [6, 4, -3, '#2fe8ff'], [0, 4, 3, '#b77bff']].forEach(([x, y, z, c]) => { const l = new THREE.PointLight(c, 1.2, 14, 2); l.position.set(x, y, z); R.add(l); });
     SU.fx = { tiles, ball, lasers, t: 0 };
   }, after() { crowd([['DJ 별', '3410', 0, -Dd2() + 2.2, 0, 'wave'], ['춤꾼', '2220', -2.5, 0, .6, 'dance'], ['춤꾼', '1300', 2.6, -1, -.6, 'dance'], ['춤꾼', '0130', -1, 2, 2.6, 'dance'], ['춤꾼', '3020', 3, 2.2, 3.4, 'jump']]); },
-  enter() { dimRoom(.22, .05, .85); bgm.hush = true; bgmPause(.4); beatStart(); }, leave() { beatStop(); }, frame(dt) { const F = SU.fx; if (!F) return; F.t += dt; const b = Math.floor(F.t * 2.033); F.tiles.forEach((t, i) => t.material.color.setHSL(((i * 37 + b * 53) % 360) / 360, .9, (i + b) % 3 ? .45 : .12)); F.ball.rotation.y += dt * 1.2; F.lasers.forEach((l, k) => { l.rotation.z = Math.sin(F.t * 1.5 + k) * .7; l.rotation.x = Math.cos(F.t * 1.1 + k * 2) * .5; }); crowdFrame(dt); },
+  enter() { dimRoom(.22, .05, .85); bgm.hush = true; bgmPause(.4); trackPlay('club1', .7); }, leave() { trackStop(); }, frame(dt) { const F = SU.fx; if (!F) return; F.t += dt; const b = Math.floor(F.t * 2.033); F.tiles.forEach((t, i) => t.material.color.setHSL(((i * 37 + b * 53) % 360) / 360, .9, (i + b) % 3 ? .45 : .12)); F.ball.rotation.y += dt * 1.2; F.lasers.forEach((l, k) => { l.rotation.z = Math.sin(F.t * 1.5 + k) * .7; l.rotation.x = Math.cos(F.t * 1.1 + k * 2) * .5; }); crowdFrame(dt); },
   near(p) { return { label: '🪩 같이 춤추기', fn: () => { doEmote(me, Math.random() < .5 ? 'dance' : 'jump'); myEmote = 'dance'; emoteSeq++; pushMe(true); } }; } },
   bar: { wall: '#2a1e1a', floor: '#3a2a22', own: true, sign: true, noLights: true, build(R, W, Dd) {
     TB(R, 0, .55, -Dd + 2.4, 9, 1.1, 1, '#5a3a2a'); TB(R, 0, 1.12, -Dd + 2.4, 9.2, .08, 1.15, '#c9a27a'); block(0, -Dd + 2.4, 4.6, .6);
@@ -2272,7 +2281,7 @@ const VENUE_THEMES = {
     for (let k = 0; k < 30; k++) mesh(new THREE.SphereGeometry(.04, 6, 4), neonMat('#fff3c8'), (Math.random() - .5) * W * 2, 3.2, (Math.random() - .5) * Dd * 2, R);
     const sg = signMesh(['😴 꿀잠 캡슐', '10분만 눈 붙이고 가요'], 4, 1.1, '#1e2a4a', '#c8e8ff'); sg.position.set(0, 3.4, -Dd + .05); R.add(sg);
     const l = new THREE.PointLight('#8fb8ff', .9, 16, 2); l.position.set(0, 3, 0); R.add(l);
-  }, enter() { dimRoom(.25, .05, .85); }, near(p) { const pd = (SU.pods || []).find(q => Math.hypot(p.x - (SHOP.x + q.x), p.z - (SHOP.z + q.z + 1.6)) < 2); return pd ? { label: '😴 낮잠 자기', fn: () => openNap() } : null; } },
+  }, enter() { dimRoom(.25, .05, .85); healMusic(); }, near(p) { const pd = (SU.pods || []).find(q => Math.hypot(p.x - (SHOP.x + q.x), p.z - (SHOP.z + q.z + 1.6)) < 2); return pd ? { label: '😴 낮잠 자기', fn: () => openNap() } : null; } },
   yoga: { wall: '#f3ece2', floor: '#c99a6a', own: true, sign: true, build(R, W, Dd) {
     for (let k = 0; k < 8; k++) { const x = -4.5 + (k % 4) * 3, z = -1.5 + Math.floor(k / 4) * 3; TB(R, x, .02, z, .8, .03, 2, ['#c9b8e8', '#8cc4af', '#f3c7cf', '#a9c9e8'][k % 4]); }
     mesh(new THREE.PlaneGeometry(W * 1.6, 2.6), S('#dff0ff', { metalness: .6, roughness: .1 }), 0, 1.6, -Dd + .05, R);
@@ -2298,10 +2307,10 @@ function openMole() {
 }
 /* 낮잠 (숲 소리) */
 function openNap() {
-  bgm.hush = true; bgmPause(.6); rainStart(); doEmote(me, 'heart');
+  bgm.hush = true; bgmPause(.6); if (!TRK.k) rainStart(); doEmote(me, 'heart');
   const ov = document.createElement('div'); ov.id = 'nap'; ov.innerHTML = '<div class="nb"><p class="z">z z z</p><h2>쉿… 잠깐 쉬어 가요</h2><p id="napT">숲속 바람 소리를 들으며 눈을 감아 보세요</p><button type="button">개운하게 일어나기</button></div>'; document.body.appendChild(ov);
   let s = 0; const t = setInterval(() => { s++; ov.querySelector('#napT').textContent = `${Math.floor(s / 60)}분 ${s % 60}초째 쉬는 중`; }, 1000);
-  ov.querySelector('button').onclick = () => { clearInterval(t); ov.remove(); rainStop(); bgm.hush = false; bgmPlay(); toast('푹 쉬었어요. 오늘도 고마워요 💙', 3000); };
+  ov.querySelector('button').onclick = () => { clearInterval(t); ov.remove(); rainStop(); if (!TRK.k) { bgm.hush = false; bgmPlay(); } toast('푹 쉬었어요. 오늘도 고마워요 💙', 3000); };
 }
 
 /* ---------- 거리 뒤편 놀거리 구역 3곳: 밤마실 거리 · 힐링 거리 · 오락 거리 (입점 없이 그냥 노는 곳) ---------- */
@@ -2525,7 +2534,7 @@ function enterShop(door) {
   const sd = SHOP_DATA[door.shop.n]; if (!sd) return false;
   fadeTo(async () => {
     if (me.riding) toggleBike(false); resetMove();
-    curShop = sd; curShopDoor = door; zone = 'shop'; dressShop(sd); buildStairs(shopRoom, stairSpec(sd), 1, shopFloors(door)); { const TH = THEMES[sd.theme]; if (TH && TH.enter) TH.enter(); }
+    curShop = sd; curShopDoor = door; zone = 'shop'; dressShop(sd); buildStairs(shopRoom, stairSpec(sd), 1, shopFloors(door)); { const TH = THEMES[sd.theme]; if (TH && TH.enter) TH.enter(); if (['jjim', 'massage', 'nap', 'yoga'].includes(sd.theme)) healMusic(); }
     me.g.position.set(SHOP_DOOR.x, 0, SHOP_DOOR.z - .6); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard();
     track('visit', '');
     const T = SHOP_TIERS[sd.tier] || SHOP_TIERS.standard;
@@ -2619,7 +2628,7 @@ function cutWallsOf(walls, o) {
   const cx = camera.position.x - o.x, cz = camera.position.z - o.z;
   walls.forEach(w => { const u = w.userData, facing = u.nx * (cx - u.x) + u.nz * (cz - u.z) > 0; const t = facing ? .1 : 1; w.scale.y += (t - w.scale.y) * .25; });
 }
-function shopExitHooks() { const TH = curShop && THEMES[curShop.theme]; if (TH && TH.leave) TH.leave(); crowdDrop(); beatStop(); rainStop(); bgm.hush = false; { const nv = document.getElementById('nap'); if (nv) nv.remove(); } if (!$('memView').hidden || true) bgmPlay(); }
+function shopExitHooks() { const TH = curShop && THEMES[curShop.theme]; if (TH && TH.leave) TH.leave(); crowdDrop(); beatStop(); rainStop(); trackStop(); bgm.hush = false; { const nv = document.getElementById('nap'); if (nv) nv.remove(); } if (!$('memView').hidden || true) bgmPlay(); }
 /* ---------- 건물 층수만큼 계단으로 올라가기 · 옥상 정원 ---------- */
 function shopFloors(door) { const H = (door && door.shop && door.shop.H) || 6; return Math.max(2, Math.round((H - 3.4) / 3.6) + 1); }
 function stairSpec(sd) {
@@ -2663,7 +2672,7 @@ function elevRide(target, fromRoof) {
 }
 function elevGoFloor(sd, f, nf) {
   me.g.position.y = 0;
-  if (f === 1) { dressShop(sd); { const TH = THEMES[sd.theme]; if (TH && TH.enter) TH.enter(); } buildStairs(shopRoom, stairSpec(sd), 1, nf); }
+  if (f === 1) { dressShop(sd); { const TH = THEMES[sd.theme]; if (TH && TH.enter) TH.enter(); if (['jjim', 'massage', 'nap', 'yoga'].includes(sd.theme)) healMusic(); } buildStairs(shopRoom, stairSpec(sd), 1, nf); }
   else dressUpper(sd, f, nf);
   const E = SU.elev; E.open = 1; E.want = 1; setTimeout(() => { if (SU.elev === E) E.want = 0; }, 1400);
   me.g.position.set(SHOP.x + E.front.x, 0, SHOP.z + E.front.z); me.g.rotation.y = SU.stair.face > 0 ? Math.PI / 2 : -Math.PI / 2; camYaw = SU.stair.face > 0 ? -Math.PI / 2 : Math.PI / 2; camSnap = true; refreshCard(); pushMe(true); ding();
@@ -2712,7 +2721,7 @@ function dressUpper(sd, f, nf) {
   const T = SHOP_TIERS[sd.tier] || SHOP_TIERS.standard, W = T.w, Dd = T.d, WH = 3.6;
   SHOP.w = W; SHOP.d = Dd; SHOP_DOOR.z = SHOP.z + Dd - .9;
   while (shopRoom.children.length) shopRoom.remove(shopRoom.children[0]);
-  if (SU.npc) { dropPerson(SU.npc); SU.npc = null; } crowdDrop(); beatStop(); rainStop();
+  if (SU.npc) { dropPerson(SU.npc); SU.npc = null; } crowdDrop(); beatStop(); rainStop(); trackStop();
   Object.assign(SU, { walls: [], boards: [], boxes: [], seats: [], anim: [], chand: null, screen: null, hero: null, photo: null, fx: null, claws: [], beds: [], pods: [] });
   const kind = UPPER[(f - 2 + (sd.id || '').length) % UPPER.length], wallMat = new THREE.MeshStandardMaterial({ color: kind.c, roughness: .95 });
   mesh(new THREE.BoxGeometry(W * 2 + .4, .3, Dd * 2 + .4), M('#d8c8b0'), 0, -.15, 0, shopRoom);
