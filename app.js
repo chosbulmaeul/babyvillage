@@ -1432,7 +1432,7 @@ function annVoice() { if (!window.speechSynthesis) return null; if (ANN.voice) r
 if (window.speechSynthesis) try { speechSynthesis.onvoiceschanged = () => { ANN.voice = null; annVoice(); }; } catch {}
 // 사람 목소리 기내 방송 (미리 녹음한 파일 · 없으면 기기 음성으로)
 ANN.buf = {}; ANN.playing = false;
-function annLoad() { const ac = getAC(); if (!ac) return; for (let n = 1; n <= 5; n++) if (!ANN.buf[n]) { ANN.buf[n] = 'loading'; fetch(`audio/ann-v2-${n}.mp3`).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(d => { ANN.buf[n] = d; }).catch(() => { ANN.buf[n] = null; }); } }
+function annLoad() { const ac = getAC(); if (!ac) return; for (let n = 1; n <= 5; n++) if (!ANN.buf[n]) { ANN.buf[n] = 'loading'; fetch(`audio/${n === 1 ? 'ann-v3-1' : 'ann-v2-' + n}.mp3`).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(d => { ANN.buf[n] = d; }).catch(() => { ANN.buf[n] = null; }); } }
 function annPlay(n, fallback) { const ac = getAC(), b = ANN.buf[n]; if (ac && b && b !== 'loading') { try { ac.resume(); const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = 1.1; s.connect(g); g.connect(ac.destination); ANN.playing = true; s.onended = () => { ANN.playing = false; }; s.start(); ANN.src = s; return; } catch {} } annSay(fallback); }
 function annStop() { try { if (ANN.src) ANN.src.stop(); } catch {} ANN.playing = false; try { window.speechSynthesis && speechSynthesis.cancel(); } catch {} }
 function annUnlock() { annLoad(); try { if (!window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'ko-KR'; speechSynthesis.speak(u); } catch {} }
@@ -3932,7 +3932,7 @@ function roomBabyFrame(dt) {
   }
   if (st !== 'crawl') B.head.rotation.x = Math.sin(t * .9) * .08;
   if (B.hug > 0) { B.hug -= dt; g.position.y += Math.abs(Math.sin(B.hug * 8)) * .15; }
-  g.scale.setScalar(st === 'walk' ? 1.25 : st === 'crawl' ? 1.1 : 1);
+  g.scale.setScalar(st === 'walk' ? 2 : st === 'crawl' ? 1.8 : st === 'sit' ? 1.8 : 1.6);
   B.wx = st === 'lie' ? -7.2 : B.x; B.wz = st === 'lie' ? -4.6 : B.z;
   B.el.style.display = ''; placeLabel(B.el, ROOM.x + (st === 'lie' ? -7.2 : B.x), st === 'lie' ? 1.8 : 1.05, ROOM.z + (st === 'lie' ? -5.8 : B.z), 26);
 }
@@ -4520,13 +4520,14 @@ async function dailyNews(force) {
 function goRoomAnd(id, fn) { const r = houses.get(id); if (!r) return; if (inRoom === r) { fn(); return; } goRoom(r); setTimeout(fn, 1400); }
 // 홈 화면에 추가 (앱처럼)
 let installEvt = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (/[?&]install=1/.test(location.search)) { const b = $('installNow'); if (b) b.hidden = false; setTimeout(() => { if (!installEvt) return; const ov = popup('inst2', `<header><b>📲 홈 화면에 콩알집 추가</b><button type="button" data-x>닫기</button></header><p class="sub">버튼 한 번이면 홈 화면에 콩알집 아이콘이 생겨요.</p><button type="button" class="go2" id="inst2Go">추가하기</button>`); ov.querySelector('#inst2Go').onclick = () => { ov.remove(); if (installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; }); } }; }, 2500); } });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
 function installApp() {
   if (window.matchMedia && matchMedia('(display-mode: standalone)').matches) { toast('이미 앱으로 쓰고 있어요 😊'); return; }
   if (installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; }); return; }
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), kakao = /KAKAOTALK/i.test(navigator.userAgent);
-  popup('install', `<header><b>📲 홈 화면에 콩알집 추가하기</b><button type="button" data-x>닫기</button></header><div class="news"><p>홈 화면 아이콘을 눌러 바로 들어올 수 있어요.</p>${kakao ? '<p><b>카톡 안에서 열었다면</b> 오른쪽 아래(또는 위) <b>⋯ → 다른 브라우저로 열기</b>를 먼저 눌러 주세요.</p>' : ''}${ios ? '<p><b>아이폰 사파리</b>: 아래쪽 <b>공유 버튼(□↑)</b> → <b>홈 화면에 추가</b></p>' : '<p><b>안드로이드 크롬·삼성 인터넷</b>: 오른쪽 위 <b>⋮</b> 또는 아래 <b>≡</b> → <b>홈 화면에 추가</b> (또는 <b>앱 설치</b>)</p>'}</div>`);
+  if (kakao && !ios) { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.origin + '/?install=1'); return; }
+  popup('install', `<header><b>📲 홈 화면에 콩알집 추가하기</b><button type="button" data-x>닫기</button></header><div class="news"><p>홈 화면 아이콘을 눌러 바로 들어올 수 있어요.</p>${kakao ? '<p><b>카톡 안에서 열었다면</b> 오른쪽 아래 <b>⋯ → 다른 브라우저로 열기</b>(사파리)를 먼저 눌러 주세요.</p>' : ''}${ios ? '<p><b>아이폰 사파리</b>: 아래쪽 <b>공유 버튼(□↑)</b> → <b>홈 화면에 추가</b></p>' : '<p><b>안드로이드 크롬·삼성 인터넷</b>: 오른쪽 위 <b>⋮</b> 또는 아래 <b>≡</b> → <b>홈 화면에 추가</b> (또는 <b>앱 설치</b>)</p>'}</div>`);
 }
 
 /* ---------- 마을 안내 지도: 눌러서 바로 이동 ---------- */
@@ -5081,6 +5082,7 @@ function showScreen(id) { SCREENS.forEach(s => $(s).hidden = s !== id); const in
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => showScreen(me ? null : 'intro'));
 $('goMake').onclick = () => showScreen('make');
 $('goLook').onclick = () => enterWorld(null);
+$('installNow').onclick = () => { if (installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; $('installNow').hidden = true; }); } else installApp(); };
 function prepMake() {
   const d = new Date(Date.now() + 150 * DAY), min = new Date(Date.now() - 14 * DAY), max = new Date(Date.now() + 300 * DAY);
   const f = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
@@ -5155,7 +5157,7 @@ async function enterWorld(houseId, first) {
   else { me.g.position.set(0, 0, 33); me.g.rotation.y = Math.PI; }
   camYaw = 0; camSnap = true; showScreen(null); refreshCard();
   joinChannel('bv-' + village); subWhispers(); talkInit(); setTimeout(dailyNews, 3000);
-  if (!rec) setTimeout(() => toast('바닥을 톡 누르면 걸어가요. 화면을 끌면 돌아가요', 3600), 500);
+  if (!rec) { setTimeout(() => goPlaza(), 150); setTimeout(() => toast('바닥을 톡 누르면 걸어가요. 화면을 끌면 돌아가요', 3600), 1800); }
   else if (first) setTimeout(() => toast('화면을 손가락으로 끌면 돌려 볼 수 있어요', 3000), 4200);
 }
 

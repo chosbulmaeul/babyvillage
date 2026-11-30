@@ -333,3 +333,8 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 @media (max-width:560px){#say.mini{right:auto}#say.mini input,#say.mini>button:not(#sayOpen){display:none}#say.mini #sayOpen{display:block;border:0;border-radius:999px;background:rgba(255,248,238,.9);color:var(--ink);font:13px var(--font-body);padding:8px 13px;box-shadow:0 3px 10px rgba(58,47,69,.12);cursor:pointer}}
 .sheet header .x{white-space:nowrap}
 #sheetFam header h2{font-size:17px;min-width:0}
+.sheet{grid-template-columns:minmax(0,1fr);overflow-x:hidden}
+.sheet>*{min-width:0;max-width:100%}
+.sheet h2{overflow-wrap:anywhere;min-width:0}
+.chat .m{max-width:86%}
+.free{margin:2px 0 4px;text-align:center;font:15px var(--font-display);color:#c0607a;background:#fff0f3;border-radius:999px;padding:7px 12px}
