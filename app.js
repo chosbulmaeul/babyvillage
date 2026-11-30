@@ -401,6 +401,9 @@ function streetWalkable(lx, lz) {
   if (Math.abs(lx) > PLAZA.r - .5 || Math.abs(lz) > PLAZA.r - .5) return false;
   if (Math.abs(lx) < SW || Math.abs(lz) < SW || Math.hypot(lx, lz) < SQ) return true;
   if (lx > SW && lz < -SW) return true;                                     // 공원
+  // 가게 사이 골목과 뒷골목 동네: 건물 안만 빼고 다닐 수 있어요
+  for (const m of plazaMarks) if (m.tier && Math.abs(lx - m.x) < m.w / 2 + .35 && Math.abs(lz - m.z) < m.d / 2 + .35) return false;
+  return true;
   if (lx > TERRACE.x0 && lx < TERRACE.x1 && lz > TERRACE.z0 - .5 && lz < TERRACE.z1) return true;   // 카페 테라스
   return false;
 }
@@ -430,10 +433,16 @@ function facadeTex(col) {
     const hb = new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({ map: wtex, emissiveMap: wemi, emissive: '#ffffff', emissiveIntensity: 1, roughness: .85 }), houses2.length);
     const hr = new THREE.InstancedMesh(roofGeo, new THREE.MeshStandardMaterial({ roughness: .8 }), houses2.length);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), col = new THREE.Color(), RC = ['#e2826b', '#8fa6dc', '#7482c8', '#5a8f64', '#c99a6a', '#e8a7b6'];
-    houses2.forEach(([x, z], i) => { const k = .8 + (i % 3) * .2, ry = (i % 4) * Math.PI / 2; q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry); sc.set(k, k * (1 + (i % 2) * .35), k); m4.compose(new THREE.Vector3(x, 1.6 * sc.y, z), q, sc); hb.setMatrixAt(i, m4); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 4 + ry); sc.set(k, k, k); m4.compose(new THREE.Vector3(x, 3.2 * k * (1 + (i % 2) * .35) + k, z), q, sc); hr.setMatrixAt(i, m4); hr.setColorAt(i, col.set(RC[i % RC.length])); });
+    houses2.forEach(([x, z], i) => { const k = .8 + (i % 3) * .2; plazaSolids.push({ x: PLAZA.x + x, z: PLAZA.z + z, r: 2.4 * k + .3 }); }); houses2.forEach(([x, z], i) => { const k = .8 + (i % 3) * .2, ry = (i % 4) * Math.PI / 2; q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry); sc.set(k, k * (1 + (i % 2) * .35), k); m4.compose(new THREE.Vector3(x, 1.6 * sc.y, z), q, sc); hb.setMatrixAt(i, m4); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 4 + ry); sc.set(k, k, k); m4.compose(new THREE.Vector3(x, 3.2 * k * (1 + (i % 2) * .35) + k, z), q, sc); hr.setMatrixAt(i, m4); hr.setColorAt(i, col.set(RC[i % RC.length])); });
     const tt = new THREE.InstancedMesh(trunkGeo, M('#8a6044'), trees2.length), tl = new THREE.InstancedMesh(leafGeo, new THREE.MeshStandardMaterial({ roughness: .9, flatShading: true }), trees2.length);
+    trees2.forEach(([x, z]) => plazaSolids.push({ x: PLAZA.x + x, z: PLAZA.z + z, r: 1 }));
     trees2.forEach(([x, z], i) => { m4.makeTranslation(x, .8, z); tt.setMatrixAt(i, m4); m4.makeTranslation(x, 2.4, z); tl.setMatrixAt(i, m4); tl.setColorAt(i, col.set(TC[i % 4])); });
     [hb, hr, tt, tl].forEach(o => { o.castShadow = false; o.receiveShadow = true; g.add(o); });
+    // 뒷골목 길과 가로등
+    quads.forEach(([sx, sz]) => {
+      for (let a = 25.5; a < L - 4; a += 9) { mesh(new THREE.BoxGeometry(L - 26, .06, 2.4), M('#cdbd9c'), sx * (L / 2 + 13), .07, sz * a, g); mesh(new THREE.BoxGeometry(2.4, .06, L - 26), M('#cdbd9c'), sx * a, .07, sz * (L / 2 + 13), g); }
+      for (let a = 34.5; a < L - 8; a += 18) for (let b2 = 34.5; b2 < L - 8; b2 += 18) { const x = sx * a + .9, z = sz * b2 + .9; mesh(new THREE.CylinderGeometry(.06, .08, 3, 6), M('#4a4450'), x, 1.5, z, g); mesh(new THREE.SphereGeometry(.22, 10, 8), S('#fff0c8', { emissive: '#f6c770', emissiveIntensity: 1 }), x, 3.1, z, g); }
+    });
   }
   // 길: 벽돌 길 + 보도
   const brick = M('#c9b292'), walk = M('#e2d6c2');
@@ -473,7 +482,12 @@ function facadeTex(col) {
     else { z = sd * (SW + .3 + Dp / 2); x = cc; ry = sd > 0 ? Math.PI : 0; }
     // 가게와 가게 사이: 작은 정원과 나무
     { const gx = street === 'main' ? sd * 15.5 : cc + 9 * Math.sign(cc), gz = street === 'main' ? cc + 9 * Math.sign(cc) : sd * 15.5;
-      if (Math.abs(street === 'main' ? gz : gx) < L - 4) { mesh(new THREE.BoxGeometry(street === 'main' ? 8 : 5.6, .12, street === 'main' ? 5.6 : 8), M('#86b96c'), gx, .06, gz, g); tree(gx, gz, 1.15, TC[Math.abs(c) % 4], g, false); } }
+      if (Math.abs(street === 'main' ? gz : gx) < L - 4) {
+        const along = street === 'main', ln = 16;   // 큰길에서 뒷골목 동네로 이어지는 골목길
+        mesh(new THREE.BoxGeometry(along ? ln : 4, .08, along ? 4 : ln), M('#dccdb3'), along ? sd * (SW + ln / 2) : gx, .045, along ? gz : sd * (SW + ln / 2), g);
+        for (let t = 0; t <= 8; t++) { const u = SW + 1 + t * (ln - 2) / 8; mesh(new THREE.SphereGeometry(.09, 6, 4), new THREE.MeshBasicMaterial({ color: ['#ffe3a0', '#ffc8d0', '#c8e0ff', '#d8ffd0'][t % 4], toneMapped: false }), along ? sd * u : gx + Math.sin(t) * .8, 4.2 - Math.sin(t / 8 * Math.PI) * .5, along ? gz + Math.sin(t) * .8 : sd * u, g); }
+        const gs = signMesh(['골목'], .9, .4, '#3a3048', '#ffe9a8'); gs.position.set(along ? sd * (SW + .6) : gx - 2.4, 2.6, along ? gz - 2.4 : sd * (SW + .6)); gs.rotation.y = along ? (sd > 0 ? -Math.PI / 2 : Math.PI / 2) : (sd > 0 ? Math.PI : 0); g.add(gs);
+      } }
     const H = tier === 'premium' ? hh : tier === 'standard' ? 9 + (Math.abs(c) % 3) : tier === 'place' ? 7 + (Math.abs(c) % 2) * 1.5 : 6;
     const b = new THREE.Group(); b.position.set(x, 0, z); b.rotation.y = ry; g.add(b);
     const wallCol = tier === 'premium' ? '#5a6a8a' : tier === 'vacant' ? '#d9cfc0' : ['#efe5d5', '#f3e2d2', '#e6ecf2', '#efe8d8'][Math.abs(c) % 4];
