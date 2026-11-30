@@ -1,0 +1,39 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>콩알집 이용 현황</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<style>
+:root{--bg:#f6efe4;--card:#fffaf2;--ink:#2b2a3a;--muted:#6a6478;--line:#e8dccb;--a:#e2826b;--b:#8fa6dc}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1a24;--card:#262330;--ink:#f1ebe2;--muted:#b0a8bb;--line:#3a3546}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Gowun Dodum",sans-serif}
+main{max-width:900px;margin:0 auto;padding:22px max(16px,env(safe-area-inset-left,0px)) 50px}
+h1{font:400 26px "Jua",sans-serif;margin:0}h2{font:400 18px "Jua",sans-serif;margin:22px 0 8px}.muted{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}
+.k{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}.k b{display:block;font:400 26px "Jua",sans-serif}.k span{color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
+svg text{fill:var(--muted);font-size:10px}
+</style></head><body><main>
+<h1>📊 콩알집 이용 현황</h1><p class="muted" id="sub">불러오는 중…</p>
+<div id="out"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const sb = supabase.createClient('https://wagwdnoqcvrumpjxypov.supabase.co', 'sb_publishable_6C1i4Rkzzqlyps9bmlrhWQ_nyXk-atm');
+const NAMES = { plaza: '콩알 거리', air: '공항', fly: '비행기', beach: '별빛 해변', zoo: '동물원', hotel: '호텔', aqua: '아쿠아리움', shop: '가게 구경', theater: '추억 극장', video: '추억 영상 만들기', album: '앨범 열기', famchat: '가족 대화', momchat: '엄마들 사랑방', whisper: '귓속말', firsts: '처음 기록', wish_edit: '소원 편집', inquiry: '입점 문의 창', mydata: '내 정보 관리', baby: '아기 안아 주기', dog: '강아지 쓰다듬기', tour: '처음 안내' };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+(async () => {
+  let { data: s } = await sb.auth.getSession();
+  if (!s.session) { document.getElementById('sub').textContent = '콩알집에 한 번 들어간 기기에서 열어 주세요.'; return; }
+  const { data, error } = await sb.rpc('bv_stats');
+  if (error) { const me = await sb.rpc('bv_whoami'); document.getElementById('sub').innerHTML = '관리자로 등록되지 않은 기기예요.<br>이 기기 번호: <b>' + esc(me.data) + '</b><br>이 번호를 Claude에게 알려 주면 등록해 드려요.'; return; }
+  const T = data.totals, D = data.days || [], F = data.features || [];
+  document.getElementById('sub').textContent = `오늘 ${data.today} 기준 · 한 사람은 하루에 한 번만 세요 (개인 정보는 남기지 않아요)`;
+  const k = (n, l) => `<div class="k"><b>${esc(n)}</b><span>${l}</span></div>`;
+  const today = D[D.length - 1] || {};
+  let h = `<div class="grid">${k(today.visitors || 0, '오늘 방문자')}${k(D.slice(-7).reduce((a, x) => a + x.visitors, 0), '최근 7일 방문(일별 합)')}${k(T.houses, '아기 집')}${k(T.members, '가족·친구 (전체)')}${k(T.friends, '그중 친구')}${k(T.photos, '올라온 사진')}${k(T.born, '출산 알린 집')}${k(T.inquiries, '입점 문의')}${k(T.reports, '신고')}</div>`;
+  const max = Math.max(1, ...D.map(x => x.visitors)), W = 860, H = 160, bw = W / D.length;
+  h += `<h2>최근 14일 방문자</h2><div class="card"><svg viewBox="0 0 ${W} ${H + 24}" width="100%">${D.map((x, i) => { const bh = x.visitors / max * H; return `<rect x="${i * bw + 6}" y="${H - bh}" width="${bw - 12}" height="${bh}" rx="4" fill="var(--a)"/><text x="${i * bw + bw / 2}" y="${H + 14}" text-anchor="middle">${esc(String(x.day).slice(5))}</text><text x="${i * bw + bw / 2}" y="${H - bh - 4}" text-anchor="middle">${x.visitors || ''}</text>`; }).join('')}</svg></div>`;
+  h += `<h2>날짜별</h2><div class="card"><table><tr><th>날짜</th><th>방문자</th><th>새 집</th><th>새 가족·친구</th><th>사진</th><th>대화</th></tr>${D.slice().reverse().map(x => `<tr><td>${esc(x.day)}</td><td>${x.visitors}</td><td>${x.houses}</td><td>${x.joins}</td><td>${x.photos}</td><td>${x.talks}</td></tr>`).join('')}</table></div>`;
+  h += `<h2>많이 쓰는 기능 (쓴 사람 수)</h2><div class="card"><table><tr><th>기능</th><th>오늘</th><th>7일</th><th>30일</th></tr>${F.length ? F.map(f => `<tr><td>${esc(NAMES[f.kind] || f.kind)}</td><td>${f.today || 0}</td><td>${f.d7 || 0}</td><td>${f.d30 || 0}</td></tr>`).join('') : '<tr><td colspan="4">아직 모인 기록이 없어요. 오늘부터 쌓여요.</td></tr>'}</table></div>`;
+  document.getElementById('out').innerHTML = h;
+})();
+</script></body></html>

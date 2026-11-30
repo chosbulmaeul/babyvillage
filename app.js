@@ -20,6 +20,8 @@ const SEASON = (() => { const q = new URLSearchParams(location.search).get('seas
 const josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1); return (c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28) ? a : b; };
 
 /* ---------- Supabase ---------- */
+const PINGED = new Set();
+function ping(kind) { if (PINGED.has(kind) || typeof sb === 'undefined' || !sb || !myUid) return; PINGED.add(kind); sb.rpc('bv_ping', { p_kind: kind }).then(() => {}, () => PINGED.delete(kind)); }
 const SB_URL = 'https://wagwdnoqcvrumpjxypov.supabase.co';
 const SB_KEY = 'sb_publishable_6C1i4Rkzzqlyps9bmlrhWQ_nyXk-atm';   // 공개용 키. 실제 권한은 DB의 RLS가 정해요
 const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
@@ -1065,7 +1067,7 @@ function feedPen(pen) {
   pen.animals.forEach((a, k) => { const ang = Math.atan2(pen.feed.z - pen.cz, pen.feed.x - pen.cx); a.tx = pen.cx + Math.cos(ang + (k - 1) * .25) * pen.r * .82; a.tz = pen.cz + Math.sin(ang + (k - 1) * .25) * pen.r * .82; a.wait = 0; setTimeout(() => { a.hop = 1.2; hearts(a.g.position, 3); }, 1800 + k * 200); });
   setTimeout(() => toast(`${pen.n}${josa(pen.n, '이', '가')} ${pen.food}${josa(pen.food, '을', '를')} 맛있게 먹었어요! 💕`), 2400);
 }
-function goZoo() { fadeTo(async () => { leaveRoomNow(); if (me.ride) endRide(); zone = 'zoo'; resetMove(); me.g.position.set(ZOO.x, 0, ZOO.z + ZOO.gateZ - 4); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); pushMe(true); toastOnce('zoo', '콩알 동물원이에요! 동물 우리 앞에서 먹이를 줘 보세요 🦒', 3600); }); }
+function goZoo() { ping('zoo'); fadeTo(async () => { leaveRoomNow(); if (me.ride) endRide(); zone = 'zoo'; resetMove(); me.g.position.set(ZOO.x, 0, ZOO.z + ZOO.gateZ - 4); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); pushMe(true); toastOnce('zoo', '콩알 동물원이에요! 동물 우리 앞에서 먹이를 줘 보세요 🦒', 3600); }); }
 function leaveZoo() { fadeTo(async () => { zone = 'plaza'; resetMove(); me.g.position.set(PLAZA.x + PLAZA.r - 7, 0, PLAZA.z); me.g.rotation.y = -Math.PI / 2; camYaw = Math.PI / 2; refreshCard(); pushMe(true); }); }
 
 /* ---------- 꼬마기차: 콩알 거리 공원 위 하늘길과 동물원 바깥 하늘길을 한 바퀴 돌아요 ---------- */
@@ -1325,7 +1327,7 @@ function showPassport(justStamped) {
   ov.innerHTML = `<div class="bp pp"><div class="bpTop"><b>여권 PASSPORT</b><span>콩알집</span></div><div class="bpRow"><div><small>이름</small><p></p></div><div><small>여행 도장</small><p>${(AIRP.stamps || []).length}개</p></div></div><div class="stamps">${st.length ? st.map((s, i) => `<span class="${justStamped && i === st.length - 1 ? 'new' : ''}">${s.k === 'out' ? '출국<br>ICN' : s.k}<br><small>${s.d.slice(5).replace('-', '.')}</small></span>`).join('') : '<em>아직 찍힌 도장이 없어요. 출국 심사를 받으면 도장이 찍혀요!</em>'}</div><p class="bpTip">${justStamped ? '출국 도장 쾅! 면세 구역을 지나 14번 게이트로 가요 ✈' : '여행을 다닐수록 도장이 쌓여요'}</p><button type="button">닫기</button></div>`;
   ov.querySelector('.bpRow p').textContent = nm; document.body.appendChild(ov); ov.querySelector('button').onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); };
 }
-function goAir() { fadeTo(async () => { leaveRoomNow(); if (me.ride) endRide(); buildAir(); AIR.g.visible = true; zone = 'air'; resetMove(); airNPCs(); if (airFx) airFx.lastZ = null; me.g.position.set(AIR.x + 2, 0, AIR.z + 51.5); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); pushMe(true); toast(AIRP.pass ? '콩알 국제공항이에요! 탑승권이 있으니 2번 출국장으로 바로 가요 ✈' : '콩알 국제공항이에요! 체크인 카운터(A~L)에서 탑승권부터 받아요 🎫', 4000); }); }
+function goAir() { ping('air'); fadeTo(async () => { leaveRoomNow(); if (me.ride) endRide(); buildAir(); AIR.g.visible = true; zone = 'air'; resetMove(); airNPCs(); if (airFx) airFx.lastZ = null; me.g.position.set(AIR.x + 2, 0, AIR.z + 51.5); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); pushMe(true); toast(AIRP.pass ? '콩알 국제공항이에요! 탑승권이 있으니 2번 출국장으로 바로 가요 ✈' : '콩알 국제공항이에요! 체크인 카운터(A~L)에서 탑승권부터 받아요 🎫', 4000); }); }
 function leaveAir() { fadeTo(async () => { airNPC.forEach(o => dropPerson(o.p)); airNPC = []; if (AIR.g) AIR.g.visible = false; zone = 'plaza'; resetMove(); me.g.position.set(PLAZA.x - PLAZA.r + 9, 0, PLAZA.z + 1.5); me.g.rotation.y = Math.PI / 2; camYaw = -Math.PI / 2; refreshCard(); pushMe(true); }); }
 /* ---------- ② 비행: 창가 좌석에서 이륙 → 구름 위 노을 → 바다와 섬 → 별빛 해변 착륙 ---------- */
 const FLY = { x: 6000, z: 0, built: false, g: null, cabin: null, t: 0, dur: 58, on: false, path: [], hum: null };
@@ -1441,7 +1443,7 @@ function flyHud(on) {
   let h = document.getElementById('flyHud'); if (!on) { if (h) h.remove(); return; }
   if (!h) { h = document.createElement('div'); h.id = 'flyHud'; h.innerHTML = '<p id="flyCap"></p><div class="fbar"><i id="flyBar"></i></div><button type="button" id="flySkip">건너뛰기 ⏭</button>'; document.body.appendChild(h); h.querySelector('#flySkip').onclick = () => { FLY.t = Math.max(FLY.t, 50.4); FLY.said = Math.min(FLY.said, FLY_SAY.length - 2); }; }
 }
-function boardPlane() {
+function boardPlane() { ping('fly');
   fadeTo(async () => {
     airNPC.forEach(o => dropPerson(o.p)); airNPC = []; if (AIR.g) AIR.g.visible = false;
     annLoad(); buildFly(); FLY.g.visible = true; zone = 'fly'; resetMove(); flyPeople(); FLY.t = 0; FLY.said = -1; FLY.on = true; try { window.speechSynthesis && speechSynthesis.cancel(); } catch {}
@@ -1659,7 +1661,7 @@ function releaseLantern() {
   const L = new THREE.Group(); const body = mesh(new THREE.CylinderGeometry(.42, .32, .9, 10, 1, true), new THREE.MeshBasicMaterial({ color: '#ffcf7a', side: THREE.DoubleSide, transparent: true, opacity: .92 }), 0, 0, 0, L); const glow = glowSprite('rgba(255,190,90,.9)', 3.2); L.add(glow); mesh(new THREE.SphereGeometry(.12, 6, 4), neonMat('#fff3c8'), 0, -.3, 0, L);
   L.position.set(BEACH.pierEnd.x - 1, 2.4, BEACH.pierEnd.z); BEACH.g.add(L); BFX.lanterns.push({ g: L, t: 0 }); doEmote(me, 'heart'); say(me, '우리 아기, 건강하게 만나자 🏮', 3800); toast('🏮 소원 풍등이 노을 속으로 날아가요', 2800);
 }
-function goBeachNow() {
+function goBeachNow() { ping('beach');
   buildBeach(); BEACH.g.visible = true; zone = 'beach'; resetMove(); beachNPCs(); beachMood(true);
   AIRP.stamps = AIRP.stamps || []; AIRP.stamps.push({ k: '별빛<br>해변', d: new Date().toISOString().slice(0, 10) }); if (AIRP.stamps.length > 30) AIRP.stamps.shift(); airSave();
   me.g.position.set(BEACH.x + 92, 0, BEACH.z); me.g.rotation.y = -Math.PI / 2; camYaw = Math.PI / 2; camTilt = .85; camSnap = true; refreshCard(); pushMe(true);
@@ -2553,7 +2555,7 @@ function drawShopScreen(dt) {
   g.fillStyle = '#2b2a3a'; g.font = '34px "Jua", sans-serif'; g.textAlign = 'left'; g.fillText(curShop.brand, 28, 70); g.font = '28px "Jua", sans-serif'; g.fillText(p.name, 28, 150); g.fillStyle = '#c9614a'; g.fillText(p.price || '', 28, 195); g.fillStyle = '#5a4e5a'; g.font = '20px "Jua", sans-serif'; g.fillText('LOOKBOOK', 28, 250);
   S2.t.needsUpdate = true;
 }
-function enterShop(door) {
+function enterShop(door) { ping('shop');
   const sd = SHOP_DATA[door.shop.n]; if (!sd) return false;
   fadeTo(async () => {
     if (me.riding) toggleBike(false); resetMove();
@@ -2901,7 +2903,7 @@ function hotelWalkable(x, z) {
   if (HT.mode === 'hall') { const hx = lx - 100; return Math.abs(hx) < 21.4 && Math.abs(lz) < 1.8; }
   return false;
 }
-function goHotel() {
+function goHotel() { ping('hotel');
   fadeTo(async () => { leaveRoomNow(); if (me.ride) endRide(); resetMove(); zone = 'hotel'; hotelShow('lobby'); me.g.position.set(HI.x, 0, HI.z + 9.5); me.g.rotation.y = Math.PI; camYaw = 0; camTilt = .8; camSnap = true; refreshCard(); pushMe(true); toastOnce('hotel', '🏨 콩알 그랜드 호텔이에요! 뒤쪽 엘리베이터로 객실이나 40층 스카이 라운지에 올라가 보세요', 4200); });
 }
 function hotelCleanup() { HT.npc.forEach(p => dropPerson(p)); HT.npc = []; if (HT.g) HT.g.visible = false; HT.mode = null; hroomOff(); }
@@ -3095,7 +3097,7 @@ function aquaMood(on) {
   if (on) { scene.background.set('#06142a'); scene.fog.color.set('#0a2a4a'); hemi.color.set('#9fd8ff'); hemi.groundColor.set('#1a2a4a'); hemi.intensity = .8; sun.intensity = .35; }
   else setNight(nightOn);
 }
-function goAqua() { fadeTo(async () => { leaveRoomNow(); if (me.ride) endRide(); resetMove(); buildAqua(); AQUA.g.visible = true; zone = 'aqua'; aquaMood(true); aquaNPCs(); me.g.position.set(AQUA.x, 0, AQUA.z + 7); me.g.rotation.y = Math.PI; camYaw = 0; camTilt = .75; camSnap = true; refreshCard(); pushMe(true); toastOnce('aqua', '🐋 콩알 아쿠아리움이에요! 메인 수조 → 해저 터널 → 해파리관 → 펭귄·물개 순서로 구경해요', 4600); }); }
+function goAqua() { ping('aqua'); fadeTo(async () => { leaveRoomNow(); if (me.ride) endRide(); resetMove(); buildAqua(); AQUA.g.visible = true; zone = 'aqua'; aquaMood(true); aquaNPCs(); me.g.position.set(AQUA.x, 0, AQUA.z + 7); me.g.rotation.y = Math.PI; camYaw = 0; camTilt = .75; camSnap = true; refreshCard(); pushMe(true); toastOnce('aqua', '🐋 콩알 아쿠아리움이에요! 메인 수조 → 해저 터널 → 해파리관 → 펭귄·물개 순서로 구경해요', 4600); }); }
 function aquaCleanup() { AQN.forEach(o => dropPerson(o.p)); AQN = []; if (AQUA.g) AQUA.g.visible = false; aquaMood(false); }
 function leaveAqua() { fadeTo(async () => { aquaCleanup(); zone = 'plaza'; resetMove(); me.g.position.set(PLAZA.x + PLAZA.r - 10, 0, PLAZA.z - 11.5); me.g.rotation.y = 0; camYaw = 0; camSnap = true; refreshCard(); pushMe(true); }); }
 function aquaShow() { const m = new Date().getMinutes(), s = new Date().getSeconds(); return m % 10 < 2 ? { on: true, t: (m % 10) * 60 + s } : { on: false, next: 10 - (m % 10) }; }
@@ -3138,7 +3140,7 @@ async function track(kind, product) { if (!sb || !curShop && !product) return; t
 let viewingProd = null;
 /* ---------- 입점 문의: 연락처 안내 + 앱 안에서 바로 문의 남기기 ---------- */
 const BIZ_MAIL = 'designlabs@kakao.com';
-function openInquiry(shopName) {
+function openInquiry(shopName) { ping('inquiry');
   const ov = popup('inq', `<header><b>🏪 콩알 거리 입점 · 제휴 문의</b><button type="button" data-x>닫기</button></header>
   <p class="sub">예비 엄마 아빠와 가족이 매일 오가는 거리에 브랜드 가게를 열어 보세요. 자리 등급(프리미엄 · 일반 · 작은 가게)과 입점비는 문의 주시면 안내해 드려요.</p>
   <div class="inqm"><span>📧 ${BIZ_MAIL}</span><button type="button" id="inqCopy">복사</button></div>
@@ -3441,7 +3443,7 @@ function musicStop() {
   if (!music.on) return;
   if (music.mode === 'song') { music.on = false; thT.pause(); musicLabel(); return; }
   clearInterval(music.timer); music.on = false; if (music.out) { const g = music.out.gain, t = music.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + .6); setTimeout(() => { if (!music.on) g.value = .55; }, 900); } musicLabel(); }
-function openMemory() {
+function openMemory() { ping('theater');
   if (!inRoom) return;
   $('memBox').prepend(MEM.v); MEM.t = 0; MEM.playing = true; $('memPlay').textContent = '일시정지';
   $('memView').hidden = false; bgmPause(.8); musicStart(true);
@@ -3449,7 +3451,7 @@ function openMemory() {
 }
 /* ---------- 추억 극장 → 영상 파일로 저장 (화면 + 노래를 그대로 녹화) ---------- */
 let memRec = null;
-async function recordMemory(vert) {
+async function recordMemory(vert) { ping('video');
   const S2 = MEM.slides, nick = inRoom ? inRoom.data.nick : '우리 아기';
   if (!S2.length) { toast('아직 영상에 담을 이야기가 없어요'); return; }
   if (memRec) return;
@@ -3500,7 +3502,7 @@ $('memMusic').onclick = () => { if (music.on) musicStop(); else musicStart(); };
 $('memTrack').onclick = () => { const was = music.on; musicStop(); music.mode = music.mode === 'song' ? 'box' : 'song'; if (music.mode === 'box') SLIDE = 6; MEM.t = 0; if (was || MEM.playing) setTimeout(() => musicStart(true), 650); musicLabel(); };
 $('memAlbum').onclick = () => { closeMemory(); openAlbum(); };
 // 앨범
-async function openAlbum() {
+async function openAlbum() { ping('album');
   const rec = inRoom || mainRec(); if (!rec) return;
   const member = myHouses.has(rec.data.id), mom = member && isParent(rec.data.id);
   $('albumTitle').textContent = `${rec.data.nick}네 앨범`; $('albumAdd').hidden = !member; $('albumCap').hidden = !member;
@@ -3864,7 +3866,7 @@ function buildRoomDog() {
   const el = document.createElement('div'); el.className = 'nm'; el.innerHTML = '<u></u><i class="fam">멍멍이</i>'; $('labels').appendChild(el); el.style.display = 'none'; RDOG.el = el;
 }
 function dogBark() { const ac = getAC(); if (!ac) return; const t = ac.currentTime + .02; [0, .22].forEach(d => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(620, t + d); o.frequency.exponentialRampToValueAtTime(260, t + d + .12); g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.16, t + d + .01); g.gain.exponentialRampToValueAtTime(.001, t + d + .15); o.connect(g); g.connect(ac.destination); o.start(t + d); o.stop(t + d + .17); }); }
-function petDog() { RDOG.jump = 1; RDOG.sit = 0; RDOG.wait = 2.5; dogBark(); hearts({ x: ROOM.x + RDOG.x, z: ROOM.z + RDOG.z }, 6); const u = RDOG.el.querySelector('u'); u.textContent = ['멍멍! 🐾', '꼬리 살랑살랑 💛', '헥헥 좋아요!', '아기 언제 와요? 🍼'][Math.floor(Math.random() * 4)]; clearTimeout(RDOG.bt); RDOG.bt = setTimeout(() => { u.textContent = ''; }, 2500); doEmote(me, 'heart'); }
+function petDog() { ping('dog'); RDOG.jump = 1; RDOG.sit = 0; RDOG.wait = 2.5; dogBark(); hearts({ x: ROOM.x + RDOG.x, z: ROOM.z + RDOG.z }, 6); const u = RDOG.el.querySelector('u'); u.textContent = ['멍멍! 🐾', '꼬리 살랑살랑 💛', '헥헥 좋아요!', '아기 언제 와요? 🍼'][Math.floor(Math.random() * 4)]; clearTimeout(RDOG.bt); RDOG.bt = setTimeout(() => { u.textContent = ''; }, 2500); doEmote(me, 'heart'); }
 function dogNear(p) { if (!RDOG.g) return null; const d = Math.hypot(p.x - (ROOM.x + RDOG.x), p.z - (ROOM.z + RDOG.z)); return d < 1.4 ? { k: 'bAct', label: '🐶 강아지 쓰다듬기', fn: petDog } : null; }
 function roomDogFrame(dt) {
   const D0 = RDOG; if (!D0.g) return; const g = D0.g;
@@ -3904,7 +3906,7 @@ function buildRoomBaby() {
   const el = document.createElement('div'); el.className = 'nm'; el.innerHTML = '<u></u><i class="fam"></i>'; $('labels').appendChild(el); el.style.display = 'none'; RBABY.el = el;
 }
 function babyGiggle() { const ac = getAC(); if (!ac) return; const t = ac.currentTime + .02; for (let k = 0; k < 4; k++) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(900 + Math.random() * 200, t + k * .11); o.frequency.exponentialRampToValueAtTime(700, t + k * .11 + .09); g.gain.setValueAtTime(0, t + k * .11); g.gain.linearRampToValueAtTime(.07, t + k * .11 + .01); g.gain.exponentialRampToValueAtTime(.001, t + k * .11 + .1); o.connect(g); g.connect(ac.destination); o.start(t + k * .11); o.stop(t + k * .11 + .11); } }
-function hugBaby() { RBABY.hug = 1.2; babyGiggle(); hearts({ x: ROOM.x + RBABY.wx, z: ROOM.z + RBABY.wz }, 8); doEmote(me, 'heart'); const st = RBABY.stage, u = RBABY.el.querySelector('u'); u.textContent = st === 'walk' ? ['엄마!', '아빠!', '까르르 🤭', '안아 줘!'][Math.floor(Math.random() * 4)] : st === 'lie' ? ['쌔근쌔근 😴', '옹알옹알', '방긋 ☺'][Math.floor(Math.random() * 3)] : ['까르르 🤭', '옹알옹알', '빠빠빠!'][Math.floor(Math.random() * 3)]; clearTimeout(RBABY.bt); RBABY.bt = setTimeout(() => { u.textContent = ''; }, 2600); }
+function hugBaby() { ping('baby'); RBABY.hug = 1.2; babyGiggle(); hearts({ x: ROOM.x + RBABY.wx, z: ROOM.z + RBABY.wz }, 8); doEmote(me, 'heart'); const st = RBABY.stage, u = RBABY.el.querySelector('u'); u.textContent = st === 'walk' ? ['엄마!', '아빠!', '까르르 🤭', '안아 줘!'][Math.floor(Math.random() * 4)] : st === 'lie' ? ['쌔근쌔근 😴', '옹알옹알', '방긋 ☺'][Math.floor(Math.random() * 3)] : ['까르르 🤭', '옹알옹알', '빠빠빠!'][Math.floor(Math.random() * 3)]; clearTimeout(RBABY.bt); RBABY.bt = setTimeout(() => { u.textContent = ''; }, 2600); }
 function babyNear(p) { if (!RBABY.g || !RBABY.g.visible) return null; const d = Math.hypot(p.x - (ROOM.x + RBABY.wx), p.z - (ROOM.z + RBABY.wz)); return d < 1.6 ? { k: 'bAct', label: `👶 ${clean(inRoom.data.nick)} 안아 주기`, fn: hugBaby } : null; }
 function roomBabyFrame(dt) {
   const h = inRoom && inRoom.data, st = babyStage(h);
@@ -3938,7 +3940,7 @@ function roomBabyFrame(dt) {
 }
 // 처음 기록
 const FIRSTS = [['smile', '첫 웃음', '😊'], ['roll', '첫 뒤집기', '🔄'], ['tooth', '첫 이', '🦷'], ['sit', '혼자 앉기', '🧸'], ['crawl', '첫 기어가기', '🐛'], ['food', '첫 이유식', '🥣'], ['stand', '잡고 서기', '🧍'], ['walk', '첫 걸음', '👣'], ['mama', '첫 "엄마"', '💬'], ['papa', '첫 "아빠"', '💬']];
-async function openFirsts() {
+async function openFirsts() { ping('firsts');
   const rec = inRoom; if (!rec || !sb) return; const h = rec.data, id = h.id, mm = myHouses.get(id), can = mm && !mm.is_friend;
   if (!h.born_on) { toast(`${h.nick}${josa(h.nick, '이가', '가')} 태어나면 첫 웃음, 첫 걸음 같은 "처음"을 기록할 수 있어요 ⭐`, 3600); return; }
   const ov = popup('firsts', `<header><b>⭐ ${clean(h.nick)}의 처음 기록</b><button type="button" data-x>닫기</button></header><p class="sub">처음 해낸 날을 남겨요. 기록하면 가족 대화방에 소식이 가고, 추억 극장에도 나와요.</p><div id="fsList" style="display:grid;gap:8px"><p class="sub">불러오는 중…</p></div>`);
@@ -4121,7 +4123,7 @@ function goHouse(rec, msg) {
   if (wasPlaza) joinChannel('bv-' + village); else pushMe(true);
   if (msg) toast(msg);
 }
-function goPlaza() {
+function goPlaza() { ping('plaza');
   fadeTo(async () => { leaveRoomNow(); zone = 'plaza'; resetMove(); me.g.position.set(PLAZA.x, 0, PLAZA.z + PLAZA.r - 14); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); joinChannel('bv-plaza'); enterPlazaFun(); toastOnce('plaza', '콩알 거리예요. 분수에 소원을 빌고, 공원의 관람차와 회전목마도 타 보세요!', 4200); });
 }
 function leavePlaza() {
@@ -4452,7 +4454,7 @@ const TOUR = [
   ['🏡', '우리 집', '집에 들어가면 <b>추억 극장</b>이 있어요. 앨범에 사진을 올리면 벽의 <b>액자</b>와 극장이 저절로 채워져요. <b>가족 초대</b>로 아빠·할머니도 함께 꾸며요.'],
   ['🌟', '콩알 거리', '오른쪽 위 <b>마을 안내</b>를 누르면 거리, 카페, 동물원, 호텔, 아쿠아리움으로 바로 가요. 아래 <b>한마디</b>로 다른 엄마 아빠와 이야기해요.'],
   ['✈️', '태교 여행', '거리 서쪽 <b>공항 리무진</b>을 타고 공항에 가서 탑승권을 받으면, 비행기를 타고 <b>별빛 해변</b>으로 여행을 떠나요.']];
-function showTour(force) {
+function showTour(force) { ping('tour');
   if (!force) { try { if (localStorage.getItem('bv_tour') === '1') return; } catch { } }
   let i = 0; const ov = popup('tour', '<div id="tourBody"></div>');
   const draw = () => { const [e, t, d] = TOUR[i]; ov.querySelector('#tourBody').innerHTML = `<div class="tour"><div class="te">${e}</div><small>${i + 1} / ${TOUR.length}</small><b>${t}</b><p>${d}</p><div class="tb"><button type="button" class="skip">건너뛰기</button><button type="button" class="go">${i < TOUR.length - 1 ? '다음' : '시작하기 ✨'}</button></div></div>`;
@@ -4536,7 +4538,7 @@ async function wipeStorageFolder(houseId) {
   const B = sb.storage.from('bv-photos'); for (let k = 0; k < 20; k++) { const { data } = await B.list(houseId, { limit: 100 }); if (!data || !data.length) break; const paths = data.filter(f => f.name).map(f => `${houseId}/${f.name}`); if (!paths.length) break; const { error } = await B.remove(paths); if (error) break; }
 }
 async function deleteHouseFully(id) { await wipeStorageFolder(id); const { error } = await sb.rpc('bv_delete_house', { p_house: id }); if (error) throw error; }
-function openMyData() {
+function openMyData() { ping('mydata');
   if (!sb || !myUid) { toast('잠시 후 다시 눌러 주세요'); return; }
   const rows = [...myHouses.entries()].map(([id, m]) => { const r = houses.get(id), nick = r ? r.data.nick : '우리 아기'; return m.is_mom ? `<button type="button" data-del="${id}" data-nick="${clean(nick)}">🗑 ${clean(nick)}네 집과 모든 기록 지우기</button>` : `<button type="button" data-leave="${id}">🚪 ${clean(nick)}네 집에서 나가기</button>`; }).join('');
   const ov = popup('mydata', `<header><b>⚙️ 내 정보 관리</b><button type="button" data-x>닫기</button></header><p class="sub">지운 기록은 되돌릴 수 없어요. 소중한 사진은 먼저 휴대폰에 저장해 두세요.</p><div class="menu">${rows || '<p class="sub">아직 들어간 집이 없어요.</p>'}<button type="button" id="delMe">🧹 내 기록 모두 지우고 그만 쓰기</button></div><p class="sub" style="font-size:12px">개인정보 관련 문의: designlabs@kakao.com · <a href="legal/privacy.html" target="_blank" rel="noopener">개인정보처리방침</a></p>`);
@@ -4762,7 +4764,7 @@ function chatRow(box, who, body, mine, t, onDel) {
   if (onDel) { const x = document.createElement('button'); x.type = 'button'; x.textContent = '지우기'; x.onclick = onDel; b.appendChild(x); }
   const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 60; box.querySelector('.empty')?.remove(); box.appendChild(m); if (stick) box.scrollTop = box.scrollHeight; return m;
 }
-async function openWhisper(uid, name) {
+async function openWhisper(uid, name) { ping('whisper');
   if (!uid) { toast('이 이웃은 아직 귓속말을 받을 수 없어요'); return; }
   if (uid === myUid) return;
   if (BLOCK.has(uid)) { toast('차단한 사람이에요. 💬 대화 → 차단에서 풀 수 있어요'); return; }
@@ -4810,7 +4812,7 @@ function goMomRoom() {
   if (wasPlaza) joinChannel('bv-' + village); else pushMe(true);
   setTimeout(enterCafe, 350);
 }
-async function openMom() {
+async function openMom() { ping('momchat');
   openSheet('sheetMom'); $('momTitle').textContent = `엄마들 사랑방 · ${village}년생`;
   const box = $('momList'), ok = villageMom(); $('momForm').hidden = !ok;
   if (!ok) { $('momSub').textContent = `${village}년생 마을에 집을 지은 엄마만 들어와 이야기할 수 있어요. 엄마들끼리 편하게 이야기하는 곳이라 가족은 볼 수 없어요.`; box.innerHTML = '<p class="empty">☕ 엄마들만의 공간이에요</p>'; return; }
@@ -4902,7 +4904,7 @@ function drawTalk() {
 function openTalk() { if (!myUid) { toast('잠시 후 다시 눌러 주세요'); return; } openSheet('sheetTalk'); drawTalk(); }
 /* 가족 대화방 */
 function famRow(r) { const mine = r.uid === myUid; const canDel = r.id && (mine || isParent(r.house_id)); let el = null; el = chatRow($('famList'), r.name || '가족', r.body, mine, r.created_at, canDel ? async () => { const { error } = await sb.from('bv_famchat').delete().eq('id', r.id); if (!error) el.remove(); else toast('지우지 못했어요'); } : null); }
-async function openFam(id) {
+async function openFam(id) { ping('famchat');
   const r = houses.get(id); if (!r || !myHouses.has(id)) return; if (myHouses.get(id).is_friend) { toast('가족 대화방은 가족만 볼 수 있어요'); return; } famOpen = id; openSheet('sheetFam'); $('famTitle').textContent = `🏡 ${r.data.nick}네 가족 대화`; markSeen('fam:' + id);
   const box = $('famList'); box.innerHTML = '<p class="empty">불러오는 중…</p>';
   try { const { data, error } = await sb.from('bv_famchat').select('id,house_id,uid,name,body,created_at').eq('house_id', id).order('created_at', { ascending: false }).limit(80); if (error) throw error; if (famOpen !== id) return;
@@ -4959,7 +4961,7 @@ function logSay(name, text, mine) {
 function drawSayLog() { const box = $('sayLog'), open = box.classList.contains('open'); box.innerHTML = ''; SAYLOG.slice(open ? -30 : -3).forEach(m => { const p = document.createElement('p'); if (m.mine) p.className = 'me'; const b = document.createElement('b'); b.textContent = m.name; p.appendChild(b); p.append(m.text); box.appendChild(p); }); box.scrollTop = box.scrollHeight; }
 $('sayLog').onclick = () => { const box = $('sayLog'); box.classList.toggle('open'); box.classList.remove('dim'); drawSayLog(); clearTimeout(sayLogT); sayLogT = setTimeout(() => { box.classList.remove('open'); box.classList.add('dim'); drawSayLog(); }, 20000); };
 /* 소원 편집 (추억 극장) */
-async function openWishEdit() {
+async function openWishEdit() { ping('wish_edit');
   const rec = inRoom; if (!rec || !sb) return; const hid = rec.data.id, parent = isParent(hid);
   const ov = popup('wishEd', `<header><b>✨ 별 분수 소원 편집</b><button type="button" data-x>닫기</button></header><p class="sub">추억 극장에 나오는 소원이에요. 내가 쓴 소원은 고칠 수 있고, 엄마·아빠는 모든 소원을 고치거나 숨길 수 있어요.</p><div style="display:grid;gap:8px" id="weList"><p class="sub">불러오는 중…</p></div>`);
   const L = ov.querySelector('#weList');
@@ -5186,7 +5188,7 @@ async function enterWorld(houseId, first) {
   if (rec) { me.g.position.set(rec.pos.x + .8, 0, rec.pos.z + D / 2 + (first ? 5 : 8.6)); me.g.rotation.y = Math.PI; }
   else { me.g.position.set(0, 0, 33); me.g.rotation.y = Math.PI; }
   camYaw = 0; camSnap = true; showScreen(null); refreshCard();
-  joinChannel('bv-' + village); subWhispers(); talkInit(); setTimeout(dailyNews, 3000);
+  joinChannel('bv-' + village); subWhispers(); talkInit(); setTimeout(dailyNews, 3000); ping('visit');
   if (!rec) { setTimeout(() => goPlaza(), 150); setTimeout(() => toast('바닥을 톡 누르면 걸어가요. 화면을 끌면 돌아가요', 3600), 1800); }
   else if (first) setTimeout(() => toast('화면을 손가락으로 끌면 돌려 볼 수 있어요', 3000), 4200);
 }
