@@ -324,3 +324,8 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 .bpop .news .nb{display:flex;gap:8px}
 .bpop .news .nb button{flex:1}
 .bpop .ghost2{border:1.5px solid #d8b25a;background:#fff;border-radius:999px;padding:12px;font:15px "Jua",sans-serif;cursor:pointer;color:#2b2a3a}
+@media (max-width:560px){.pill .pt{display:none}.pill{padding:9px 12px}.card{flex:1 1 auto;min-width:0;max-width:none;overflow:hidden}.card h1,.card p{overflow:hidden;text-overflow:ellipsis;max-width:100%}}
+.bpop .inqm{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff6dc;border-radius:12px;padding:10px 12px;font:15px "Jua",sans-serif;user-select:text}
+.bpop .inqm button{border:1px solid #d8b25a;background:#fff;border-radius:999px;padding:6px 12px;font:13px "Jua",sans-serif;cursor:pointer}
+.bpop .inqf{display:grid;gap:8px}
+.bpop .inqf input,.bpop .inqf select,.bpop .inqf textarea{width:100%;box-sizing:border-box;border:1.5px solid #e6dccb;border-radius:12px;padding:10px;font:15px "Gowun Dodum",sans-serif;background:#fff}

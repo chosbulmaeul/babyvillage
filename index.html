@@ -24,7 +24,7 @@
 
 <div class="top" id="hud" hidden>
   <button class="card" id="houseCard" type="button"><h1 id="cardTitle">2027년생 마을</h1><p id="cardLine"></p><p id="cardSize" class="size" hidden></p></button>
-  <div class="tr"><button class="pill" id="bTalk" type="button">💬 대화<i id="talkBadge" hidden></i></button><button class="pill" id="bSound" type="button" aria-pressed="true" aria-label="배경음악 끄기">♪ 음악</button><button class="pill" id="bLanes" type="button">마을 안내</button></div>
+  <div class="tr"><button class="pill" id="bTalk" type="button" aria-label="대화">💬<span class="pt"> 대화</span><i id="talkBadge" hidden></i></button><button class="pill" id="bSound" type="button" aria-pressed="true" aria-label="배경음악 끄기">♪<span class="pt"> 음악</span></button><button class="pill" id="bLanes" type="button">마을 안내</button></div>
 </div>
 <div id="sayLog" hidden></div>
 <form id="say" autocomplete="off" hidden><input id="sayIn" maxlength="40" placeholder="한마디" aria-label="한마디 하기"><button>말하기</button></form>
@@ -132,7 +132,7 @@
   <p class="sub">지도에서 가고 싶은 곳을 누르면 바로 가요. 마을에서는 장소를 누르면 크게 보여요.</p>
   <canvas id="mapC" width="680" height="680" aria-label="지도"></canvas>
   <button class="primary" type="button" id="goPlazaMap">아기별 거리로 가기</button>
-  <div class="lrow"><button type="button" id="newsAgain">🌟 오늘의 소식</button><button type="button" id="installBtn">📲 앱처럼 설치</button><button type="button" id="tourAgain">처음 안내</button></div>
+  <div class="lrow"><button type="button" id="newsAgain">🌟 오늘의 소식</button><button type="button" id="installBtn">📲 앱처럼 설치</button><button type="button" id="tourAgain">처음 안내</button><button type="button" id="inqBtn">🏪 입점 문의</button></div>
   <div id="laneBox"><p class="sub">같은 해에 태어날 아기들이 한 마을에 살아요. 가고 싶은 곳을 눌러요.</p><div class="lanes" id="laneList"></div><p class="sub" style="margin-top:6px">집 찾기 · 이름을 누르면 바로 가요</p><div class="hlist" id="houseList"></div></div>
 </div>
 <div class="sheet" id="sheetMom" hidden>

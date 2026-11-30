@@ -3135,7 +3135,28 @@ function cutShopWalls() {
 function storeUrl(sd, p) { if (!p.url) return null; return p.url + (p.url.includes('?') ? '&' : '?') + `utm_source=babyvillage&utm_medium=shop&utm_campaign=${encodeURIComponent(sd.id)}&utm_content=${encodeURIComponent(p.key)}`; }
 async function track(kind, product) { if (!sb || !curShop && !product) return; try { await sb.rpc('bv_track', { p_shop: (curShop || {}).id || String(product).split(':')[0], p_product: String(product || ''), p_kind: kind }); } catch {} }
 let viewingProd = null;
+/* ---------- 입점 문의: 연락처 안내 + 앱 안에서 바로 문의 남기기 ---------- */
+const BIZ_MAIL = 'designlabs@kakao.com';
+function openInquiry(shopName) {
+  const ov = popup('inq', `<header><b>🏪 아기별 거리 입점 · 제휴 문의</b><button type="button" data-x>닫기</button></header>
+  <p class="sub">예비 엄마 아빠와 가족이 매일 오가는 거리에 브랜드 가게를 열어 보세요. 자리 등급(프리미엄 · 일반 · 작은 가게)과 입점비는 문의 주시면 안내해 드려요.</p>
+  <div class="inqm"><span>📧 ${BIZ_MAIL}</span><button type="button" id="inqCopy">복사</button></div>
+  <form id="inqForm" class="inqf"><input id="iqCo" maxlength="60" placeholder="회사·브랜드 이름 *" required><input id="iqPe" maxlength="30" placeholder="담당자 이름"><input id="iqCt" maxlength="80" placeholder="연락처 (이메일 또는 전화) *" required>
+  <select id="iqSp"><option value="">관심 있는 자리 (선택)</option><option>프리미엄 자리 (거리 모퉁이 높은 건물)</option><option>일반 가게</option><option>작은 가게</option><option>시즌 스폰서십 · 이벤트</option><option>아직 모르겠어요</option></select>
+  <textarea id="iqMs" maxlength="1000" rows="4" placeholder="문의 내용 (브랜드 소개, 원하는 기간 등)"></textarea><button type="submit" class="go2">문의 보내기</button></form>`);
+  ov.querySelector('#inqCopy').onclick = e => copyText(BIZ_MAIL, '메일 주소를 복사했어요', e.target);
+  ov.querySelector('#inqForm').onsubmit = async e => {
+    e.preventDefault(); const v = id => ov.querySelector(id).value.trim();
+    const row = { company: v('#iqCo').slice(0, 60), person: v('#iqPe').slice(0, 30), contact: v('#iqCt').slice(0, 80), spot: v('#iqSp').slice(0, 30), message: v('#iqMs').slice(0, 1000), shop: String(shopName || '').slice(0, 40) };
+    if (!row.company || row.contact.length < 3) { toast('회사 이름과 연락처를 적어 주세요'); return; }
+    const btn = ov.querySelector('.go2'); btn.disabled = true; btn.textContent = '보내는 중…';
+    try { await ensureAuth(); const { error } = await sb.from('bv_inquiries').insert(row); if (error) throw error;
+      ov.querySelector('.bp2').innerHTML = `<header><b>🎉 문의가 접수됐어요</b><button type="button" data-x>닫기</button></header><p class="sub">빠르게 연락드릴게요. 급한 내용은 ${BIZ_MAIL} 로 메일 주세요.</p>`; ov.querySelector('[data-x]').onclick = () => ov.remove(); }
+    catch (er) { btn.disabled = false; btn.textContent = '문의 보내기'; toast(errText(er, `보내지 못했어요. ${BIZ_MAIL} 로 메일 주세요`), 3600); }
+  };
+}
 function openProduct(sd, p) {
+  if (p && /입점 안내/.test(p.name || '')) { openInquiry(sd.brand); return; }
   viewingProd = { sd, p };
   const c = productCanvas(p, 512, 600); $('prodImg').src = c.toDataURL('image/png');
   $('prodBrand').textContent = sd.brand + (sd.sample ? ' · 예시 상품' : '');
@@ -3927,6 +3948,7 @@ function nearTarget() {
   if (zone === 'shop') {
     if ((SU.floor || 1) === 1 && Math.hypot(p.x - SHOP_DOOR.x, p.z - SHOP_DOOR.z) < 1.5) return { k: 'leaveShop', label: '거리로 나가기' };
     if (SU.photo && Math.hypot(p.x - SU.photo.x, p.z - SU.photo.z) < 1.8) return { k: 'photo', label: '포토존에서 찰칵' };
+    if (curShop && (curShop.tier === 'vacant' || curShop.theme === 'vacant') && (SU.floor || 1) === 1) return { k: 'bAct', label: '🏪 이 자리 입점 문의하기', fn: () => openInquiry(curShop.brand || '빈 가게') };
     { const TH = curShop && THEMES[curShop.theme]; const ta = TH && TH.near && (SU.floor || 1) === 1 ? TH.near(p) : null; if (ta) return { k: 'themeAct', label: ta.label, fn: ta.fn }; }
     const b = SU.boards.map(b => ({ b, d: Math.hypot(p.x - b.x, p.z - b.z) })).filter(c => c.d < 1.5).sort((a, c) => a.d - c.d)[0];
     return b ? { k: 'prod', b: b.b, label: `${b.b.p.name} 보기` } : null;
@@ -4358,6 +4380,7 @@ function showTour(force) {
 $('tourAgain').onclick = () => { closeSheets(); showTour(true); };
 $('newsAgain').onclick = () => { closeSheets(); if (!mainRec() || !myHouses.has(mainRec().data.id)) { toast('우리 아기 집이 있으면 소식을 받아요'); return; } dailyNews(true); };
 $('installBtn').onclick = () => { closeSheets(); installApp(); };
+$('inqBtn').onclick = () => { closeSheets(); openInquiry('마을 안내'); };
 setInterval(() => { if (zone === 'village' && myHouses && myHouses.size && $('memView').hidden && !document.querySelector('.bpop') && !document.querySelector('.sheet:not([hidden])')) { try { if (localStorage.getItem('bv_tour') === '1') return; } catch { return; } showTour(); } }, 3000);
 /* ---------- 다시 올 이유: 주수별 아기 소식 · 가족이 남긴 새 소식 · 태어난 뒤 이어지기 · 앱처럼 설치 ---------- */
 // 주수별 이야기 (일반적인 정보예요. 아기마다 조금씩 달라요)
