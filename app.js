@@ -194,7 +194,7 @@ if (SEASON === 'xmas') {
   SNOW.pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: .35, map: new THREE.CanvasTexture(fl), transparent: true, depthWrite: false, color: '#ffffff' })); SNOW.pts.frustumCulled = false; scene.add(SNOW.pts);
 }
 function snowFrame(dt) {
-  if (!SNOW.pts) return; const out = zone === 'room' || zone === 'shop' || zone === 'cafe' || zone === 'beach' || zone === 'fly' || zone === 'hotel' || zone === 'hroom' || (zone === 'air' && me && me.g.position.z - AIR.z < 45); SNOW.pts.visible = !out; if (out) return;
+  if (!SNOW.pts) return; const out = zone === 'room' || zone === 'shop' || zone === 'cafe' || zone === 'beach' || zone === 'fly' || zone === 'hotel' || zone === 'hroom' || zone === 'aqua' || (zone === 'air' && me && me.g.position.z - AIR.z < 45); SNOW.pts.visible = !out; if (out) return;
   const a = SNOW.pts.geometry.attributes.position.array, c = camera.position;
   for (let i = 0; i < SNOW.n; i++) { let x = a[i * 3], y = a[i * 3 + 1], z = a[i * 3 + 2]; y -= dt * (1.2 + (i % 5) * .25); x += Math.sin(T + i) * dt * .3;
     if (y < c.y - 12 || y < 0) { y = c.y + 18 + Math.random() * 4; x = c.x + (Math.random() - .5) * 70; z = c.z + (Math.random() - .5) * 70; }
@@ -2962,6 +2962,133 @@ function hotelFrame(dt) {
   if (HR.on) (HR.npc || []).forEach(p => { animPerson(p, dt, false); const w = new THREE.Vector3(); p.g.getWorldPosition(w); placeLabel(p.el, w.x, w.y + 2.05 - (p.sitH ? .5 : 0), w.z, 18); });
   if (HOTEL.beacon) HOTEL.beacon.visible = Math.sin(T * 3) > 0;
 }
+/* ---------- 아기별 아쿠아리움: 초대형 메인 수조 · 해저 터널 · 해파리관 · 산호관 · 펭귄관 · 물개 공연 ---------- */
+const AQUA = { x: 2600, z: 0, built: false, g: null, mood: false };
+const AQ_AREAS = [[-19.5, 19.5, -19.6, 9.6], [-11.6, -8.4, -61, -19], [-15.5, 15.5, -85.6, -59.5], [-21.5, 21.5, -118, -84.4]];
+let AQB = [], AQS = [], AQN = [], AQF = null;
+// 광장 동쪽 끝 입구 건물
+(function buildAquaGate() {
+  const g0 = plazaGroup; if (!g0) return; const g = new THREE.Group(); g.position.set(PLAZA.r - 10, 0, -17.5); g0.add(g);
+  const blue = new THREE.MeshStandardMaterial({ color: '#2f7fae', roughness: .3, emissive: '#1a4a7a', emissiveIntensity: .4 });
+  mesh(new THREE.BoxGeometry(6, 5, 6), blue, 0, 2.5, 0, g); const dome = mesh(new THREE.SphereGeometry(3.4, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#7fe8ff', transparent: true, opacity: .55, emissive: '#2fb8e8', emissiveIntensity: .5 }), 0, 5, 0, g);
+  mesh(new THREE.BoxGeometry(3, 3, .1), new THREE.MeshStandardMaterial({ color: '#0a2a4a', emissive: '#2fb8e8', emissiveIntensity: .3 }), 0, 1.5, 3.05, g);
+  { const s = signMesh(['🐋 아기별 아쿠아리움', 'AQUARIUM'], 4.6, 1.2, '#0a2a4a', '#7fe8ff'); s.position.set(0, 4.2, 3.1); g.add(s); }
+  // 지붕 위 고래 조형
+  { const w = new THREE.Group(); const b = mesh(new THREE.SphereGeometry(1, 14, 10), M('#4a7ab0'), 0, 0, 0, w); b.scale.set(1, .8, 2.4); const t = mesh(new THREE.ConeGeometry(.9, 1.4, 4), M('#4a7ab0'), 0, .3, -2.6, w); t.rotation.set(-Math.PI / 2, 0, 0); t.scale.set(1.6, 1, .3); mesh(new THREE.SphereGeometry(.12, 8, 6), M('#ffffff'), .6, .2, 1.6, w); w.position.set(0, 9, 0); w.rotation.y = .5; g.add(w); FUN.whale = w; }
+  plazaSolids.push({ x: PLAZA.x + PLAZA.r - 10, z: PLAZA.z - 17.5, r: 3.4 });
+  plazaMarks.push({ n: '🐋 아쿠아리움', x: PLAZA.r - 10, z: -25, kind: 'fun' });
+})();
+function aqWalkable(x, z) { const lx = x - AQUA.x, lz = z - AQUA.z; if (!AQ_AREAS.some(r => lx > r[0] && lx < r[1] && lz > r[2] && lz < r[3])) return false; for (const b of AQB) if (Math.abs(lx - b[0]) < b[2] + .3 && Math.abs(lz - b[1]) < b[3] + .3) return false; return true; }
+function aqFish(c1, c2, s) { const f = new THREE.Group(); const b = mesh(new THREE.SphereGeometry(.3, 10, 6), S(c1, { emissive: c1, emissiveIntensity: .2 }), 0, 0, 0, f); b.scale.set(.45, .8, 1.2); const tl = mesh(new THREE.ConeGeometry(.22, .35, 4), S(c2), 0, 0, -.42, f); tl.rotation.x = -Math.PI / 2; tl.scale.x = .3; if (c2 !== c1) mesh(new THREE.BoxGeometry(.15, .5, .06), S(c2), 0, 0, .05, f); TS(f, .1, .06, .25, .04, '#1a1a1a'); TS(f, -.1, .06, .25, .04, '#1a1a1a'); f.scale.setScalar(s); f.userData.tail = tl; return f; }
+function buildAqua() {
+  if (AQUA.built) return; AQUA.built = true; const g = new THREE.Group(); g.position.set(AQUA.x, 0, AQUA.z); scene.add(g); AQUA.g = g;
+  AQF = { t: 0, swim: [], jel: [], jtanks: [], pen: [], seals: [], vortex: null, weeds: [] };
+  const B = (x, y, z, w, h, d, c, solid) => { const o = mesh(new THREE.BoxGeometry(w, h, d), typeof c === 'string' ? M(c) : c, x, y, z, g); if (solid) AQB.push([x, z, w / 2, d / 2]); return o; };
+  const dark = M('#1f3350'), floor = M('#3a5274'); AQUA.walls = [];
+  // 바닥 · 벽 (어두운 실내)
+  B(0, -.05, -50, 60, .1, 140, floor);
+  const WB = (x, z, w, d) => AQUA.walls.push({ m: B(x, 2.5, z, w, 5, d, dark), x: AQUA.x + x, z: AQUA.z + z, hw: w / 2 + .3, hd: d / 2 + .3 });
+  [[0, 10, 40, .4], [-20, -5, .4, 30], [20, -5, .4, 30], [-16, -72, .4, 26], [16, -72, .4, 26], [-22, -101, .4, 34], [22, -101, .4, 34], [0, -118.2, 44, .4]].forEach(([x, z, w, d]) => WB(x, z, w, d));
+  [[-17.8, -60], [13.8, -60], [-18.8, -85], [18.8, -85]].forEach(([x, z]) => WB(x, z, 4, .4));
+  // ── 메인 수조 (z -20 ~ -60, 폭 40, 높이 16)
+  const T = new THREE.Group(); g.add(T); AQUA.tank = T;
+  { const sand = mesh(new THREE.PlaneGeometry(40, 40), M('#d8c8a0'), 0, .02, -40, T); sand.rotation.x = -Math.PI / 2; }
+  { const cv = document.createElement('canvas'); cv.width = 4; cv.height = 256; const x = cv.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#5fc8f0'); gr.addColorStop(.4, '#1f7fb8'); gr.addColorStop(1, '#0a3a6a'); x.fillStyle = gr; x.fillRect(0, 0, 4, 256); const bm = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), fog: false });
+    mesh(new THREE.PlaneGeometry(40, 16), bm, 0, 8, -60, T); [-20, 20].forEach(x => mesh(new THREE.PlaneGeometry(40, 16), bm, x, 8, -40, T).rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2); { const c2 = document.createElement('canvas'); c2.width = c2.height = 256; const q = c2.getContext('2d'); const gr = q.createRadialGradient(128, 128, 10, 128, 128, 180); gr.addColorStop(0, '#d8fbff'); gr.addColorStop(1, '#3fb0dc'); q.fillStyle = gr; q.fillRect(0, 0, 256, 256); q.strokeStyle = 'rgba(255,255,255,.55)'; q.lineWidth = 3; for (let k = 0; k < 60; k++) { q.beginPath(); const x0 = Math.random() * 256, y0 = Math.random() * 256; q.moveTo(x0, y0); q.bezierCurveTo(x0 + 20, y0 - 15, x0 + 30, y0 + 15, x0 + 50, y0); q.stroke(); } const tx = new THREE.CanvasTexture(c2); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(3, 3); AQUA.caust = tx; mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ map: tx, side: THREE.DoubleSide, fog: false }), 0, 16, -40, T).rotation.x = Math.PI / 2; } }
+  // 관람창 (거대한 아크릴)
+  mesh(new THREE.BoxGeometry(40, 16, .2), new THREE.MeshStandardMaterial({ color: '#7fd0ff', transparent: true, opacity: .14, roughness: .05, depthWrite: false }), 0, 8, -20, g);
+  B(0, 16.2, -20, 40.4, .4, .6, '#0a1a2a'); B(0, .3, -19.6, 40, .6, .6, '#0a1a2a', true);
+  { const s = signMesh(['🌊 바다의 품 · 메인 수조', '고래상어 · 쥐가오리 · 정어리 떼'], 6, 1, '#0a2a4a', '#7fe8ff'); s.position.set(10, 1.6, -19.2); g.add(s); }
+  // 바위 · 산호 · 다시마
+  const CC = ['#ff6f91', '#ffa04d', '#ffe14d', '#b77bff', '#5fd6d0', '#ff8fc8'];
+  for (let k = 0; k < 26; k++) { const x = (Math.random() - .5) * 36, z = -24 - Math.random() * 34; if (Math.abs(x + 10) < 4.5) continue; const r = mesh(new THREE.DodecahedronGeometry(1 + Math.random() * 2.4, 0), M(['#5a6478', '#6a7488', '#4a5468'][k % 3]), x, .6, z, T); r.scale.y = .7; for (let i = 0; i < 4; i++) { const c = TC2(T, x + (Math.random() - .5) * 2, 1.6 + Math.random(), z + (Math.random() - .5) * 2, .1, .2, 1 + Math.random(), CC[(k + i) % 6], 6); c.rotation.z = (Math.random() - .5) * .6; } }
+  for (let k = 0; k < 30; k++) { const x = (Math.random() - .5) * 36, z = -24 - Math.random() * 34; if (Math.abs(x + 10) < 4.5) continue; const w = new THREE.Group(); for (let i = 0; i < 4; i++) { const h = 4 + Math.random() * 7, s = TB(w, (i - 1.5) * .25, h / 2, 0, .15, h, .04, ['#3f8a4e', '#5fa86a', '#6f9a3a'][i % 3]); } w.position.set(x, 0, z); T.add(w); AQF.weeds.push(w); }
+  // 고래상어
+  { const ws = new THREE.Group(); const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64; const x = cv.getContext('2d'); x.fillStyle = '#4a5a7a'; x.fillRect(0, 0, 128, 64); x.fillStyle = '#e8eef8'; for (let k = 0; k < 90; k++) { x.beginPath(); x.arc(Math.random() * 128, Math.random() * 40, 1.5 + Math.random() * 1.5, 0, 7); x.fill(); } x.fillStyle = '#c8d2e2'; x.fillRect(0, 44, 128, 20);
+    const body = mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(cv), roughness: .7 }), 0, 0, 0, ws); body.scale.set(1.6, 1.3, 5.5);
+    const tail = new THREE.Group(); const tf = mesh(new THREE.ConeGeometry(1.4, 2.4, 4), M('#4a5a7a'), 0, 0, -1.2, tail); tf.rotation.x = -Math.PI / 2; tf.scale.set(.15, 1, 1.6); tail.position.z = -5.2; ws.add(tail);
+    const df = mesh(new THREE.ConeGeometry(.7, 1.6, 4), M('#4a5a7a'), 0, 1.6, -.6, ws); df.scale.z = .2; [-1, 1].forEach(sd => { const pf = mesh(new THREE.BoxGeometry(2.4, .1, 1), M('#4a5a7a'), sd * 2, -.5, 1.2, ws); pf.rotation.z = sd * -.3; });
+    mesh(new THREE.BoxGeometry(1.4, .1, .3), M('#1a1a22'), 0, -.2, 5.4, ws); [-1, 1].forEach(sd => mesh(new THREE.SphereGeometry(.1, 6, 4), M('#1a1a22'), sd * .9, .3, 4.6, ws));
+    T.add(ws); AQF.whale = { g: ws, tail, a: 0 }; }
+  // 쥐가오리 2
+  for (let k = 0; k < 2; k++) { const r = new THREE.Group(); const b = mesh(new THREE.ConeGeometry(2.6, .5, 4), M('#2a3448'), 0, 0, 0, r); b.rotation.set(Math.PI / 2, 0, Math.PI / 4); b.scale.set(1.7, 1, .22); const bl = mesh(new THREE.ConeGeometry(2.4, .4, 4), M('#e8eef8'), 0, -.08, 0, r); bl.rotation.set(Math.PI / 2, 0, Math.PI / 4); bl.scale.set(1.5, .9, .1); TC2(r, 0, 0, -3.2, .04, .12, 3, '#2a3448', 5).rotation.x = Math.PI / 2; T.add(r); AQF.swim.push({ g: r, kind: 'ray', a: k * Math.PI, rx: 12, rz: 12, cx: 2, cz: -40, y: 5 + k * 4, sp: .12 }); }
+  // 정어리 소용돌이
+  { const N = 420, geo = new THREE.ConeGeometry(.12, .5, 4); geo.rotateX(Math.PI / 2); const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: '#c8d8e8', metalness: .6, roughness: .3, emissive: '#3a5a7a', emissiveIntensity: .3 }), N); T.add(im); AQF.vortex = { im, n: N, d: [...Array(N)].map(() => ({ r: 2 + Math.random() * 3.2, y: 3 + Math.random() * 9, a: Math.random() * 6.28, sp: .6 + Math.random() * .4 })), o: new THREE.Object3D(), cx: 9, cz: -42 }; }
+  // 물고기 떼 · 상어 · 거북
+  const kinds = [['#ff7a2a', '#ffffff', 1.2], ['#2f6fe0', '#ffe14d', 1.5], ['#ffe14d', '#ffe14d', 1.3], ['#b77bff', '#ffe14d', 1.4], ['#ff6f91', '#ffffff', 1.1], ['#5fd6d0', '#2f4a8a', 1.2]];
+  for (let s2 = 0; s2 < 10; s2++) { const kd = kinds[s2 % kinds.length], cx = (Math.random() - .5) * 26, cz = -28 - Math.random() * 26, n = 6 + Math.floor(Math.random() * 6); for (let i = 0; i < n; i++) { const f = aqFish(...kd); T.add(f); AQF.swim.push({ g: f, kind: 'fish', a: Math.random() * 6.28, rx: 4 + Math.random() * 6, rz: 3 + Math.random() * 4, cx, cz, y: 2 + Math.random() * 11, sp: (.25 + Math.random() * .2) * (s2 % 2 ? 1 : -1), ph: Math.random() * 6 }); } }
+  for (let k = 0; k < 2; k++) { const sh = new THREE.Group(); const b = mesh(new THREE.SphereGeometry(.6, 12, 8), M('#8a94a8'), 0, 0, 0, sh); b.scale.set(.8, .7, 3); mesh(new THREE.ConeGeometry(.4, 1, 4), M('#8a94a8'), 0, .7, 0, sh).scale.z = .2; const t = mesh(new THREE.ConeGeometry(.5, 1, 4), M('#8a94a8'), 0, .2, -2.1, sh); t.rotation.x = -Math.PI / 2; t.scale.x = .2; T.add(sh); AQF.swim.push({ g: sh, kind: 'fish', a: k * 3, rx: 14, rz: 15, cx: 0, cz: -40, y: 7 + k * 3, sp: .18 * (k ? 1 : -1), ph: k }); }
+  for (let k = 0; k < 3; k++) { const t = new THREE.Group(); const sh = mesh(new THREE.SphereGeometry(1, 12, 8), M('#6f8a4a'), 0, 0, 0, t); sh.scale.set(.85, .35, 1.1); TS(t, 0, .05, 1.2, .32, '#9ab07a'); [[-1, .4], [1, .4], [-.7, -.7], [.7, -.7]].forEach(([x, z]) => TB(t, x * .9, 0, z, .9, .07, .32, '#9ab07a')); T.add(t); AQF.swim.push({ g: t, kind: 'turtle', a: k * 2, rx: 10, rz: 8, cx: -2, cz: -38, y: 3 + k * 3, sp: .1 }); }
+  // ── 해저 터널 (x -10, z -20 ~ -60)
+  { const tun = mesh(new THREE.CylinderGeometry(3, 3, 40, 24, 1, true, 0, Math.PI), new THREE.MeshStandardMaterial({ color: '#cfeeff', transparent: true, opacity: .12, side: THREE.DoubleSide, depthWrite: false }), -10, 0, -40, g); tun.rotation.set(Math.PI / 2, 0, Math.PI / 2);
+    for (let z = -20; z >= -60; z -= 4) { const ring = mesh(new THREE.TorusGeometry(3, .08, 6, 24, Math.PI), M('#3a4a62'), -10, 0, z, g); }
+    B(-10, .05, -40, 3.2, .1, 40, '#2a3448'); [-1, 1].forEach(sd => mesh(new THREE.BoxGeometry(.06, .06, 40), neonMat('#4de8ff'), -10 + sd * 1.55, .15, -40, g));
+    const s = signMesh(['🐠 해저 터널', '머리 위로 물고기가 지나가요'], 3.2, .8, '#0a2a4a', '#7fe8ff'); s.position.set(-10, 3.6, -19.4); g.add(s); }
+  // ── 해파리관 · 산호관 (z -60 ~ -85)
+  { const s = signMesh(['🪼 해파리관 · 산호관'], 3.6, .6, '#1a0a2a', '#e8b8ff'); s.position.set(0, 4.2, -60.4); s.rotation.y = Math.PI; g.add(s); }
+  [[-13.5, -65], [-13.5, -71], [-13.5, -77], [13.5, -65], [13.5, -71], [13.5, -77], [-5, -82], [5, -82]].forEach(([x, z], k) => {
+    const tk = new THREE.Group(); TC2(tk, 0, .3, 0, 1.3, 1.4, .6, '#12141c', 20); const w = mesh(new THREE.CylinderGeometry(1.2, 1.2, 3.4, 24, 1, true), new THREE.MeshStandardMaterial({ color: '#b77bff', transparent: true, opacity: .35, emissive: '#b77bff', emissiveIntensity: .6, side: THREE.DoubleSide, depthWrite: false }), 0, 2.3, 0, tk); TC2(tk, 0, 4.1, 0, 1.3, 1.3, .3, '#12141c', 20);
+    const l = null;
+    for (let i = 0; i < 4; i++) { const j = new THREE.Group(); mesh(new THREE.SphereGeometry(.32, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ffd2f0', transparent: true, opacity: .75, emissive: '#ff8fc8', emissiveIntensity: .8 }), 0, 0, 0, j); for (let q = 0; q < 6; q++) TC2(j, Math.cos(q) * .16, -.35, Math.sin(q) * .16, .01, .01, .7, '#ffe0f4', 4); j.position.set((Math.random() - .5) * 1.2, 1.2 + Math.random() * 2, (Math.random() - .5) * 1.2); tk.add(j); AQF.jel.push({ g: j, ph: Math.random() * 6, y0: j.position.y }); }
+    tk.position.set(x, 0, z); g.add(tk); AQB.push([x, z, 1.4, 1.4]); AQF.jtanks.push({ w, l, k }); });
+  [[-6, -61.2], [6, -61.2]].forEach(([x, z]) => { const ct = new THREE.Group(); TB(ct, 0, 1.6, 0, 6, 2.6, .2, '#12141c'); mesh(new THREE.PlaneGeometry(5.6, 2.2), new THREE.MeshBasicMaterial({ color: '#1f6fa8' }), 0, 1.6, .11, ct); for (let i = 0; i < 18; i++) TC2(ct, -2.6 + Math.random() * 5.2, .7 + Math.random() * .6, .2, .05, .12, .4 + Math.random() * .5, CC[i % 6], 5); for (let i = 0; i < 6; i++) { const f = aqFish(i % 2 ? '#ff7a2a' : '#2f6fe0', '#ffffff', .8); f.position.set(-2 + i * .8, 1.6 + (i % 3) * .3, .25); f.rotation.y = Math.PI / 2; ct.add(f); AQF.swim.push({ g: f, kind: 'nemo', a: i, x0: -2 + i * .8, sp: 1 }); } ct.position.set(x, 0, z); ct.rotation.y = Math.PI; g.add(ct); });
+  // ── 펭귄관 · 물개 공연장 (z -85 ~ -118)
+  { const s = signMesh(['🐧 펭귄 마을 · 🦭 물개 공연장'], 4.4, .6, '#0a2a4a', '#ffffff'); s.position.set(0, 4.2, -85.2); s.rotation.y = Math.PI; g.add(s); }
+  { const ice = new THREE.Group(); TB(ice, 0, .3, 0, 16, .6, 12, '#eef6ff'); const pool = mesh(new THREE.BoxGeometry(8, .1, 5), new THREE.MeshStandardMaterial({ color: '#5fb8e0', roughness: .2 }), 2.5, .62, 2, ice); for (let k = 0; k < 6; k++) { const r = mesh(new THREE.DodecahedronGeometry(.8 + Math.random(), 0), M('#dfeaf6'), -5 + Math.random() * 3, .9, -4 + k * 1.5, ice); }
+    mesh(new THREE.BoxGeometry(16, 1.2, .08), new THREE.MeshStandardMaterial({ color: '#cfeeff', transparent: true, opacity: .25 }), 0, 1.2, 6, ice);
+    ice.position.set(-11, 0, -102); g.add(ice); AQB.push([-11, -102, 8, 6.1]);
+    const penguin = () => { const p = new THREE.Group(); const b = mesh(new THREE.SphereGeometry(.35, 12, 10), M('#1a1a22'), 0, .45, 0, p); b.scale.set(.9, 1.3, .85); const w = mesh(new THREE.SphereGeometry(.28, 12, 10), M('#ffffff'), 0, .42, .1, p); w.scale.set(.8, 1.2, .7); TS(p, 0, .88, 0, .22, '#1a1a22'); const bk = mesh(new THREE.ConeGeometry(.06, .18, 6), M('#ffa04d'), 0, .86, .22, p); bk.rotation.x = Math.PI / 2; [-.12, .12].forEach(x => { TB(p, x, .03, .08, .12, .04, .2, '#ffa04d'); TS(p, x * .7, .95, .17, .03, '#ffffff'); }); [-1, 1].forEach(sd => { const f = TB(p, sd * .32, .5, 0, .06, .4, .18, '#1a1a22'); f.rotation.z = sd * .3; }); return p; };
+    for (let k = 0; k < 12; k++) { const p = penguin(); const swim = k < 3; p.position.set(-11 + (swim ? 2.5 : -4) + (Math.random() - .5) * (swim ? 6 : 5), swim ? .35 : .6, -102 + (swim ? 2 : -2) + (Math.random() - .5) * (swim ? 3 : 6)); g.add(p); AQF.pen.push({ g: p, swim, a: Math.random() * 6, x0: p.position.x, z0: p.position.z, ph: Math.random() * 6 }); } }
+  { const pl = new THREE.Group(); TB(pl, 0, .3, 0, 14, .6, 9, '#2a3448'); mesh(new THREE.BoxGeometry(12, .1, 6), new THREE.MeshStandardMaterial({ color: '#2f8ac8', roughness: .2 }), 0, .62, 0, pl); TB(pl, 0, .9, -3.6, 8, .6, 1.6, '#dfe3ea'); TC2(pl, 0, 3, 0, .05, .05, 1.4, '#ffe14d', 6).rotation.z = Math.PI / 2; const hoop = mesh(new THREE.TorusGeometry(.8, .08, 6, 20), M('#ff5f5f'), 0, 3.2, 0, pl); hoop.rotation.y = Math.PI / 2; AQF.hoop = hoop;
+    for (let k = 0; k < 2; k++) { const se = new THREE.Group(); const b = mesh(new THREE.SphereGeometry(.45, 12, 8), M('#6a6a78'), 0, 0, 0, se); b.scale.set(.8, .8, 2.2); TS(se, 0, .25, .95, .32, '#6a6a78'); [-.1, .1].forEach(x => TS(se, x, .35, 1.2, .05, '#1a1a1a')); const tl = mesh(new THREE.ConeGeometry(.3, .5, 4), M('#6a6a78'), 0, 0, -1.1, se); tl.rotation.x = -Math.PI / 2; tl.scale.x = .2; pl.add(se); AQF.seals.push({ g: se, k }); }
+    pl.position.set(9, 0, -100); g.add(pl); AQB.push([9, -100, 7, 4.6]);
+    for (let r = 0; r < 3; r++) { B(9, .25 + r * .3, -92.6 + r * 1.2, 12, .5 + r * .6, 1, '#3a4a62', true); for (let k = 0; k < 8; k++) AQS.push({ x: AQUA.x + 9 - 5.25 + k * 1.5, z: AQUA.z - 92.6 + r * 1.2, ry: Math.PI, h: .55 + r * .6 }); }
+    const s = signMesh(['🦭 물개 공연', '10분마다 시작해요'], 3, .8, '#0a2a4a', '#ffe14d'); s.position.set(9, 3.2, -104.4); g.add(s); }
+  // 기념품 가게 · 출구
+  { B(14, .6, -114, 5, 1.2, 1.4, '#3a4a62', true); const s = signMesh(['🎁 기념품 · 출구'], 3, .6, '#0a2a4a', '#ffe9a8'); s.position.set(14, 2.6, -117.8); g.add(s); for (let k = 0; k < 5; k++) TS(g, 12.2 + k * .9, 1.4, -114, .25, ['#4a7ab0', '#ff8fc8', '#ffe14d', '#7fe8ff', '#1a1a22'][k]); AQUA.exit = { x: 0, z: -115 }; B(0, 1.5, -118, 4, 3, .1, new THREE.MeshStandardMaterial({ color: '#ffe9a8', emissive: '#ffe9a8', emissiveIntensity: .6 })); }
+  // 조명
+}
+function aquaNPCs() {
+  AQN.forEach(o => dropPerson(o.p)); AQN = [];
+  const add = (n, look, x, z, ry, route) => { const p = makePerson({ name: n, look, cls: 'fam' }); p.g.position.set(AQUA.x + x, 0, AQUA.z + z); p.g.rotation.y = ry; AQN.push({ p, route, i: 1 }); return p; };
+  add('아쿠아리스트', '1140', 9, -104.6, 0); add('안내 직원', '2310', 4, 7, Math.PI); add('기념품 직원', '3220', 14, -115.2, 0);
+  [[[-6, -14], [8, -14]], [[12, -10], [-14, -10]], [[-10, -24], [-10, -56]], [[0, -66], [0, -80], [-8, -74]], [[-4, -90], [4, -112]], [[16, -88], [16, -110]], [[-2, -5], [6, -17]]].forEach((r, k) => add(`${taeName()} ${['엄마', '아빠', '엄마', '할머니', '아빠', '엄마', '삼촌'][k]}`, ['2220', '1300', '3020', '3410', '0130', '2110', '0430'][k], r[0][0], r[0][1], 0, r));
+}
+function aquaMood(on) {
+  if (AQUA.mood === on) return; AQUA.mood = on;
+  if (on) { scene.background.set('#06142a'); scene.fog.color.set('#0a2a4a'); hemi.color.set('#9fd8ff'); hemi.groundColor.set('#1a2a4a'); hemi.intensity = .8; sun.intensity = .35; }
+  else setNight(nightOn);
+}
+function goAqua() { fadeTo(async () => { leaveRoomNow(); if (me.ride) endRide(); resetMove(); buildAqua(); AQUA.g.visible = true; zone = 'aqua'; aquaMood(true); aquaNPCs(); me.g.position.set(AQUA.x, 0, AQUA.z + 7); me.g.rotation.y = Math.PI; camYaw = 0; camTilt = .75; camSnap = true; refreshCard(); pushMe(true); toast('🐋 아기별 아쿠아리움이에요! 메인 수조 → 해저 터널 → 해파리관 → 펭귄·물개 순서로 구경해요', 4600); }); }
+function aquaCleanup() { AQN.forEach(o => dropPerson(o.p)); AQN = []; if (AQUA.g) AQUA.g.visible = false; aquaMood(false); }
+function leaveAqua() { fadeTo(async () => { aquaCleanup(); zone = 'plaza'; resetMove(); me.g.position.set(PLAZA.x + PLAZA.r - 10, 0, PLAZA.z - 11.5); me.g.rotation.y = 0; camYaw = 0; camSnap = true; refreshCard(); pushMe(true); }); }
+function aquaShow() { const m = new Date().getMinutes(), s = new Date().getSeconds(); return m % 10 < 2 ? { on: true, t: (m % 10) * 60 + s } : { on: false, next: 10 - (m % 10) }; }
+function aquaNear(p) {
+  const lx = p.x - AQUA.x, lz = p.z - AQUA.z;
+  if (lz > 7.8 && Math.abs(lx) < 4) return { k: 'bAct', label: '🚪 아기별 거리로 나가기', fn: leaveAqua };
+  if (lz < -113 && Math.abs(lx) < 4) return { k: 'bAct', label: '🚪 출구 · 아기별 거리로', fn: leaveAqua };
+  if (lz > -19.4 && lz < -16 && Math.abs(lx) < 19) return { k: 'bAct', label: '🐋 수조 가까이 보기', fn: () => { camTilt = .3; zoom = 1.2; camYaw = 0; toast('고래상어가 지나가요! 화면을 끌어 위를 올려다보세요', 2600); } };
+  if (Math.hypot(lx - 14, lz + 112.5) < 2.4) return { k: 'bAct', label: '🎁 기념품 구경하기', fn: () => { const o = AQN[2]; if (o) say(o.p, '고래상어 인형이 제일 인기예요 🐋', 3500); doEmote(me, 'heart'); } };
+  if (Math.hypot(lx - 9, lz + 95.5) < 3) { const sh = aquaShow(); return { k: 'bAct', label: sh.on ? '🦭 물개 공연 보는 중!' : `🦭 물개 공연 · ${sh.next}분 뒤 시작`, fn: () => { const o = AQN[0]; if (o) say(o.p, sh.on ? '물개 친구들 박수 한 번 주세요! 👏' : `${sh.next}분 뒤에 공연해요. 앞자리에 앉아 기다려요`, 3500); } }; }
+  return null;
+}
+function aquaFrame(dt) {
+  if (!AQF) return; const F = AQF; F.t += dt; const t = F.t;
+  { const c = camera.position, p = me.g.position; (AQUA.walls || []).forEach(w => { let hit = false; for (let k = 1; k < 10 && !hit; k++) { const u = k / 10 * .92, x = c.x + (p.x - c.x) * u, z = c.z + (p.z - c.z) * u; hit = Math.abs(x - w.x) < w.hw && Math.abs(z - w.z) < w.hd; } w.m.visible = !hit; }); }
+  if (F.whale) { const W = F.whale; W.a += dt * .07; const x = Math.cos(W.a) * 11 + 2, z = -40 + Math.sin(W.a) * 13, y = 8 + Math.sin(t * .3) * 2; W.g.position.set(x, y, z); W.g.rotation.y = Math.atan2(-Math.sin(W.a), Math.cos(W.a)); W.tail.rotation.y = Math.sin(t * 2) * .35; }
+  F.swim.forEach(f => { if (f.kind === 'nemo') { f.g.position.x = f.x0 + Math.sin(t * f.sp + f.a) * .8; f.g.rotation.y = Math.cos(t * f.sp + f.a) > 0 ? Math.PI / 2 : -Math.PI / 2; return; } f.a += f.sp * dt * (f.kind === 'fish' ? 1 : 1); const x = f.cx + Math.cos(f.a) * f.rx, z = f.cz + Math.sin(f.a) * f.rz, y = f.y + Math.sin(t * .8 + (f.ph || 0)) * .6; f.g.position.set(x, y, z); f.g.rotation.y = Math.atan2(-Math.sin(f.a) * f.rx * Math.sign(f.sp), Math.cos(f.a) * f.rz * Math.sign(f.sp)); if (f.kind === 'ray') f.g.rotation.z = Math.sin(t * 1.5) * .25; if (f.g.userData.tail) f.g.userData.tail.rotation.y = Math.sin(t * 10 + (f.ph || 0)) * .5; });
+  if (F.vortex) { const V = F.vortex; V.d.forEach((d, i) => { d.a += d.sp * dt; V.o.position.set(V.cx + Math.cos(d.a) * d.r, d.y + Math.sin(t + i) * .2, V.cz + Math.sin(d.a) * d.r); V.o.rotation.set(0, -d.a, 0); V.o.updateMatrix(); V.im.setMatrixAt(i, V.o.matrix); }); V.im.instanceMatrix.needsUpdate = true; }
+  F.weeds.forEach((w, i) => { w.rotation.z = Math.sin(t * .8 + i) * .12; }); if (AQUA.caust) { AQUA.caust.offset.x = t * .02; AQUA.caust.offset.y = Math.sin(t * .3) * .05; }
+  F.jel.forEach(j => { j.g.position.y = j.y0 + Math.sin(t * .7 + j.ph) * .5; j.g.scale.y = 1 + Math.sin(t * 2.4 + j.ph) * .15; });
+  F.jtanks.forEach(q => { const h = ((t * 20 + q.k * 45) % 360) / 360, c = new THREE.Color().setHSL(h, .7, .6); q.w.material.color.copy(c); q.w.material.emissive.copy(c); });
+  F.pen.forEach(p => { if (p.swim) { p.a += dt * .6; p.g.position.set(p.x0 + Math.cos(p.a) * 2, .5, p.z0 + Math.sin(p.a) * 1); p.g.rotation.set(Math.PI / 2 * .9, -p.a, 0); } else { p.g.rotation.z = Math.sin(t * 5 + p.ph) * .12; p.g.position.x = p.x0 + Math.sin(t * .4 + p.ph) * .6; p.g.rotation.y = Math.cos(t * .4 + p.ph) > 0 ? Math.PI / 2 : -Math.PI / 2; } });
+  const sh = aquaShow();
+  F.seals.forEach(s => { if (sh.on) { const ph = (t * .5 + s.k * .5) % 1, x = -4 + ph * 8, y = .7 + Math.sin(ph * Math.PI) * 3.2; s.g.position.set(x, y, s.k ? -1 : 1); s.g.rotation.set(-Math.cos(ph * Math.PI) * .9, Math.PI / 2, 0); } else { s.g.position.set(-3 + s.k * 4, .9, -3.3); s.g.rotation.set(0, s.k ? -1 : 1, 0); s.g.position.y = .9 + Math.abs(Math.sin(t * 2 + s.k)) * .05; } });
+  if (AQF.hoop) AQF.hoop.rotation.x = sh.on ? t : 0;
+  if (sh.on && !F.showSaid) { F.showSaid = true; const o = AQN[0]; if (o) say(o.p, '🦭 물개 공연을 시작합니다! 다 같이 박수~', 4500); } if (!sh.on) F.showSaid = false;
+  AQN.forEach(o => { const p = o.p; let moving = false; if (o.route) { const r = o.route, [tx, tz] = r[o.i % r.length], dx = AQUA.x + tx - p.g.position.x, dz = AQUA.z + tz - p.g.position.z, d = Math.hypot(dx, dz); if (d < .4) o.i = (o.i + 1) % r.length; else { p.g.position.x += dx / d * 1.3 * dt; p.g.position.z += dz / d * 1.3 * dt; p.g.rotation.y = Math.atan2(dx, dz); moving = true; } } animPerson(p, dt, moving); placeLabel(p.el, p.g.position.x, 2.05, p.g.position.z, 26); });
+}
+
 function leaveShop() {
   fadeTo(async () => { shopExitHooks(); restoreShopWalls(); resetMove(); if (SU.npc) { dropPerson(SU.npc); SU.npc = null; } zone = 'plaza'; const d = curShopDoor; curShop = null; if (d) me.g.position.set(d.x, 0, d.z); camYaw = 0; refreshCard(); });
 }
@@ -3617,6 +3744,7 @@ function blocked(x, z) {
   if (zone === 'fly') return true;
   if (zone === 'hotel') return !hotelWalkable(x, z);
   if (zone === 'hroom') return !hroomWalkable(x, z);
+  if (zone === 'aqua') return !aqWalkable(x, z);
   if (zone === 'beach') return BEACH.under ? !reefWalkable(x - BEACH.x, z - BEACH.z) : !beachWalkable(x - BEACH.x, z - BEACH.z);
   if (zone === 'zoo') { if (!zooWalkable(x - ZOO.x, z - ZOO.z)) return true; for (const q of zooSolids) if (Math.abs(x - q.x) < q.r + 1 && Math.abs(z - q.z) < q.r + 1 && Math.hypot(x - q.x, z - q.z) < q.r) return true; return false; }
   if (zone === 'cafe') { const lx = x - CAFE.x, lz = z - CAFE.z; if (Math.abs(lx) > CAFE.w - .35 || Math.abs(lz) > CAFE.d - .35) return true; for (const b of CU.boxes) if (Math.abs(lx - b.x) < b.hx + .2 && Math.abs(lz - b.z) < b.hz + .2) return true; if (CU.npc && Math.hypot(x - CU.npc.g.position.x, z - CU.npc.g.position.z) < .5) return true; return false; }
@@ -3700,6 +3828,7 @@ function nearTarget() {
   if (me.seat) return zone === 'cafe' ? { k: 'momchat', label: '이야기 나누기' } : { k: 'stand', label: '일어나기' };
   if (zone === 'air') return airNear(p);
   if (zone === 'hotel' || zone === 'hroom') return hotelNear(p);
+  if (zone === 'aqua') return aquaNear(p);
   if (zone === 'beach') return beachNear(p);
   if (zone === 'zoo') {
     if (Math.hypot(p.x - ZOO.x, p.z - (ZOO.z + ZOO.gateZ - 1.5)) < 3) return { k: 'leaveZoo', label: '아기별 거리로 돌아가기' };
@@ -3734,6 +3863,7 @@ function nearTarget() {
     if (Math.hypot(p.x - PLAZA_GATE.x, p.z - PLAZA_GATE.z) < 2) return { k: 'toVillage', label: '마을로 돌아가기' };
     const lp = { x: p.x - PLAZA.x, z: p.z - PLAZA.z };
     if (lp.x > PLAZA.r - 7 && Math.abs(lp.z) < 4.5) return { k: 'zoo', label: '🦒 아기별 동물원 가기' };
+    if (Math.abs(lp.x - PLAZA.r + 10) < 4 && lp.z > -14.6 && lp.z < -9.5) return { k: 'bAct', label: '🐋 아기별 아쿠아리움 들어가기', fn: goAqua };
     if (Math.abs(lp.x) < 4 && lp.z < -137) return { k: 'bAct', label: '🏨 아기별 그랜드 호텔 들어가기', fn: goHotel };
     if (lp.x < -PLAZA.r + 9 && Math.abs(lp.z) < 6) return { k: 'air', label: '🚌 공항 리무진 타기 · 아기별 국제공항' };
     if (Math.hypot(lp.x, lp.z) < 6.8) return { k: 'wish', label: '✨ 소원 빌기' };
@@ -3804,10 +3934,10 @@ function goRoom(rec) {
     refreshCard();
   });
 }
-function leaveRoomNow() { if (zone === 'hotel' || zone === 'hroom') { hotelCleanup(); zone = 'plaza'; } if (!$('memView').hidden) closeMemory(); if (zone === 'cafe') { cafeOut(); zone = 'village'; momLeave(true); } if (zone === 'shop') { shopExitHooks(); restoreShopWalls(); if (SU.npc) { dropPerson(SU.npc); SU.npc = null; } curShop = null; zone = 'plaza'; } if (zone === 'room') { inRoom = null; roomItems.forEach(dropItemObj); roomItems = []; restoreWalls(); zone = 'village'; } }
+function leaveRoomNow() { if (zone === 'hotel' || zone === 'hroom') { hotelCleanup(); zone = 'plaza'; } if (zone === 'aqua') { aquaCleanup(); zone = 'plaza'; } if (!$('memView').hidden) closeMemory(); if (zone === 'cafe') { cafeOut(); zone = 'village'; momLeave(true); } if (zone === 'shop') { shopExitHooks(); restoreShopWalls(); if (SU.npc) { dropPerson(SU.npc); SU.npc = null; } curShop = null; zone = 'plaza'; } if (zone === 'room') { inRoom = null; roomItems.forEach(dropItemObj); roomItems = []; restoreWalls(); zone = 'village'; } }
 function mainRec() { return mainHouse ? houses.get(mainHouse) : null; }
 function goHouse(rec, msg) {
-  if (zone === 'hotel' || zone === 'hroom') { hotelCleanup(); zone = 'plaza'; } if (zone === 'fly') { flyCleanup(); zone = 'air'; } if (zone === 'beach') { beachCleanup(); zone = 'air'; } const wasPlaza = ['plaza', 'shop', 'zoo', 'air'].includes(zone); if (zone === 'air') { airNPC.forEach(o => dropPerson(o.p)); airNPC = []; if (AIR.g) AIR.g.visible = false; } leaveRoomNow(); zone = 'village'; resetMove();
+  if (zone === 'hotel' || zone === 'hroom') { hotelCleanup(); zone = 'plaza'; } if (zone === 'aqua') { aquaCleanup(); zone = 'plaza'; } if (zone === 'fly') { flyCleanup(); zone = 'air'; } if (zone === 'beach') { beachCleanup(); zone = 'air'; } const wasPlaza = ['plaza', 'shop', 'zoo', 'air'].includes(zone); if (zone === 'air') { airNPC.forEach(o => dropPerson(o.p)); airNPC = []; if (AIR.g) AIR.g.visible = false; } leaveRoomNow(); zone = 'village'; resetMove();
   me.g.position.set(rec.pos.x + .8, 0, rec.pos.z + D / 2 + 8.6); me.g.rotation.y = Math.PI; camYaw = 0; camSnap = true; refreshCard();
   if (wasPlaza) joinChannel('bv-' + village); else pushMe(true);
   if (msg) toast(msg);
@@ -4045,7 +4175,7 @@ $('bHome').onclick = () => {
   if (zone === 'room') { goRoom(null); return; }
   goHouse(r, `${r.data.nick}네 마당이에요`);
 };
-$('bPlaza').onclick = () => { closeSheets(); if (zone === 'fly') { toast('비행 중이에요 ✈ 건너뛰기를 누르면 바로 도착해요', 2600); return; } if (zone === 'beach') { leaveBeach(); return; } if (zone === 'hotel' || zone === 'hroom') { leaveHotel(); return; } if (zone === 'air') leaveAir(); else if (zone === 'zoo') leaveZoo(); else if (zone === 'cafe') leaveCafe(); else if (zone === 'shop') leaveShop(); else if (zone === 'plaza') leavePlaza(); else goPlaza(); };
+$('bPlaza').onclick = () => { closeSheets(); if (zone === 'fly') { toast('비행 중이에요 ✈ 건너뛰기를 누르면 바로 도착해요', 2600); return; } if (zone === 'beach') { leaveBeach(); return; } if (zone === 'hotel' || zone === 'hroom') { leaveHotel(); return; } if (zone === 'aqua') { leaveAqua(); return; } if (zone === 'air') leaveAir(); else if (zone === 'zoo') leaveZoo(); else if (zone === 'cafe') leaveCafe(); else if (zone === 'shop') leaveShop(); else if (zone === 'plaza') leavePlaza(); else goPlaza(); };
 $('goPlazaMap').onclick = () => { closeSheets(); if (zone === 'fly') return; if (zone === 'beach') { beachCleanup(); zone = 'air'; } if (zone === 'air') { airNPC.forEach(o => dropPerson(o.p)); airNPC = []; if (AIR.g) AIR.g.visible = false; } if (zone === 'zoo' || zone === 'air') { fadeTo(async () => { zone = 'village'; resetMove(); me.g.position.set(GATE.x, 0, GATE.z - 3); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); joinChannel('bv-' + village); }); } else if (zone !== 'plaza') goPlaza(); else leavePlaza(); };
 $('houseCard').onclick = () => {
   const r = mainRec(); if (!r) { $('bLanes').onclick(); return; }
@@ -4092,12 +4222,13 @@ async function openShare(rec) {
   };
 }
 function goPlace(l) {
-  closeSheets(); if (zone === 'hotel' || zone === 'hroom') { hotelCleanup(); zone = 'plaza'; } if (zone === 'fly') { flyCleanup(); zone = 'air'; } if (zone === 'beach') { beachCleanup(); zone = 'air'; } const wasPlaza = ['plaza', 'shop', 'zoo', 'air'].includes(zone); if (zone === 'air') { airNPC.forEach(o => dropPerson(o.p)); airNPC = []; if (AIR.g) AIR.g.visible = false; } leaveRoomNow(); zone = 'village'; resetMove();
+  closeSheets(); if (zone === 'hotel' || zone === 'hroom') { hotelCleanup(); zone = 'plaza'; } if (zone === 'aqua') { aquaCleanup(); zone = 'plaza'; } if (zone === 'fly') { flyCleanup(); zone = 'air'; } if (zone === 'beach') { beachCleanup(); zone = 'air'; } const wasPlaza = ['plaza', 'shop', 'zoo', 'air'].includes(zone); if (zone === 'air') { airNPC.forEach(o => dropPerson(o.p)); airNPC = []; if (AIR.g) AIR.g.visible = false; } leaveRoomNow(); zone = 'village'; resetMove();
   me.g.position.set(0, 0, streetZ(l) + 5); me.g.rotation.y = Math.PI; camYaw = 0; camSnap = true; refreshCard();
   if (wasPlaza) joinChannel('bv-' + village); else pushMe(true); toast(`${PLACES[l - 1].n}이에요`.replace('이에요', josa(PLACES[l - 1].n, '이에요', '예요')));
 }
 $('bLanes').onclick = () => {
   if (zone === 'fly') { toast('비행 중에는 좌석 화면에서 비행 지도를 볼 수 있어요 ✈', 2600); return; }
+  if (zone === 'aqua') { toast('아쿠아리움 안이에요. \'거리로\'를 눌러 나가요', 2600); return; }
   if (zone === 'hotel' || zone === 'hroom') { toast('호텔 안이에요. 엘리베이터로 층을 옮기거나 \'거리로\'를 눌러 나가요', 2800); return; }
   const counts = Array(7).fill(0); for (const r of houses.values()) counts[(r.data.lane - 1) % 6 + 1]++;
   const mine = new Set([...myHouses.keys()].map(id => houses.get(id)).filter(Boolean).map(r => (r.data.lane - 1) % 6 + 1));
@@ -4248,6 +4379,7 @@ $('mapC').addEventListener('click', e => {
 /* ---------- 위 카드 ---------- */
 function refreshCard() {
   $('bikeBtn').hidden = zone === 'room' || zone === 'shop' || zone === 'cafe';
+  if (zone === 'aqua') { $('bPlazaT').textContent = '거리로'; $('cardTitle').textContent = '아기별 아쿠아리움 🐋'; const sh = aquaShow(); $('cardLine').textContent = sh.on ? '🦭 지금 물개 공연 중이에요!' : `메인 수조 · 해저 터널 · 해파리관 · 펭귄 · 물개 공연 ${sh.next}분 뒤`; $('cardSize').hidden = true; resize(); return; }
   if (zone === 'hotel' || zone === 'hroom') { $('bPlazaT').textContent = '거리로'; $('cardTitle').textContent = '아기별 그랜드 호텔 🏨'; $('cardLine').textContent = zone === 'hroom' ? (HR.lounge ? '40층 스카이 라운지' : `${HR.f}층 · ${HR.no}`) : HT.mode === 'hall' ? `${HT.floor}층 객실 복도` : '1층 로비 · 엘리베이터로 올라가요'; $('cardSize').hidden = true; resize(); return; }
   if (zone === 'beach') { $('bPlazaT').textContent = '공항으로'; $('cardTitle').textContent = '별빛 해변 🌺'; $('cardLine').textContent = '노을 지는 섬 · 마차 · 바다 그네 · 풍등'; $('cardSize').hidden = true; resize(); return; }
   if (zone === 'fly') { $('bPlazaT').textContent = '비행 중'; $('cardTitle').textContent = '아기별항공 KB 0412'; $('cardLine').textContent = '별빛 해변으로 날아가는 중 ✈'; $('cardSize').hidden = true; resize(); return; }
@@ -4371,7 +4503,7 @@ function subWhispers() {
 let momSub = null;
 function villageMom() { for (const [id, m] of myHouses) { const r = houses.get(id); if (m.is_mom && r && r.data.village === village && !r.data.is_demo) return true; } return false; }
 function goMomRoom() {
-  closeSheets(); if (zone === 'hotel' || zone === 'hroom') { hotelCleanup(); zone = 'plaza'; } if (zone === 'fly') { flyCleanup(); zone = 'air'; } if (zone === 'beach') { beachCleanup(); zone = 'air'; } const wasPlaza = ['plaza', 'shop', 'zoo', 'air'].includes(zone); if (zone === 'air') { airNPC.forEach(o => dropPerson(o.p)); airNPC = []; if (AIR.g) AIR.g.visible = false; } leaveRoomNow(); zone = 'village'; resetMove();
+  closeSheets(); if (zone === 'hotel' || zone === 'hroom') { hotelCleanup(); zone = 'plaza'; } if (zone === 'aqua') { aquaCleanup(); zone = 'plaza'; } if (zone === 'fly') { flyCleanup(); zone = 'air'; } if (zone === 'beach') { beachCleanup(); zone = 'air'; } const wasPlaza = ['plaza', 'shop', 'zoo', 'air'].includes(zone); if (zone === 'air') { airNPC.forEach(o => dropPerson(o.p)); airNPC = []; if (AIR.g) AIR.g.visible = false; } leaveRoomNow(); zone = 'village'; resetMove();
   me.g.position.set(MOM.x + 5, 0, MOM.z); me.g.rotation.y = -Math.PI / 2; camYaw = Math.PI / 2; camSnap = true; refreshCard();
   if (wasPlaza) joinChannel('bv-' + village); else pushMe(true);
   setTimeout(enterCafe, 350);
@@ -4718,10 +4850,10 @@ function frame(now) {
     if (swinging) { swingT += dt; const a = Math.sin(swingT * 2.6) * .55; swinging.swing.rotation.x = a; me.g.position.x = swinging.pos.x + 3.1; me.g.position.z = swinging.pos.z + D / 2 + 3.6 + Math.sin(a) * 1.45; me.g.rotation.y = 0; }
     if (marker.visible) { marker.material.opacity = .5 + Math.sin(T * 6) * .3; marker.scale.setScalar(1 + Math.sin(T * 6) * .08); }
     pushMe(false);
-    const myRm = zone === 'room' && inRoom ? inRoom.data.id : zone === 'shop' && curShop ? 'shop:' + curShop.id : zone === 'cafe' ? 'cafe:' + village : ROOF.on && ROOF.door ? 'roof:' + ROOF.door.shop.n : zone === 'hotel' ? 'hotel:' + (HT.mode === 'hall' ? HT.floor : 'lobby') : zone === 'hroom' ? 'hotel:' + HR.no : '';
+    const myRm = zone === 'room' && inRoom ? inRoom.data.id : zone === 'shop' && curShop ? 'shop:' + curShop.id : zone === 'cafe' ? 'cafe:' + village : ROOF.on && ROOF.door ? 'roof:' + ROOF.door.shop.n : zone === 'hotel' ? 'hotel:' + (HT.mode === 'hall' ? HT.floor : 'lobby') : zone === 'hroom' ? 'hotel:' + HR.no : zone === 'aqua' ? 'aqua' : '';
     for (const v of peers.values()) {
       const area = Math.abs(v.tx - PLAZA.x) < 140 ? 'plaza' : Math.abs(v.tx - ZOO.x) < 160 ? 'zoo' : Math.abs(v.tx - AIR.x) < 200 ? 'air' : Math.abs(v.tx - BEACH.x) < 400 ? 'beach' : v.tx > 5000 ? 'fly' : 'village', myArea = zone === 'plaza' || zone === 'zoo' || zone === 'air' || zone === 'fly' || zone === 'beach' ? zone : 'village';
-      const vis = v.rm === myRm && (zone === 'shop' || zone === 'cafe' || zone === 'hotel' || zone === 'hroom' || area === myArea); v.p.g.visible = vis;
+      const vis = v.rm === myRm && (zone === 'shop' || zone === 'cafe' || zone === 'hotel' || zone === 'hroom' || zone === 'aqua' || area === myArea); v.p.g.visible = vis;
       const ddx = v.tx - v.p.g.position.x, ddz = v.tz - v.p.g.position.z, dist = Math.hypot(ddx, ddz);
       if (dist > 12) { v.p.g.position.x = v.tx; v.p.g.position.z = v.tz; }
       else if (dist > .05) { const k = Math.min(1, dt * 6); v.p.g.position.x += ddx * k; v.p.g.position.z += ddz * k; }
@@ -4731,6 +4863,7 @@ function frame(now) {
     }
     if (zone === 'fly') flyFrame(dt);
     if (zone === 'hotel' || zone === 'hroom') hotelFrame(dt);
+    if (zone === 'aqua') aquaFrame(dt);
     ambFrame(dt);
     if (zone === 'beach') { beachFrame(dt); if (BEACH.under) reefFrame(dt); }
     // 카메라: 내 뒤에서 따라오고, 끌면 돌아가요
@@ -4756,7 +4889,7 @@ function frame(now) {
     }
     if (zone === 'fly') { const rl = flyCamera(); if (rl) rideLook = rl; }
     if (camSnap) { camera.position.copy(camPos); camSnap = false; } else camera.position.lerp(camPos, .12);
-    if (zone === 'room') camLook.set(p.x * .6 + ROOM.x * .4, 2.2, p.z - 2.5); else camLook.set(p.x, (zone === 'plaza' || zone === 'air' || zone === 'beach' ? 2.6 : 1) + (zone === 'room' || zone === 'shop' || zone === 'cafe' ? 0 : Math.max(0, .55 - camTilt) / 1.45 * 26), p.z); if (ROOF.on) camLook.y += ROOF.y; else if (zone === 'hroom') camLook.y += HR.y; if (rideLook) camLook.set(...rideLook); if (lookDir) camLook.set(...lookDir); camera.lookAt(camLook); if (zone === 'hotel' || zone === 'hroom') hotelCut();
+    if (zone === 'room') camLook.set(p.x * .6 + ROOM.x * .4, 2.2, p.z - 2.5); else camLook.set(p.x, (zone === 'plaza' || zone === 'air' || zone === 'beach' ? 2.6 : 1) + (zone === 'room' || zone === 'shop' || zone === 'cafe' ? 0 : Math.max(0, .55 - camTilt) / 1.45 * (zone === 'aqua' ? 11 : 26)), p.z); if (ROOF.on) camLook.y += ROOF.y; else if (zone === 'hroom') camLook.y += HR.y; if (rideLook) camLook.set(...rideLook); if (lookDir) camLook.set(...lookDir); camera.lookAt(camLook); if (zone === 'hotel' || zone === 'hroom') hotelCut();
     sun.position.set(p.x - 12, 22, p.z + 10); sun.target.position.set(p.x, 0, p.z); { const lite = zone === 'hotel' || zone === 'hroom' || zone === 'aqua'; renderer.shadowMap.autoUpdate = !lite; if (lite && (++shadowTick % 20 === 0 || camSnap)) renderer.shadowMap.needsUpdate = true; }
     if (zone === 'room') { cutWalls(); MEM.acc += dt; if (MEM.acc > ($('memView').hidden ? 1 / 15 : 1 / 30)) { memDraw(MEM.acc); MEM.acc = 0; } }
     if (zone === 'zoo') { zooFrame(dt); trainFrame(dt, 'zoo'); }
@@ -4764,8 +4897,8 @@ function frame(now) {
     if (zone === 'cafe') { cutWallsOf(CU.walls, CAFE); if (CU.npc) { animPerson(CU.npc, dt, false); placeLabel(CU.npc.el, CU.npc.g.position.x, 2.05, CU.npc.g.position.z); CU.chatT -= dt; if (CU.chatT < 0) { CU.chatT = 22 + Math.random() * 14; say(CU.npc, CAFE_LINES[Math.floor(Math.random() * CAFE_LINES.length)], 4200); } } }
     if (zone === 'shop' && curShop) { const TH = THEMES[curShop.theme]; if (TH && TH.frame && (SU.floor || 1) === 1) TH.frame(dt); else if (SU.crowd && SU.crowd.length) crowdFrame(dt); }
     if (zone === 'shop') { cutShopWalls(); drawShopScreen(dt); stairFrame(dt); if (SU.hero) SU.hero.rotation.y += dt * .6; if (SU.chand) SU.chand.rotation.y += dt * .15; if (SU.npc) { animPerson(SU.npc, dt, false); placeLabel(SU.npc.el, SU.npc.g.position.x, 2.05, SU.npc.g.position.z); } SU.anim.forEach(a => a.position.y = 3.6 + Math.sin(T * 2) * .08); }
-    if ((zone === 'plaza' || zone === 'hroom') !== nightOn) setNight(zone === 'plaza' || zone === 'hroom');
-    const fogFar = zone === 'hroom' ? 360 : zone === 'plaza' ? 190 : zone === 'air' ? 260 : zone === 'fly' ? 1500 : zone === 'beach' ? (BEACH.under ? 80 : 700) : 105; if (scene.fog.far !== fogFar) { scene.fog.far = fogFar; scene.fog.near = zone === 'hroom' ? 140 : zone === 'plaza' ? 70 : zone === 'air' ? 110 : zone === 'fly' ? 260 : zone === 'beach' ? (BEACH.under ? 6 : 150) : 40; }
+    if (zone !== 'aqua' && (zone === 'plaza' || zone === 'hroom') !== nightOn) setNight(zone === 'plaza' || zone === 'hroom');
+    const fogFar = zone === 'aqua' ? 130 : zone === 'hroom' ? 360 : zone === 'plaza' ? 190 : zone === 'air' ? 260 : zone === 'fly' ? 1500 : zone === 'beach' ? (BEACH.under ? 80 : 700) : 105; if (scene.fog.far !== fogFar) { scene.fog.far = fogFar; scene.fog.near = zone === 'aqua' ? 30 : zone === 'hroom' ? 140 : zone === 'plaza' ? 70 : zone === 'air' ? 110 : zone === 'fly' ? 260 : zone === 'beach' ? (BEACH.under ? 6 : 150) : 40; }
     placeLabel(me.el, p.x, p.y + 2.05, p.z);
     for (const v of peers.values()) { if (v.p.g.visible) placeLabel(v.p.el, v.p.g.position.x, v.p.g.position.y + 2.05, v.p.g.position.z, 40); else v.p.el.style.display = 'none'; }
     for (const o of itemObjs) if (o.el) placeLabel(o.el, o.x, o.row.kind === 'balloon' ? 2.6 : 1.15, o.z, 16);
