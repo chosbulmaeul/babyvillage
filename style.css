@@ -198,3 +198,26 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 #nap h2{margin:0;font:400 26px var(--font-display)}#nap p{margin:0}
 #nap .z{font:400 40px var(--font-display);opacity:.6;animation:zz 3s ease-in-out infinite}
 @keyframes zz{50%{transform:translateY(-10px);opacity:1}}
+
+/* 공항: 탑승권 · 여권 */
+#bpass{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(20,24,40,.45);padding:16px}
+#bpass .bp{width:min(360px,100%);background:#fbf8f2;border-radius:18px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.25);font-family:"Jua","Gowun Dodum",sans-serif;color:#2b2a3a;animation:bpIn .35s ease}
+@keyframes bpIn{from{transform:translateY(24px) scale(.96);opacity:0}}
+#bpass .bpTop{display:flex;justify-content:space-between;align-items:center;background:#2f4a8a;color:#fff;padding:12px 16px}
+#bpass .pp .bpTop{background:#7a3048}
+#bpass .bpTop b{color:#ffe14d;font-size:18px}
+#bpass .bpTop span{font-size:12px;opacity:.85}
+#bpass .bpRow{display:flex;gap:12px;padding:12px 16px 0}
+#bpass .bpRow div{flex:1}
+#bpass small{display:block;font-size:11px;color:#8a8494}
+#bpass .bpRow p{margin:2px 0 0;font-size:19px}
+#bpass .bpRoute{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:2px dashed #d8d0c4}
+#bpass .bpRoute b{font-size:30px;color:#2f4a8a}
+#bpass .bpRoute i{font-style:normal;font-size:24px;color:#ff8fc8}
+#bpass .bpTip{margin:12px 16px 0;font-size:14px;line-height:1.5;color:#5a5466}
+#bpass button{display:block;margin:14px 16px 16px auto;border:0;border-radius:999px;background:#2f4a8a;color:#fff;padding:9px 22px;font:inherit;font-size:15px}
+#bpass .stamps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px 16px 0}
+#bpass .stamps span{aspect-ratio:1;border:2.5px solid #c94a6a;border-radius:50%;display:grid;place-items:center;text-align:center;color:#c94a6a;font-size:12px;line-height:1.15;transform:rotate(-12deg)}
+#bpass .stamps span.new{animation:stampIn .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes stampIn{from{transform:scale(2.2) rotate(10deg);opacity:0}}
+#bpass .stamps em{grid-column:1/-1;font-style:normal;font-size:13px;color:#8a8494}
