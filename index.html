@@ -20,8 +20,9 @@
 
 <div class="top" id="hud" hidden>
   <button class="card" id="houseCard" type="button"><h1 id="cardTitle">2027년생 마을</h1><p id="cardLine"></p><p id="cardSize" class="size" hidden></p></button>
-  <div class="tr"><button class="pill" id="bSound" type="button" aria-pressed="true" aria-label="배경음악 끄기">♪ 음악</button><button class="pill" id="bLanes" type="button">마을 안내</button></div>
+  <div class="tr"><button class="pill" id="bTalk" type="button">💬 대화<i id="talkBadge" hidden></i></button><button class="pill" id="bSound" type="button" aria-pressed="true" aria-label="배경음악 끄기">♪ 음악</button><button class="pill" id="bLanes" type="button">마을 안내</button></div>
 </div>
+<div id="sayLog" hidden></div>
 <form id="say" autocomplete="off" hidden><input id="sayIn" maxlength="40" placeholder="한마디" aria-label="한마디 하기"><button>말하기</button></form>
 <div id="joy" aria-label="움직이기" hidden><div id="knob"></div></div>
 <button id="act" type="button" hidden></button>
@@ -135,8 +136,18 @@
   <div class="chat" id="momList" aria-live="polite"></div>
   <form class="chatf" id="momForm" autocomplete="off"><input id="momIn" maxlength="200" placeholder="엄마들에게 한마디" aria-label="사랑방에 글쓰기"><button>보내기</button></form>
 </div>
+<div class="sheet" id="sheetTalk" hidden>
+  <header><h2>💬 대화</h2><button class="x" type="button" data-close>닫기</button></header>
+  <div id="talkBox"></div>
+</div>
+<div class="sheet" id="sheetFam" hidden>
+  <header><h2 id="famTitle">우리 가족 대화</h2><button class="x" type="button" id="famBack">목록</button><button class="x" type="button" data-close>닫기</button></header>
+  <p class="sub">우리 집 가족만 보는 대화방이에요. 대화는 저장돼요.</p>
+  <div class="chat" id="famList" aria-live="polite"></div>
+  <form class="chatf" id="famForm" autocomplete="off"><input id="famIn" maxlength="300" placeholder="가족에게 한마디" aria-label="가족 대화 쓰기"><button>보내기</button></form>
+</div>
 <div class="sheet" id="sheetWhisper" hidden>
-  <header><h2 id="wTitle">귓속말</h2><button class="x" type="button" data-close>닫기</button></header>
+  <header><h2 id="wTitle">귓속말</h2><button class="x" type="button" id="wMore">차단·신고</button><button class="x" type="button" data-close>닫기</button></header>
   <p class="sub">두 사람만 볼 수 있어요.</p>
   <div class="chat" id="wList" aria-live="polite"></div>
   <form class="chatf" id="wForm" autocomplete="off"><input id="wIn" maxlength="120" placeholder="살짝 한마디" aria-label="귓속말 쓰기"><button>보내기</button></form>
@@ -202,7 +213,7 @@
   <div class="mv">
     <p id="memTitle" class="mtitle"></p>
     <div id="memBox"></div>
-    <div class="mrow"><button type="button" id="memPlay">일시정지</button><button type="button" id="memMusic">음악 끄기</button><button type="button" id="memTrack">♪ 곧 만나요 우리</button><button type="button" id="memSave">🎬 영상으로 저장</button><button type="button" id="memAlbum">앨범 · 사진 올리기</button><button type="button" id="memClose">닫기</button></div>
+    <div class="mrow"><button type="button" id="memPlay">일시정지</button><button type="button" id="memMusic">음악 끄기</button><button type="button" id="memTrack">♪ 곧 만나요 우리</button><button type="button" id="memSave">🎬 영상으로 저장</button><button type="button" id="memWish">✨ 소원 편집</button><button type="button" id="memAlbum">앨범 · 사진 올리기</button><button type="button" id="memClose">닫기</button></div>
   </div>
 </div>
 <div class="sheet" id="sheetAlbum" hidden>

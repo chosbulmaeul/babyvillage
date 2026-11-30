@@ -3279,7 +3279,7 @@ async function memBuild(rec) {
     const f = { data: [] }, [a, l, wsh] = await Promise.all([
       sb.from('bv_album').select('path,caption,week,created_at').eq('house_id', h.id).order('created_at', { ascending: false }).limit(150),
       sb.from('bv_letters').select('name,body,week,mom_only').eq('house_id', h.id).eq('mom_only', false).order('created_at').limit(12),
-      sb.from('bv_wishes').select('name,body,week').eq('house_id', h.id).order('created_at').limit(12)
+      sb.from('bv_wishes').select('name,body,week').eq('house_id', h.id).eq('hidden', false).order('created_at').limit(12)
     ]);
     (wsh.data || []).forEach(r => letters.push({ ...r, wish: true }));
     const seen = new Set();
@@ -4135,7 +4135,7 @@ $('mailForm').onsubmit = async e => {
 let emoteSeq = 0, myEmote = '', saySeq = 0, mySay = '';
 $('bEmo').onclick = () => { $('emo').hidden = !$('emo').hidden; };
 $('emo').onclick = e => { const b = e.target.closest('button[data-e]'); if (!b) return; $('emo').hidden = true; resetMove(); doEmote(me, b.dataset.e); emoteSeq++; myEmote = b.dataset.e; pushMe(true); };
-$('say').onsubmit = e => { e.preventDefault(); const t = $('sayIn').value.trim().slice(0, 40); if (!t) return; say(me, t); mySay = t; saySeq++; pushMe(true); $('sayIn').value = ''; $('sayIn').blur(); };
+$('say').onsubmit = e => { e.preventDefault(); const t = $('sayIn').value.trim().slice(0, 40); if (!t) return; say(me, t); logSay('나', t, true); mySay = t; saySeq++; pushMe(true); $('sayIn').value = ''; $('sayIn').blur(); };
 
 // 캐릭터 고르기 (집 짓기·초대 입장·내 모습 바꾸기 공용)
 const pickers = {};
@@ -4455,7 +4455,7 @@ function joinChannel(name) {
       if (!v || v.k !== s.k || v.name !== s.n) { if (v) dropPerson(v.p); const p = makePerson({ name: String(s.n || '이웃').slice(0, 12), look: s.k, belly: !!s.b, cls: fam ? 'fam' : '' }); p.g.position.set(s.x, 0, s.z); v = { p, k: s.k, name: s.n, es: s.es, ss: s.ss }; peers.set(k, v); }
       v.u = typeof s.u === 'string' ? s.u : ''; v.tx = s.x; v.tz = s.z; v.tr = s.r; v.rm = s.rm || ''; v.sw = s.sw || ''; v.p.sitH = typeof s.st === 'number' ? Math.min(40, Math.max(0, s.st)) : 0; if (!!s.bk !== v.p.riding) setRiding(v.p, !!s.bk);
       if (s.es !== v.es) { v.es = s.es; if (['wave', 'jump', 'heart', 'dance'].includes(s.e)) doEmote(v.p, s.e); }
-      if (s.ss !== v.ss) { v.ss = s.ss; if (typeof s.s === 'string' && s.s) say(v.p, s.s.slice(0, 40)); }
+      if (s.ss !== v.ss) { v.ss = s.ss; if (typeof s.s === 'string' && s.s && !BLOCK.has(v.u)) { say(v.p, s.s.slice(0, 40)); if (v.p.g.visible) logSay(v.name || '이웃', s.s.slice(0, 40), false); } }
     }
     for (const [k, v] of peers) if (!seen.has(k)) { dropPerson(v.p); peers.delete(k); }
   });
@@ -4488,7 +4488,8 @@ function chatRow(box, who, body, mine, t, onDel) {
 async function openWhisper(uid, name) {
   if (!uid) { toast('이 이웃은 아직 귓속말을 받을 수 없어요'); return; }
   if (uid === myUid) return;
-  openSheet('sheetWhisper'); wOpen = { uid, name }; $('wTitle').textContent = `${name}에게 귓속말`;
+  if (BLOCK.has(uid)) { toast('차단한 사람이에요. 💬 대화 → 차단에서 풀 수 있어요'); return; }
+  openSheet('sheetWhisper'); wOpen = { uid, name }; $('wTitle').textContent = `${name}에게 귓속말`; rememberName(uid, name); markSeen('w:' + uid);
   const box = $('wList'); box.innerHTML = '<p class="empty">불러오는 중…</p>';
   try {
     await ensureAuth(); subWhispers();
@@ -4507,14 +4508,16 @@ $('wForm').onsubmit = async e => {
     await ensureAuth();
     const { error } = await sb.from('bv_whispers').insert({ to_uid: to.uid, from_name: myName.slice(0, 12), body });
     if (error) throw error;
-    if (wOpen === to) chatRow($('wList'), '', body, true, Date.now());
+    if (wOpen === to) chatRow($('wList'), '', body, true, Date.now()); { let c = WCONV.get(to.uid); if (!c) { c = { uid: to.uid, name: to.name }; WCONV.set(to.uid, c); } c.last = nowIso(); c.body = body; }
   } catch (er) { $('wIn').value = body; toast(errText(er, '보내지 못했어요. 잠시 후 다시 해주세요')); }
 };
 function subWhispers() {
   if (wSub || !sb || !myUid) return;
   wSub = sb.channel('bv-w-' + myUid).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bv_whispers', filter: 'to_uid=eq.' + myUid }, ({ new: r }) => {
-    if (!r || r.to_uid !== myUid) return;
-    if (wOpen && wOpen.uid === r.from_uid && !$('sheetWhisper').hidden) { chatRow($('wList'), r.from_name || wOpen.name, r.body, false, r.created_at); return; }
+    if (!r || r.to_uid !== myUid || BLOCK.has(r.from_uid)) return;
+    rememberName(r.from_uid, r.from_name); { let c = WCONV.get(r.from_uid); if (!c) { c = { uid: r.from_uid }; WCONV.set(r.from_uid, c); } c.name = r.from_name || c.name || '이웃'; c.last = r.created_at; c.body = r.body; }
+    if (wOpen && wOpen.uid === r.from_uid && !$('sheetWhisper').hidden) { chatRow($('wList'), r.from_name || wOpen.name, r.body, false, r.created_at); markSeen('w:' + r.from_uid); return; }
+    bump('w:' + r.from_uid);
     const pop = $('wPop'); pop.innerHTML = ''; pop.append(`🤫 ${clean(r.from_name || '이웃')}: ${clean(r.body).slice(0, 60)}`); const sm = document.createElement('small'); sm.textContent = '눌러서 답장하기'; pop.appendChild(sm);
     pop.hidden = false; pop.onclick = () => { pop.hidden = true; openWhisper(r.from_uid, r.from_name || '이웃'); };
     clearTimeout(pop.t); pop.t = setTimeout(() => { pop.hidden = true; }, 9000);
@@ -4534,7 +4537,7 @@ async function openMom() {
   openSheet('sheetMom'); $('momTitle').textContent = `엄마들 사랑방 · ${village}년생`;
   const box = $('momList'), ok = villageMom(); $('momForm').hidden = !ok;
   if (!ok) { $('momSub').textContent = `${village}년생 마을에 집을 지은 엄마만 들어와 이야기할 수 있어요. 엄마들끼리 편하게 이야기하는 곳이라 가족은 볼 수 없어요.`; box.innerHTML = '<p class="empty">☕ 엄마들만의 공간이에요</p>'; return; }
-  $('momSub').textContent = '같은 해에 아기를 기다리는 엄마들끼리 이야기 나누는 곳이에요. 대화는 저장돼요.';
+  $('momSub').textContent = '같은 해에 아기를 기다리는 엄마들끼리 이야기 나누는 곳이에요. 대화는 저장돼요. 이름을 누르면 귓속말·차단·신고를 할 수 있어요.'; markSeen('mom:' + village);
   box.innerHTML = '<p class="empty">불러오는 중…</p>';
   try {
     const { data, error } = await sb.from('bv_chat').select('id,uid,name,body,created_at').eq('village', village).order('created_at', { ascending: false }).limit(80);
@@ -4545,8 +4548,9 @@ async function openMom() {
   } catch { box.innerHTML = '<p class="empty">지금은 불러오지 못했어요</p>'; }
 }
 function momRow(r) {
-  const mine = r.uid === myUid; let el = null;
+  if (BLOCK.has(r.uid)) return; const mine = r.uid === myUid; let el = null;
   el = chatRow($('momList'), r.name || '엄마', r.body, mine, r.created_at, mine && r.id ? async () => { const { error } = await sb.from('bv_chat').delete().eq('id', r.id); if (!error) el.remove(); else toast('지우지 못했어요'); } : null);
+  if (!mine) { const b = el.querySelector('b'); b.style.cursor = 'pointer'; b.onclick = () => userMenu(r.uid, r.name || '엄마', '엄마들 사랑방', r.body); }
 }
 function momListen() {
   if (momSub && momSub.v === village) return; momLeave(true); if (!sb || !villageMom()) return;
@@ -4565,6 +4569,138 @@ $('momForm').onsubmit = async e => {
     if (error) throw error; momRow(data); if (zone === 'cafe') { say(me, body.slice(0, 40), 6000); }
   } catch (er) { $('momIn').value = body; toast(errText(er, '보내지 못했어요. 잠시 후 다시 해주세요')); }
 };
+
+/* ---------- 💬 대화 모음: 가족 대화방 · 사랑방 · 귓속말 + 안 읽은 표시 · 차단 · 신고 · 한마디 기록 ---------- */
+const SEEN = (() => { try { return JSON.parse(localStorage.getItem('bv_seen') || '{}') || {}; } catch { return {}; } })();
+const UNREAD = new Map(), WCONV = new Map(), BLOCK = new Set();
+const BLOCKN = (() => { try { return JSON.parse(localStorage.getItem('bv_blockn') || '{}') || {}; } catch { return {}; } })();
+let famOpen = null, talkSub = null;
+const nowIso = () => new Date().toISOString();
+function seenSave() { try { localStorage.setItem('bv_seen', JSON.stringify(SEEN)); } catch { } }
+function markSeen(k) { SEEN[k] = nowIso(); seenSave(); UNREAD.set(k, 0); talkBadge(); }
+function talkBadge() { let n = 0; UNREAD.forEach(v => n += v); const b = $('talkBadge'); b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n); if (!$('sheetTalk').hidden) drawTalk(); }
+function bump(k) { UNREAD.set(k, (UNREAD.get(k) || 0) + 1); talkBadge(); }
+function notifyPop(text, onTap) { const pop = $('wPop'); pop.innerHTML = ''; pop.append(text); const sm = document.createElement('small'); sm.textContent = '눌러서 보기'; pop.appendChild(sm); pop.hidden = false; pop.onclick = () => { pop.hidden = true; onTap(); }; clearTimeout(pop.t); pop.t = setTimeout(() => { pop.hidden = true; }, 8000); }
+async function talkInit() {
+  if (!sb || !myUid) return;
+  try { const { data } = await sb.from('bv_blocks').select('blocked'); BLOCK.clear(); (data || []).forEach(r => BLOCK.add(r.blocked)); } catch { }
+  if (!SEEN.base) { SEEN.base = nowIso(); seenSave(); }
+  const since = k => SEEN[k] || SEEN.base;
+  const jobs = [...myHouses.keys()].map(async id => { const { count } = await sb.from('bv_famchat').select('id', { count: 'exact', head: true }).eq('house_id', id).neq('uid', myUid).gt('created_at', since('fam:' + id)); UNREAD.set('fam:' + id, count || 0); });
+  if (villageMom()) jobs.push((async () => { const k = 'mom:' + village, { data } = await sb.from('bv_chat').select('uid').eq('village', village).neq('uid', myUid).gt('created_at', since(k)).limit(200); UNREAD.set(k, (data || []).filter(r => !BLOCK.has(r.uid)).length); })());
+  jobs.push((async () => { const { data } = await sb.from('bv_whispers').select('from_uid,to_uid,from_name,body,created_at').or(`from_uid.eq.${myUid},to_uid.eq.${myUid}`).order('created_at', { ascending: false }).limit(300);
+    WCONV.clear(); (data || []).forEach(r => { const other = r.from_uid === myUid ? r.to_uid : r.from_uid; if (BLOCK.has(other)) return; let c = WCONV.get(other); if (!c) { c = { uid: other, name: '', last: r.created_at, body: r.body }; WCONV.set(other, c); } if (r.from_uid !== myUid && !c.name) c.name = r.from_name; if (r.from_uid !== myUid && r.created_at > since('w:' + other)) UNREAD.set('w:' + other, (UNREAD.get('w:' + other) || 0) + 1); });
+    WCONV.forEach(c => { if (!c.name) c.name = BLOCKN[c.uid] || (WNAME[c.uid] || '이웃'); }); })());
+  await Promise.allSettled(jobs); talkBadge(); talkListen();
+}
+let WNAME = (() => { try { return JSON.parse(localStorage.getItem('bv_wname') || '{}') || {}; } catch { return {}; } })();
+function rememberName(uid, name) { if (!uid || !name) return; WNAME[uid] = name; try { localStorage.setItem('bv_wname', JSON.stringify(WNAME)); } catch { } }
+function talkListen() {
+  if (talkSub) { sb.removeChannel(talkSub); talkSub = null; } if (!sb || !myUid) return;
+  let ch = sb.channel('bv-talk-' + myUid + '-' + Date.now());
+  for (const id of myHouses.keys()) ch = ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bv_famchat', filter: 'house_id=eq.' + id }, ({ new: r }) => {
+    if (!r || r.uid === myUid) return; const k = 'fam:' + r.house_id;
+    if (famOpen === r.house_id && !$('sheetFam').hidden) { famRow(r); markSeen(k); return; }
+    bump(k); const h = houses.get(r.house_id); notifyPop(`🏡 ${clean(r.name || '가족')}: ${clean(r.body).slice(0, 60)}`, () => openFam(r.house_id)); if (h && inRoom === h) { const pv = [...peers.values()].find(x => x.u === r.uid && x.p.g.visible); if (pv) say(pv.p, r.body.slice(0, 40), 6000); }
+  });
+  if (villageMom()) { const v = village; ch = ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bv_chat', filter: 'village=eq.' + v }, ({ new: r }) => { if (!r || r.uid === myUid || BLOCK.has(r.uid)) return; const k = 'mom:' + v; if (!$('sheetMom').hidden) { markSeen(k); return; } bump(k); }); }
+  talkSub = ch.subscribe();
+}
+function drawTalk() {
+  const box = $('talkBox'); box.innerHTML = '';
+  const sec = (title) => { const d = document.createElement('div'); const h = document.createElement('h3'); h.textContent = title; d.appendChild(h); box.appendChild(d); return d; };
+  const row = (parent, icon, title, sub, n, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tl'; const s1 = document.createElement('span'); s1.textContent = `${icon} ${title}`; if (sub) { const sm = document.createElement('small'); sm.textContent = sub; s1.appendChild(sm); } b.appendChild(s1); if (n) { const i = document.createElement('i'); i.textContent = n > 99 ? '99+' : n; b.appendChild(i); } b.onclick = fn; parent.appendChild(b); };
+  const f = sec('🏡 우리 가족 대화');
+  if (!myHouses.size) { const p = document.createElement('p'); p.className = 'none'; p.textContent = '우리 아기 집이 생기거나 가족으로 초대받으면 가족끼리 대화할 수 있어요'; f.appendChild(p); }
+  for (const [id] of myHouses) { const r = houses.get(id); if (!r) continue; row(f, '🏡', `${r.data.nick}네 가족 대화`, '우리 가족만 봐요', UNREAD.get('fam:' + id) || 0, () => openFam(id)); }
+  const m = sec('☕ 엄마들 사랑방');
+  if (villageMom()) row(m, '☕', `엄마들 사랑방 · ${village}년생`, '같은 해 아기를 기다리는 엄마들', UNREAD.get('mom:' + village) || 0, () => openMom());
+  else { const p = document.createElement('p'); p.className = 'none'; p.textContent = '이 마을에 집을 지은 엄마만 들어갈 수 있어요'; m.appendChild(p); }
+  const w = sec('🤫 귓속말 (1:1)');
+  const list = [...WCONV.values()].filter(c => !BLOCK.has(c.uid)).sort((a, b) => b.last < a.last ? -1 : 1);
+  if (!list.length) { const p = document.createElement('p'); p.className = 'none'; p.textContent = '광장이나 카페에서 다른 사람 캐릭터를 누르면 귓속말을 보낼 수 있어요'; w.appendChild(p); }
+  list.slice(0, 30).forEach(c => row(w, '🤫', c.name || '이웃', clean(c.body || '').slice(0, 40), UNREAD.get('w:' + c.uid) || 0, () => openWhisper(c.uid, c.name || '이웃')));
+  if (BLOCK.size) { const b = sec('🚫 차단'); row(b, '🚫', `차단한 사람 ${BLOCK.size}명`, '눌러서 차단 풀기', 0, openBlocks); }
+}
+function openTalk() { if (!myUid) { toast('잠시 후 다시 눌러 주세요'); return; } openSheet('sheetTalk'); drawTalk(); }
+/* 가족 대화방 */
+function famRow(r) { const mine = r.uid === myUid; const canDel = r.id && (mine || isParent(r.house_id)); let el = null; el = chatRow($('famList'), r.name || '가족', r.body, mine, r.created_at, canDel ? async () => { const { error } = await sb.from('bv_famchat').delete().eq('id', r.id); if (!error) el.remove(); else toast('지우지 못했어요'); } : null); }
+async function openFam(id) {
+  const r = houses.get(id); if (!r || !myHouses.has(id)) return; famOpen = id; openSheet('sheetFam'); $('famTitle').textContent = `🏡 ${r.data.nick}네 가족 대화`; markSeen('fam:' + id);
+  const box = $('famList'); box.innerHTML = '<p class="empty">불러오는 중…</p>';
+  try { const { data, error } = await sb.from('bv_famchat').select('id,house_id,uid,name,body,created_at').eq('house_id', id).order('created_at', { ascending: false }).limit(80); if (error) throw error; if (famOpen !== id) return;
+    box.innerHTML = data.length ? '' : `<p class="empty">${clean(r.data.nick)}를 기다리는 가족끼리 첫 인사를 남겨 보세요</p>`; data.reverse().forEach(famRow); box.scrollTop = box.scrollHeight; }
+  catch { box.innerHTML = '<p class="empty">지금은 불러오지 못했어요</p>'; }
+  setTimeout(() => $('famIn').focus(), 50);
+}
+$('famForm').onsubmit = async e => {
+  e.preventDefault(); const id = famOpen, body = clean($('famIn').value.trim()).slice(0, 300); if (!body || !id) return; $('famIn').value = '';
+  try { const { data, error } = await sb.from('bv_famchat').insert({ house_id: id, body }).select('id,house_id,uid,name,body,created_at').single(); if (error) throw error; famRow(data); if (inRoom && inRoom.data.id === id) { say(me, body.slice(0, 40), 6000); logSay('나', body, true); } markSeen('fam:' + id); }
+  catch (er) { $('famIn').value = body; toast(errText(er, '보내지 못했어요. 잠시 후 다시 해주세요')); }
+};
+$('famBack').onclick = () => { famOpen = null; openTalk(); };
+$('bTalk').onclick = openTalk;
+/* 차단 · 신고 */
+async function blockUser(uid, name) {
+  if (!uid || uid === myUid) return;
+  try { const { error } = await sb.from('bv_blocks').insert({ blocked: uid }); if (error && !/duplicate/i.test(error.message || '')) throw error; } catch (er) { toast(errText(er, '차단하지 못했어요')); return; }
+  BLOCK.add(uid); BLOCKN[uid] = name || '이웃'; try { localStorage.setItem('bv_blockn', JSON.stringify(BLOCKN)); } catch { }
+  ['w:' + uid].forEach(k => UNREAD.set(k, 0)); WCONV.delete(uid); talkBadge();
+  if (wOpen && wOpen.uid === uid) closeSheets(); if (!$('sheetMom').hidden) openMom();
+  toast(`${name || '이웃'}님을 차단했어요. 이제 서로의 말과 캐릭터가 보이지 않아요`, 3600);
+}
+async function openBlocks() {
+  const ov = popup('blocks', `<header><b>🚫 차단한 사람</b><button type="button" data-x>닫기</button></header><p class="sub">차단을 풀면 다시 말과 캐릭터가 보여요.</p><div class="menu" id="blkList"></div>`);
+  const L = ov.querySelector('#blkList'); [...BLOCK].forEach(uid => { const b = document.createElement('button'); b.type = 'button'; b.textContent = `${BLOCKN[uid] || '이웃'} · 차단 풀기`; b.onclick = async () => { const { error } = await sb.from('bv_blocks').delete().eq('blocked', uid); if (error) { toast('풀지 못했어요'); return; } BLOCK.delete(uid); b.remove(); talkBadge(); toast('차단을 풀었어요'); }; L.appendChild(b); });
+}
+function reportUser(uid, name, place, quote) {
+  const reasons = ['욕설·비방', '광고·스팸', '불쾌한 내용', '개인정보 요구', '기타'];
+  const ov = popup('report', `<header><b>🚨 ${clean(name || '이웃')}님 신고</b><button type="button" data-x>닫기</button></header><p class="sub">어떤 문제인지 골라 주세요. 운영자가 확인해요.</p><div class="rp">${reasons.map(r => `<button type="button" data-r="${r}">${r}</button>`).join('')}</div><textarea id="rpNote" maxlength="300" rows="3" placeholder="더 알려 줄 내용 (선택)"></textarea><label style="font:15px 'Gowun Dodum',sans-serif"><input type="checkbox" id="rpBlock" checked> 이 사람 차단하기</label><button type="button" class="go2" id="rpGo">신고 보내기</button>`);
+  let kind = ''; ov.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { kind = b.dataset.r; ov.querySelectorAll('[data-r]').forEach(x => x.classList.toggle('on', x === b)); });
+  ov.querySelector('#rpGo').onclick = async () => {
+    if (!kind) { toast('신고 이유를 골라 주세요'); return; }
+    try { const { error } = await sb.from('bv_reports').insert({ target: uid || null, kind, place: String(place || '').slice(0, 30), quote: clean(quote || '').slice(0, 300), note: clean(ov.querySelector('#rpNote').value || '').slice(0, 300) }); if (error) throw error; }
+    catch (er) { toast(errText(er, '신고를 보내지 못했어요')); return; }
+    const blk = ov.querySelector('#rpBlock').checked; ov.remove(); toast('신고가 접수됐어요. 알려 줘서 고마워요', 3000); if (blk) blockUser(uid, name);
+  };
+}
+function userMenu(uid, name, place, quote) {
+  if (!uid || uid === myUid) return;
+  const ov = popup('umenu', `<header><b>${clean(name || '이웃')}</b><button type="button" data-x>닫기</button></header><div class="menu"><button type="button" data-a="w">🤫 귓속말 보내기</button><button type="button" data-a="b">🚫 차단하기</button><button type="button" data-a="r">🚨 신고하기</button></div>`);
+  ov.querySelector('[data-a="w"]').onclick = () => { ov.remove(); openWhisper(uid, name); };
+  ov.querySelector('[data-a="b"]').onclick = () => { ov.remove(); blockUser(uid, name); };
+  ov.querySelector('[data-a="r"]').onclick = () => { ov.remove(); reportUser(uid, name, place, quote); };
+}
+$('wMore').onclick = () => { if (!wOpen) return; const w = wOpen, last = [...$('wList').querySelectorAll('.m:not(.me)')].pop(); const ov = popup('umenu', `<header><b>${clean(w.name || '이웃')}</b><button type="button" data-x>닫기</button></header><div class="menu"><button type="button" data-a="b">🚫 차단하기</button><button type="button" data-a="r">🚨 신고하기</button></div>`); ov.querySelector('[data-a="b"]').onclick = () => { ov.remove(); blockUser(w.uid, w.name); }; ov.querySelector('[data-a="r"]').onclick = () => { ov.remove(); reportUser(w.uid, w.name, '귓속말', last ? last.textContent : ''); }; };
+/* 한마디 기록 */
+const SAYLOG = []; let sayLogT = 0;
+function logSay(name, text, mine) {
+  if (!text) return; SAYLOG.push({ name: clean(name || '이웃').slice(0, 12), text: clean(text).slice(0, 60), mine }); if (SAYLOG.length > 30) SAYLOG.shift();
+  const box = $('sayLog'); if (!box) return; drawSayLog(); box.hidden = $('say').hidden; box.classList.remove('dim'); clearTimeout(sayLogT); sayLogT = setTimeout(() => box.classList.add('dim'), 20000);
+}
+function drawSayLog() { const box = $('sayLog'), open = box.classList.contains('open'); box.innerHTML = ''; SAYLOG.slice(open ? -30 : -3).forEach(m => { const p = document.createElement('p'); if (m.mine) p.className = 'me'; const b = document.createElement('b'); b.textContent = m.name; p.appendChild(b); p.append(m.text); box.appendChild(p); }); box.scrollTop = box.scrollHeight; }
+$('sayLog').onclick = () => { const box = $('sayLog'); box.classList.toggle('open'); box.classList.remove('dim'); drawSayLog(); clearTimeout(sayLogT); sayLogT = setTimeout(() => { box.classList.remove('open'); box.classList.add('dim'); drawSayLog(); }, 20000); };
+/* 소원 편집 (추억 극장) */
+async function openWishEdit() {
+  const rec = inRoom; if (!rec || !sb) return; const hid = rec.data.id, parent = isParent(hid);
+  const ov = popup('wishEd', `<header><b>✨ 별 분수 소원 편집</b><button type="button" data-x>닫기</button></header><p class="sub">추억 극장에 나오는 소원이에요. 내가 쓴 소원은 고칠 수 있고, 엄마·아빠는 모든 소원을 고치거나 숨길 수 있어요.</p><div style="display:grid;gap:8px" id="weList"><p class="sub">불러오는 중…</p></div>`);
+  const L = ov.querySelector('#weList');
+  const { data, error } = await sb.from('bv_wishes').select('id,name,body,owner,hidden,week,created_at').eq('house_id', hid).order('created_at'); if (error) { L.innerHTML = '<p class="sub">불러오지 못했어요</p>'; return; }
+  L.innerHTML = data.length ? '' : '<p class="sub">아직 소원이 없어요. 광장 가운데 별 분수에서 소원을 빌어 보세요.</p>';
+  data.forEach(w => {
+    const can = w.owner === myUid || parent, d = document.createElement('div'); d.className = 'wi' + (w.hidden ? ' hid' : '');
+    const sm = document.createElement('small'); sm.textContent = `${w.name || '가족'}${w.week ? ` · ${w.week}주` : ''}${w.hidden ? ' · 극장에서 숨김' : ''}`; d.appendChild(sm);
+    const inp = document.createElement('input'); inp.maxLength = 60; inp.value = w.body; inp.disabled = !can; d.appendChild(inp);
+    if (can) { const row = document.createElement('div'); row.className = 'row';
+      const mk = (t, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = fn; row.appendChild(b); return b; };
+      mk('💾 저장', async () => { const body = clean(inp.value.trim()).slice(0, 60); if (!body) { toast('소원을 적어 주세요'); return; } const { error } = await sb.from('bv_wishes').update({ body }).eq('id', w.id); if (error) { toast('저장하지 못했어요'); return; } w.body = body; toast('고쳤어요'); memBuild(rec); });
+      mk(w.hidden ? '👁 다시 보이기' : '🙈 극장에서 숨기기', async e => { const { error } = await sb.from('bv_wishes').update({ hidden: !w.hidden }).eq('id', w.id); if (error) { toast('바꾸지 못했어요'); return; } w.hidden = !w.hidden; d.classList.toggle('hid', w.hidden); e.target.textContent = w.hidden ? '👁 다시 보이기' : '🙈 극장에서 숨기기'; sm.textContent = `${w.name || '가족'}${w.week ? ` · ${w.week}주` : ''}${w.hidden ? ' · 극장에서 숨김' : ''}`; memBuild(rec); });
+      const del = mk('🗑 지우기', async () => { if (del.textContent !== '정말 지울까요?') { del.textContent = '정말 지울까요?'; return; } const { error } = await sb.from('bv_wishes').delete().eq('id', w.id); if (error) { toast('지우지 못했어요'); return; } d.remove(); memBuild(rec); });
+      d.appendChild(row); }
+    L.appendChild(d);
+  });
+}
+$('memWish').onclick = openWishEdit;
 
 /* ---------- 소원 분수 ---------- */
 function myMemberRec() { const r = mainRec(); return r && myHouses.has(r.data.id) ? r : null; }
@@ -4694,7 +4830,7 @@ async function loadVillage() {
 
 /* ---------- 화면 전환 ---------- */
 const SCREENS = ['intro', 'make', 'join', 'loading'];
-function showScreen(id) { SCREENS.forEach(s => $(s).hidden = s !== id); const inWorld = !id; ['hud', 'say', 'joy', 'dock'].forEach(s => $(s).hidden = !inWorld); $('bikeBtn').hidden = !inWorld || zone === 'room'; if (!inWorld) { cancelPlace(); endEdit(); } if (!inWorld) { actBtn.hidden = true; closeSheets(); } if (id === 'make') prepMake(); }
+function showScreen(id) { SCREENS.forEach(s => $(s).hidden = s !== id); const inWorld = !id; ['hud', 'say', 'joy', 'dock'].forEach(s => $(s).hidden = !inWorld); try { $('sayLog').hidden = !inWorld || !SAYLOG.length; } catch { $('sayLog').hidden = true; } $('bikeBtn').hidden = !inWorld || zone === 'room'; if (!inWorld) { cancelPlace(); endEdit(); } if (!inWorld) { actBtn.hidden = true; closeSheets(); } if (id === 'make') prepMake(); }
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => showScreen(me ? null : 'intro'));
 $('goMake').onclick = () => showScreen('make');
 $('goLook').onclick = () => enterWorld(null);
@@ -4770,7 +4906,7 @@ async function enterWorld(houseId, first) {
   if (rec) { me.g.position.set(rec.pos.x + .8, 0, rec.pos.z + D / 2 + (first ? 5 : 8.6)); me.g.rotation.y = Math.PI; }
   else { me.g.position.set(0, 0, 33); me.g.rotation.y = Math.PI; }
   camYaw = 0; camSnap = true; showScreen(null); refreshCard();
-  joinChannel('bv-' + village); subWhispers();
+  joinChannel('bv-' + village); subWhispers(); talkInit();
   if (!rec) setTimeout(() => toast('바닥을 톡 누르면 걸어가요. 화면을 끌면 돌아가요', 3600), 500);
   else if (first) setTimeout(() => toast('화면을 손가락으로 끌면 돌려 볼 수 있어요', 3000), 4200);
 }
@@ -4875,7 +5011,7 @@ function frame(now) {
     const myRm = zone === 'room' && inRoom ? inRoom.data.id : zone === 'shop' && curShop ? 'shop:' + curShop.id : zone === 'cafe' ? 'cafe:' + village : ROOF.on && ROOF.door ? 'roof:' + ROOF.door.shop.n : zone === 'hotel' ? 'hotel:' + (HT.mode === 'hall' ? HT.floor : 'lobby') : zone === 'hroom' ? 'hotel:' + HR.no : zone === 'aqua' ? 'aqua' : '';
     for (const v of peers.values()) {
       const area = Math.abs(v.tx - PLAZA.x) < 140 ? 'plaza' : Math.abs(v.tx - ZOO.x) < 160 ? 'zoo' : Math.abs(v.tx - AIR.x) < 200 ? 'air' : Math.abs(v.tx - BEACH.x) < 400 ? 'beach' : v.tx > 5000 ? 'fly' : 'village', myArea = zone === 'plaza' || zone === 'zoo' || zone === 'air' || zone === 'fly' || zone === 'beach' ? zone : 'village';
-      const vis = v.rm === myRm && (zone === 'shop' || zone === 'cafe' || zone === 'hotel' || zone === 'hroom' || zone === 'aqua' || area === myArea); v.p.g.visible = vis;
+      const vis = v.rm === myRm && (zone === 'shop' || zone === 'cafe' || zone === 'hotel' || zone === 'hroom' || zone === 'aqua' || area === myArea) && !BLOCK.has(v.u); v.p.g.visible = vis;
       const ddx = v.tx - v.p.g.position.x, ddz = v.tz - v.p.g.position.z, dist = Math.hypot(ddx, ddz);
       if (dist > 12) { v.p.g.position.x = v.tx; v.p.g.position.z = v.tz; }
       else if (dist > .05) { const k = Math.min(1, dt * 6); v.p.g.position.x += ddx * k; v.p.g.position.z += ddz * k; }

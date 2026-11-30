@@ -281,3 +281,30 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 .bpop .tour .tb{display:flex;gap:8px;width:100%}
 .bpop .tour .tb button{flex:1;border-radius:999px;padding:12px;font:16px "Jua",sans-serif;cursor:pointer;border:1.5px solid #d8b25a;background:#fff;color:#2b2a3a}
 .bpop .tour .tb .go{background:#f0c75a;border-color:#f0c75a}
+
+#bTalk{position:relative}
+#talkBadge{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;border-radius:10px;background:#e2423a;color:#fff;font:700 11px/19px var(--font-body);font-style:normal;padding:0 5px;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+#sayLog{position:fixed;left:calc(max(18px,env(safe-area-inset-left,0px)) + 124px);right:calc(max(14px,env(safe-area-inset-right,0px)) + 186px);bottom:calc(76px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:3px;pointer-events:auto;max-height:30vh;overflow:auto;transition:opacity .6s}
+#sayLog p{margin:0;align-self:flex-start;max-width:100%;background:rgba(43,37,64,.62);color:#fbf3e6;border-radius:10px;padding:4px 9px;font:13px/1.4 var(--font-body);overflow-wrap:anywhere}
+#sayLog p b{color:#f0c75a;font-weight:400;margin-right:4px}
+#sayLog p.me b{color:#9fd8ff}
+#sayLog.dim{opacity:.35}
+#talkBox{display:grid;gap:14px;max-height:62vh;overflow:auto}
+#talkBox h3{margin:0 0 6px;font:400 14px var(--font-body);color:var(--muted)}
+#talkBox .tl{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--line);background:#fff;border-radius:14px;padding:11px 12px;text-align:left;cursor:pointer;font:15px var(--font-body);color:var(--ink);margin-bottom:6px}
+#talkBox .tl span{flex:1;min-width:0}
+#talkBox .tl small{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#talkBox .tl i{font-style:normal;background:#e2423a;color:#fff;border-radius:10px;min-width:20px;padding:1px 6px;font-size:12px;text-align:center}
+#talkBox .none{color:var(--muted);font-size:14px;margin:0}
+.bpop .menu{display:grid;gap:8px}
+.bpop .menu button,.bpop .rp button{border:1.5px solid #e6dccb;background:#fff;border-radius:14px;padding:12px;font:16px "Jua",sans-serif;color:#2b2a3a;cursor:pointer;text-align:left}
+.bpop .rp{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bpop .rp button.on{border-color:#e2423a;background:#fff0ee}
+.bpop textarea,.bpop .wi input{width:100%;box-sizing:border-box;border:1.5px solid #e6dccb;border-radius:12px;padding:10px;font:15px "Gowun Dodum",sans-serif}
+.bpop .go2{border:0;background:#f0c75a;border-radius:999px;padding:12px;font:16px "Jua",sans-serif;cursor:pointer;color:#2b2a3a}
+.bpop .wi{border:1px solid #eee3d2;border-radius:14px;padding:10px;display:grid;gap:6px;background:#fff}
+.bpop .wi.hid{opacity:.55}
+.bpop .wi small{color:#9a8f9e}
+.bpop .wi .row{display:flex;gap:6px;flex-wrap:wrap}
+.bpop .wi .row button{border:1px solid #e6dccb;background:#fbf8f2;border-radius:999px;padding:6px 12px;font:13px "Jua",sans-serif;cursor:pointer}
+@media (max-width:560px){#sayLog{left:max(12px,env(safe-area-inset-left,0px));right:auto;max-width:78vw;bottom:auto;top:calc(var(--hudH,92px) + env(safe-area-inset-top,0px) + 50px);max-height:24vh}}
