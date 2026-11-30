@@ -421,7 +421,20 @@ function facadeTex(col) {
   const L = PLAZA.r;
   mesh(new THREE.BoxGeometry(L * 2 + 40, 2, L * 2 + 40), M('#78a862'), 0, -1, 0, g).receiveShadow = true;
   // 블록 안쪽(건물 뒤)은 낮은 지붕들로 채워 빈 땅이 안 보이게
-  [[-1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => mesh(new THREE.BoxGeometry(L - 20, 4, L - 20), M('#cbbfae'), sx * (L / 2 + 10), 2, sz * (L / 2 + 10), g));
+  // 가게 뒤 블록: 불 켜진 작은 집들과 나무가 모인 뒷골목 동네 (하늘기차에서 내려다보여요)
+  { const quads = [[-1, -1], [-1, 1], [1, 1]], spots = [];
+    quads.forEach(([sx, sz]) => { mesh(new THREE.BoxGeometry(L - 24, .1, L - 24), M('#6f9a5e'), sx * (L / 2 + 12), .05, sz * (L / 2 + 12), g); for (let a = 30; a < L - 4; a += 9) for (let b2 = 30; b2 < L - 4; b2 += 9) spots.push([sx * a + (Math.random() - .5) * 2, sz * b2 + (Math.random() - .5) * 2]); });
+    const bodyGeo = new THREE.BoxGeometry(4.2, 3.2, 4.2), roofGeo = new THREE.ConeGeometry(3.4, 2, 4), trunkGeo = new THREE.CylinderGeometry(.2, .3, 1.6, 6), leafGeo = new THREE.IcosahedronGeometry(1.4, 0);
+    const wtex = facadeTex('#efe5d5').clone(); wtex.needsUpdate = true; wtex.repeat.set(1, 1); const wemi = winEmi['#efe5d5'].clone(); wemi.needsUpdate = true;
+    const houses2 = spots.filter((_, i) => i % 5 !== 2), trees2 = spots.filter((_, i) => i % 5 === 2);
+    const hb = new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({ map: wtex, emissiveMap: wemi, emissive: '#ffffff', emissiveIntensity: 1, roughness: .85 }), houses2.length);
+    const hr = new THREE.InstancedMesh(roofGeo, new THREE.MeshStandardMaterial({ roughness: .8 }), houses2.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), col = new THREE.Color(), RC = ['#e2826b', '#8fa6dc', '#7482c8', '#5a8f64', '#c99a6a', '#e8a7b6'];
+    houses2.forEach(([x, z], i) => { const k = .8 + (i % 3) * .2, ry = (i % 4) * Math.PI / 2; q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry); sc.set(k, k * (1 + (i % 2) * .35), k); m4.compose(new THREE.Vector3(x, 1.6 * sc.y, z), q, sc); hb.setMatrixAt(i, m4); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 4 + ry); sc.set(k, k, k); m4.compose(new THREE.Vector3(x, 3.2 * k * (1 + (i % 2) * .35) + k, z), q, sc); hr.setMatrixAt(i, m4); hr.setColorAt(i, col.set(RC[i % RC.length])); });
+    const tt = new THREE.InstancedMesh(trunkGeo, M('#8a6044'), trees2.length), tl = new THREE.InstancedMesh(leafGeo, new THREE.MeshStandardMaterial({ roughness: .9, flatShading: true }), trees2.length);
+    trees2.forEach(([x, z], i) => { m4.makeTranslation(x, .8, z); tt.setMatrixAt(i, m4); m4.makeTranslation(x, 2.4, z); tl.setMatrixAt(i, m4); tl.setColorAt(i, col.set(TC[i % 4])); });
+    [hb, hr, tt, tl].forEach(o => { o.castShadow = false; o.receiveShadow = true; g.add(o); });
+  }
   // 길: 벽돌 길 + 보도
   const brick = M('#c9b292'), walk = M('#e2d6c2');
   mesh(new THREE.CylinderGeometry(SQ, SQ, .07, 64), M('#d9c8a8'), 0, .035, 0, g).receiveShadow = true; mesh(new THREE.TorusGeometry(SQ - .6, .25, 4, 64), M('#c9b292'), 0, .07, 0, g).rotation.x = Math.PI / 2;
@@ -1073,7 +1086,7 @@ function trainFrame(dt, zn) {
   });
 }
 (function buildTrains() {
-  makeTrain({ zone: 'plaza', name: '별빛 하늘기차', ox: PLAZA.x, oz: PLAZA.z, y: 36, float: true, speed: 12, color: '#ff8fc8', side: -1, stationT: .25, kiosk: [58, -14], f: t => { const a = t * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); return [58 + Math.sign(c) * Math.sqrt(Math.abs(c)) * 44, -60 + Math.sign(sn) * Math.sqrt(Math.abs(sn)) * 44]; } });   // 공원 위 하늘길: 관람차·무대·회전목마를 내려다봐요
+  makeTrain({ zone: 'plaza', name: '별빛 하늘기차', ox: PLAZA.x, oz: PLAZA.z, y: 40, float: true, speed: 4.2, cx: 0, cz: 0, color: '#ff8fc8', side: -1, stationT: .25, kiosk: [5.5, 90], f: t => { const a = t * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); return [Math.sign(c) * Math.pow(Math.abs(c), .6) * 98, Math.sign(sn) * Math.pow(Math.abs(sn), .6) * 98]; } });   // 거리 전체를 크게 한 바퀴   // 공원 위 하늘길: 관람차·무대·회전목마를 내려다봐요
   makeTrain({ zone: 'zoo', name: '동물원역', ox: ZOO.x, oz: ZOO.z, y: 4.6, color: '#e8b04a', side: 1, stationT: .25, kiosk: [2.6, 55], f: t => { const a = t * Math.PI * 2; return [Math.cos(a) * 62, Math.sin(a) * 62]; } });
 })();
 function trainNear(p) { return TRAINS.find(tr => tr.zone === zone && Math.hypot(p.x - tr.kiosk.x, p.z - tr.kiosk.z) < 2.6); }
@@ -3269,10 +3282,10 @@ function frame(now) {
     let rideLook = null;
     if (me.ride && (zone === 'plaza' || zone === 'zoo')) {
       // 타는 중에는 내 어깨 뒤에서, 화면을 끄는 대로 사방·위아래를 둘러봐요
-      const yaw = camYaw, pitch = (1 - camTilt) * .75, hx = p.x, hy = p.y + 1.35, hz = p.z;
+      const yaw = camYaw, pitch = (1 - camTilt) * .75, hx = p.x, hy = p.y + (me.ride.type === 'wheel' ? .85 : 1.35), hz = p.z;
       const dx0 = -Math.sin(yaw) * Math.cos(pitch), dy0 = Math.sin(pitch), dz0 = -Math.cos(yaw) * Math.cos(pitch), back = me.ride.type === 'wheel' || (me.ride.type === 'train' && me.ride.tr.float) ? 0 : 3.4;
-      camPos.set(hx - dx0 * back, hy - dy0 * back + (back ? .9 : .25), hz - dz0 * back); me.g.visible = !!back; rideLook = [hx + dx0 * 20, hy + dy0 * 20, hz + dz0 * 20];
-      if (me.ride.type === 'train' && me.ride.tr.float) { const ox = hx - PLAZA.x - 58, oz = hz - PLAZA.z + 60, ol = Math.hypot(ox, oz) || 1; camPos.x -= ox / ol * 4.5; camPos.z -= oz / ol * 4.5; camPos.y += 2.2; rideLook = null; rideLook = [camPos.x + dx0 * 20, camPos.y + dy0 * 20, camPos.z + dz0 * 20]; } rideLook = [hx + dx0 * 20, hy + dy0 * 20, hz + dz0 * 20];
+      camPos.set(hx - dx0 * back, hy - dy0 * back + (back ? .9 : me.ride.type === 'wheel' ? 0 : .25), hz - dz0 * back); me.g.visible = !!back; if (me.ride.type === 'wheel') camPos.x -= 1.8; rideLook = [camPos.x + dx0 * 20, camPos.y + dy0 * 20, camPos.z + dz0 * 20];
+      if (me.ride.type === 'train' && me.ride.tr.float) { const tr0 = me.ride.tr, ox = hx - tr0.ox - (tr0.cx || 0), oz = hz - tr0.oz - (tr0.cz || 0), ol = Math.hypot(ox, oz) || 1; camPos.x -= ox / ol * 4.5; camPos.z -= oz / ol * 4.5; camPos.y += 2.2; rideLook = null; rideLook = [camPos.x + dx0 * 20, camPos.y + dy0 * 20, camPos.z + dz0 * 20]; } rideLook = [hx + dx0 * 20, hy + dy0 * 20, hz + dz0 * 20];
     }
     if (camSnap) { camera.position.copy(camPos); camSnap = false; } else camera.position.lerp(camPos, .12);
     if (zone === 'room') camLook.set(p.x * .6 + ROOM.x * .4, 2.2, p.z - 2.5); else camLook.set(p.x, (zone === 'plaza' ? 2.6 : 1) + (zone === 'room' || zone === 'shop' || zone === 'cafe' ? 0 : Math.max(0, .55 - camTilt) / 1.45 * 26), p.z); if (rideLook) camLook.set(...rideLook); camera.lookAt(camLook);
