@@ -443,6 +443,117 @@ function facadeTex(col) {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
   const te = new THREE.CanvasTexture(e); te.wrapS = te.wrapT = THREE.RepeatWrapping; t.userData = {}; winEmi[col] = te; winTexCache[col] = t; return t;
 }
+/* ---------- 가게마다 다른 얼굴: 벽색 · 지붕 · 차양 · 옥상 상징물 ---------- */
+const SHOP_STY = {
+  '아기옷 브랜드관': { wall: '#f6d3dc', base: '#e8a7b6', trim: '#fff6f8', prop: 'bow', lace: 1 },
+  '육아용품 플래그십': { wall: '#cfdcf3', base: '#8fa6dc', trim: '#f6f9ff', prop: 'stroller' },
+  '유아 가구 쇼룸': { wall: '#efdcc4', base: '#b98a5e', trim: '#fff8ee', prop: 'horse' },
+  '산후조리원 홍보관': { wall: '#ddd6f3', base: '#a9a0d8', trim: '#fbf9ff', prop: 'moon' },
+  '그림책 도서관': { wall: '#d9e4f6', base: '#7e98d2', trim: '#ffffff', roof: 'gable', rc: '#5e78b8', awn: ['#7e98d2', '#ffffff'], prop: 'books', boxes: 1 },
+  '사진관': { wall: '#e7ddf6', base: '#9a86cf', trim: '#ffffff', roof: 'mansard', rc: '#6c5aa6', awn: ['#3a3048', '#e7ddf6'], prop: 'camera' },
+  '카페 별빛': { wall: '#f1e2cf', base: '#a8774f', trim: '#fff8ec', roof: 'gable', rc: '#8a5a3a', awn: ['#7a4e34', '#f6ead6'], prop: 'cup', boxes: 1 },
+  '꽃집 봄': { wall: '#fbe3ea', base: '#e48aa6', trim: '#ffffff', roof: 'gable', rc: '#e8a7b6', awn: ['#7fb77a', '#ffffff'], scallop: 1, prop: 'tulips', boxes: 2 },
+  '아이스크림 가게': { wall: '#dff4ec', base: '#f2a8c0', trim: '#ffffff', roof: 'barrel', rc: '#f6c3d3', awn: ['#f2a8c0', '#ffffff'], scallop: 1, prop: 'icecream', pillars: ['#f2a8c0', '#ffffff'] },
+  '돌잔치 홀': { wall: '#fbeede', base: '#e6b4a8', trim: '#e8c46a', roof: 'dome', rc: '#e8c46a', awn: ['#e6b4a8', '#fff8ec'], prop: 'cake', balloons: 1 },
+  '키즈카페 뭉게': { wall: '#d8ecfb', base: '#86b8e8', trim: '#ffffff', roof: 'cloud', awn: ['#f6d36b', '#86b8e8'], scallop: 1, prop: 'rainbow' },
+  '거리 안내소': { wall: '#e3ecdf', base: '#6f9e8a', trim: '#ffffff', roof: 'mansard', rc: '#4f7f6c', awn: ['#4f7f6c', '#ffffff'], prop: 'clock' },
+};
+const VACANT_STY = [
+  { wall: '#f4e6d4', base: '#d9b99a', trim: '#ffffff', roof: 'gable', rc: '#c98f6e', boxes: 1 },
+  { wall: '#e2eef0', base: '#9cc3c8', trim: '#ffffff', roof: 'barrel', rc: '#7fa9b0' },
+  { wall: '#f3e9f4', base: '#c7a7cf', trim: '#ffffff', roof: 'mansard', rc: '#9a7aa8', boxes: 1 },
+  { wall: '#f6f0d8', base: '#d8c37a', trim: '#ffffff', roof: 'gable', rc: '#7fa36a' },
+  { wall: '#fde8e0', base: '#e8a894', trim: '#ffffff', roof: 'mansard', rc: '#c97a68', boxes: 1 },
+  { wall: '#e6ecf8', base: '#a6b6dc', trim: '#ffffff', roof: 'barrel', rc: '#8597c8' },
+];
+const VENUE_STY = {
+  'CLUB 별빛': { wall: '#3a2a52', base: '#2b2240', trim: '#ff5fa2', prop: 'disco', noPillars: 1 },
+  '달빛 바': { wall: '#4a2f45', base: '#3a2230', trim: '#e8c46a', roof: 'mansard', rc: '#2b2240', prop: 'cocktail', noPillars: 1 },
+  '별빛 찜질방': { wall: '#f3dcc4', base: '#c98a5a', trim: '#ffffff', roof: 'gable', rc: '#a8603e', prop: 'onsen', boxes: 1 },
+  '포근 마사지': { wall: '#ece4f6', base: '#b9a6dc', trim: '#ffffff', roof: 'barrel', rc: '#9a86cf', prop: 'stones', boxes: 2 },
+  '꿀잠 캡슐': { wall: '#d6dcf0', base: '#5a6a9a', trim: '#ffffff', roof: 'barrel', rc: '#3f4c7a', prop: 'moon' },
+  '숨 요가': { wall: '#e0f2ea', base: '#7fb8a2', trim: '#ffffff', roof: 'dome', rc: '#8cc4af', prop: 'lotus', boxes: 1 },
+  '별빛 오락실': { wall: '#3a2f6a', base: '#2a2250', trim: '#4de8ff', prop: 'joystick', noPillars: 1 },
+  '노래방 반짝': { wall: '#5a3a7a', base: '#4a2a6a', trim: '#ffe14d', prop: 'mic', noPillars: 1 },
+  '인형뽑기 왕국': { wall: '#fbe0ea', base: '#e8a7b6', trim: '#ffffff', roof: 'gable', rc: '#f2a8c0', prop: 'teddy', boxes: 2 },
+};
+let vacantN = 0;
+function shopSty(name, tier) { return SHOP_STY[name] || (tier === 'vacant' ? VACANT_STY[vacantN++ % VACANT_STY.length] : null); }
+const PET = ['#f6a8bd', '#f9d36b', '#c7a4f0', '#ffffff', '#ff8f8f', '#9fd2ff'];
+function decoShop(b, st, W, Dp, H, tier) {
+  const fz = Dp / 2, top = H + .35, trim = M(st.trim), lf = M('#6fae6a'), lf2 = M('#4f8f58'), glowM = c => S(c, { emissive: c, emissiveIntensity: .35 });
+  // 모서리 기둥 · 층 사이 띠 · 지붕 장식 띠
+  if (!st.noPillars) [-1, 1].forEach(k => mesh(new THREE.BoxGeometry(.32, H, .32), trim, k * (W / 2 - .02), H / 2, fz - .02, b));
+  if (tier !== 'premium') for (let i = 0; i < 12; i++) mesh(new THREE.BoxGeometry(.26, .28, .22), trim, -W / 2 + .5 + i * (W - 1) / 11, top - .12, fz + .18, b);
+  // 창문 아래 꽃상자 (창 무늬에 맞춰요)
+  if (st.boxes && H > 5) {
+    const ry = Math.max(1, (H - 3.4) / 4), th = (H - 3.4) / ry;
+    for (let j = 0; j < Math.ceil(ry); j++) [.203, .64].forEach(v => { const wy = 3.4 + j * th + v * th; if (wy + .25 * th > H - .2 || wy < 5.1) return;
+      for (let x0 = 0; x0 < W; x0 += 4) [.75, 2, 3.25].forEach((u, k) => { const x = -W / 2 + x0 + u; if (x > W / 2 - .4) return;
+        mesh(new THREE.BoxGeometry(.85, .22, .28), M('#a8765a'), x, wy - .1, fz + .14, b);
+        if (st.boxes === 2 || (k + j) % 2 === 0) { mesh(new THREE.SphereGeometry(.16, 6, 4), lf, x - .2, wy + .06, fz + .16, b); mesh(new THREE.SphereGeometry(.11, 6, 4), M(PET[(k + j * 2 + x0) % 6]), x + .15, wy + .1, fz + .2, b); }
+        else mesh(new THREE.SphereGeometry(.17, 6, 4), lf2, x, wy + .05, fz + .16, b);
+      }); });
+  }
+  // 지붕
+  const rc = st.rc && M(st.rc);
+  if (st.roof === 'gable') {
+    const sh = new THREE.Shape(); sh.moveTo(-W / 2 - .4, 0); sh.lineTo(W / 2 + .4, 0); sh.lineTo(0, 3.2); sh.closePath();
+    const g2 = new THREE.ExtrudeGeometry(sh, { depth: Dp + .4, bevelEnabled: false }); g2.translate(0, 0, -(Dp + .4) / 2); mesh(g2, rc, 0, top, 0, b);
+    const tri = new THREE.Shape(); tri.moveTo(-W / 2 + .3, 0); tri.lineTo(W / 2 - .3, 0); tri.lineTo(0, 2.75); tri.closePath(); mesh(new THREE.ShapeGeometry(tri), M(st.wall), 0, top + .02, fz + .22, b);
+    mesh(new THREE.CircleGeometry(.6, 20), S('#fff1c8', { emissive: '#f6c770', emissiveIntensity: .6 }), 0, top + 1.05, fz + .24, b); mesh(new THREE.TorusGeometry(.62, .07, 6, 20), trim, 0, top + 1.05, fz + .25, b);
+  } else if (st.roof === 'mansard') {
+    const m2 = mesh(new THREE.CylinderGeometry(.5, .72, 2.2, 4, 1), rc, 0, top + 1.1, 0, b); m2.rotation.y = Math.PI / 4; m2.scale.set(W * .98, 1, Dp * .98);
+    for (let i = -1; i <= 1; i++) { const dm = new THREE.Group(); dm.position.set(i * W * .3, top + .9, fz - .45); b.add(dm); mesh(new THREE.BoxGeometry(1.1, 1.1, .8), trim, 0, 0, 0, dm); mesh(new THREE.PlaneGeometry(.75, .75), S('#fff1c8', { emissive: '#f6c770', emissiveIntensity: .55 }), 0, 0, .41, dm); const cap = mesh(new THREE.CylinderGeometry(.01, .85, .6, 4), rc, 0, .85, 0, dm); cap.rotation.y = Math.PI / 4; }
+    mesh(new THREE.BoxGeometry(W * .7, .16, Dp * .5), trim, 0, top + 2.25, 0, b);
+  } else if (st.roof === 'barrel') {
+    const bc = mesh(new THREE.CylinderGeometry(1, 1, W + .3, 24, 1, false, 0, Math.PI), rc, 0, top, 0, b); bc.rotation.z = Math.PI / 2; bc.scale.set(2.2, 1, Dp / 2 + .2);
+    for (let i = 0; i < 5; i++) { const rb = mesh(new THREE.TorusGeometry(1, .05, 5, 20, Math.PI), trim, -W / 2 + .2 + i * (W - .4) / 4, top, 0, b); rb.rotation.y = Math.PI / 2; rb.scale.set(Dp / 2 + .22, 2.22, 1); }
+  } else if (st.roof === 'dome') {
+    mesh(new THREE.CylinderGeometry(2.6, 2.6, 1, 20), trim, 0, top + .5, -.5, b);
+    const d = mesh(new THREE.SphereGeometry(2.6, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), S(st.rc, { metalness: .45, roughness: .35 }), 0, top + 1, -.5, b); d.scale.y = 1.15;
+    if (st.prop !== 'cake') mesh(new THREE.ConeGeometry(.25, 1.2, 8), S(st.rc, { metalness: .5, roughness: .3 }), 0, top + 4.5, -.5, b);
+  } else if (st.roof === 'cloud') {
+    [[-4, .6, 0, 1.6], [-1.6, 1.2, -.5, 2.1], [1.2, 1, .3, 1.9], [3.8, .6, -.4, 1.5], [0, 2.2, -1, 1.6], [-2.6, 1.8, -1.6, 1.3], [2.6, 1.9, -1.4, 1.3]].forEach(([x, y, z, r]) => mesh(new THREE.SphereGeometry(r, 14, 10), S('#ffffff', { emissive: '#dde9ff', emissiveIntensity: .25 }), x, top + y, z, b));
+  }
+  // 차양: 줄무늬 + (있으면) 물결 끝단
+  if (st.awn && tier !== 'premium') {
+    for (let k = 0; k < 8; k++) { const aw = mesh(new THREE.BoxGeometry(W / 8, .12, 1.5), M(st.awn[k % 2]), -W / 2 + W / 16 + k * W / 8, 3.1, fz + .6, b); aw.rotation.x = .32; }
+    if (st.scallop) for (let k = 0; k < 16; k++) mesh(new THREE.CircleGeometry(.36, 10, Math.PI, Math.PI), M(st.awn[(k >> 1) % 2]), -W / 2 + W / 32 + k * W / 16, 2.87, fz + 1.33, b);
+  }
+  if (st.pillars) [-1, 1].forEach(k => { for (let i = 0; i < 6; i++) mesh(new THREE.CylinderGeometry(.18, .18, .45, 10), M(st.pillars[i % 2]), k * (W / 2 - .7), .23 + i * .45, fz + 1.2, b); mesh(new THREE.SphereGeometry(.25, 10, 8), M(st.pillars[0]), k * (W / 2 - .7), 2.9, fz + 1.2, b); });
+  if (st.balloons) [-1, 1].forEach(k => { const bx = k * (W / 2 - .9); mesh(new THREE.CylinderGeometry(.015, .015, 2.4, 4), M('#e7dcc8'), bx, 1.2, fz + 1.3, b); [[0, 0], [.35, .25], [-.35, .2], [.15, .55], [-.2, .6], [.45, -.1], [-.45, -.15]].forEach(([dx, dy], i) => mesh(new THREE.SphereGeometry(.3, 10, 8), glowM(['#f6a8bd', '#ffffff', '#e8c46a'][i % 3]), bx + dx, 2.7 + dy, fz + 1.3 + (i % 2) * .15, b)); });
+  if (st.lace) for (let k = 0; k < 9; k++) { const x = -W / 2 + .8 + k * (W - 1.6) / 8; mesh(new THREE.BoxGeometry(.5, .6, .04), M(['#ffffff', '#cfe2ff', '#ffe0ea'][k % 3]), x, 7.6 - Math.sin(k / 8 * Math.PI) * .5, fz + .45, b); }
+  if (st.lace) { const ln = mesh(new THREE.TorusGeometry(W / 2, .02, 4, 30, Math.PI), M('#8a6a5a'), 0, 8.15, fz + .43, b); ln.rotation.z = Math.PI; ln.scale.y = .1; }
+  // 상징물
+  const P = new THREE.Group(); b.add(P);
+  const prem = tier === 'premium', baseY = prem ? 7.4 : top;
+  if (prem) { P.position.set(-W / 2 + 2, 0, fz + .9); mesh(new THREE.BoxGeometry(3.4, .25, 1.8), trim, 0, baseY - .12, 0, P); }
+  else P.position.set(0, 0, st.roof === 'gable' || st.roof === 'mansard' ? -Dp * .1 : 0);
+  const y0 = st.roof === 'gable' ? baseY + 2.9 : st.roof === 'mansard' ? baseY + 2.35 : st.roof === 'barrel' ? baseY + 2.1 : st.roof === 'cloud' ? baseY + 3.2 : baseY;
+  const pr = st.prop;
+  if (pr === 'books') { [['#e2826b', 0, 0], ['#f0c75a', .1, .55], ['#7fb77a', -.15, 1.1]].forEach(([c, r, y]) => { const bk = new THREE.Group(); bk.position.set(0, y0 + y + .25, 0); bk.rotation.y = r; P.add(bk); mesh(new THREE.BoxGeometry(3, .5, 2.1), M(c), 0, 0, 0, bk); mesh(new THREE.BoxGeometry(2.8, .38, 2.12), M('#fbf6ee'), .12, 0, 0, bk); }); const ob = new THREE.Group(); ob.position.set(0, y0 + 2.1, .2); P.add(ob); [-1, 1].forEach(k => { const pg = mesh(new THREE.BoxGeometry(1.3, .06, 1.6), M('#fffaf0'), k * .64, 0, 0, ob); pg.rotation.z = -k * .3; }); }
+  if (pr === 'camera') { const c = new THREE.Group(); c.position.set(0, y0 + 1, 0); P.add(c); mesh(new THREE.BoxGeometry(3, 1.8, 1.4), M('#3a3048'), 0, 0, 0, c); mesh(new THREE.BoxGeometry(3.04, .5, 1.44), M('#c9a27a'), 0, -.45, 0, c); mesh(new THREE.CylinderGeometry(.7, .7, .7, 20), M('#2b2a33'), 0, 0, .9, c).rotation.x = Math.PI / 2; mesh(new THREE.CircleGeometry(.5, 20), S('#9fd2ff', { emissive: '#6fa8e8', emissiveIntensity: .6 }), 0, 0, 1.26, c); mesh(new THREE.BoxGeometry(.7, .45, .5), M('#e7ddf6'), -1, 1.1, 0, c); mesh(new THREE.BoxGeometry(.5, .3, .3), glowM('#fff3c0'), -1, 1.1, .3, c); mesh(new THREE.CylinderGeometry(.25, .25, .25, 12), M('#e2826b'), 1, 1, 0, c); }
+  if (pr === 'cup') { const c = new THREE.Group(); c.position.set(0, y0, 0); P.add(c); mesh(new THREE.CylinderGeometry(1.7, 1.7, .15, 24), M('#fbf6ee'), 0, .08, 0, c); mesh(new THREE.CylinderGeometry(1.15, .85, 1.7, 24), M('#fbf6ee'), 0, 1, 0, c); mesh(new THREE.CylinderGeometry(1.05, 1.05, .05, 24), M('#7a4e34'), 0, 1.82, 0, c); const h = mesh(new THREE.TorusGeometry(.5, .14, 8, 16), M('#fbf6ee'), 1.2, 1.05, 0, c); mesh(new THREE.TorusGeometry(.35, .04, 6, 14), M('#fbf6ee'), 0, 1.86, 0, c).rotation.x = Math.PI / 2; [[.0, 2.5, .2], [.35, 3.2, -.1], [-.2, 3.9, 0]].forEach(([x, y, z], i) => mesh(new THREE.SphereGeometry(.38 - i * .07, 10, 8), new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: .6, depthWrite: false }), x, y, z, c)); mesh(new THREE.BoxGeometry(1.2, .5, .06), M('#e8a7b6'), 0, 1, 1.02, c).rotation.x = -.1; }
+  if (pr === 'tulips') [[-2.2, 0, 1.6], [0, -.4, 2.3], [2.2, .1, 1.8]].forEach(([x, z, h], i) => { mesh(new THREE.CylinderGeometry(.09, .12, h, 6), lf2, x, y0 + h / 2, z, P); const lfm = mesh(new THREE.SphereGeometry(.4, 8, 6), lf, x + .3, y0 + h * .35, z, P); lfm.scale.set(1, .35, .5); lfm.rotation.z = .6; const bl = mesh(new THREE.SphereGeometry(.6, 12, 10), M(['#ff8fa8', '#f9d36b', '#f6a8bd'][i]), x, y0 + h + .35, z, P); bl.scale.y = 1.25; for (let k = 0; k < 3; k++) { const pt = mesh(new THREE.ConeGeometry(.28, .5, 6), M(['#ff8fa8', '#f9d36b', '#f6a8bd'][i]), x + Math.cos(k * 2.1) * .35, y0 + h + .95, z + Math.sin(k * 2.1) * .35, P); } });
+  if (pr === 'icecream') { const c = new THREE.Group(); c.position.set(0, y0, 0); P.add(c); const cn = mesh(new THREE.ConeGeometry(1, 2.8, 16), M('#e3b06a'), 0, 1.4, 0, c); cn.rotation.x = Math.PI; for (let i = 0; i < 4; i++) { const r = mesh(new THREE.TorusGeometry(.9 - i * .2, .03, 4, 16), M('#c78f4e'), 0, 2.4 - i * .55, 0, c); r.rotation.x = Math.PI / 2; } mesh(new THREE.SphereGeometry(1.1, 16, 12), M('#f6b8cc'), 0, 3.1, 0, c); mesh(new THREE.SphereGeometry(.95, 16, 12), M('#bfe8d8'), 0, 4.2, 0, c); mesh(new THREE.SphereGeometry(.25, 10, 8), glowM('#e2414f'), 0, 5.25, 0, c); for (let k = 0; k < 10; k++) mesh(new THREE.BoxGeometry(.08, .22, .08), M(PET[k % 6]), Math.cos(k) * .8, 3.4 + (k % 3) * .3, Math.sin(k) * .8, c); }
+  if (pr === 'cake') { const c = new THREE.Group(); c.position.set(0, top + 3.85, -.5); P.add(c); [[1.1, .5, '#fff8ec'], [.8, .45, '#f6c8d4'], [.5, .4, '#fff8ec']].reduce((y, [r, h, col]) => { mesh(new THREE.CylinderGeometry(r, r, h, 20), M(col), 0, y + h / 2, 0, c); mesh(new THREE.TorusGeometry(r, .06, 5, 20), M('#e8c46a'), 0, y + h, 0, c).rotation.x = Math.PI / 2; return y + h; }, 0); mesh(new THREE.CylinderGeometry(.06, .06, .4, 6), M('#f6a8bd'), 0, 1.55, 0, c); mesh(new THREE.SphereGeometry(.1, 8, 6), glowM('#ffcf5a'), 0, 1.82, 0, c); P.position.set(0, 0, 0); }
+  if (pr === 'rainbow') { ['#ff8f8f', '#f9b56b', '#f9d36b', '#8fd18a', '#86b8e8', '#b49ae8'].forEach((cl, i) => { const r = mesh(new THREE.TorusGeometry(3.4 - i * .3, .16, 6, 28, Math.PI), glowM(cl), 0, top + 2.2, -.6, P); }); }
+  if (pr === 'clock') { const t = new THREE.Group(); t.position.set(0, y0, 0); P.add(t); mesh(new THREE.BoxGeometry(1.8, 3, 1.8), M('#e3ecdf'), 0, 1.5, 0, t); mesh(new THREE.CylinderGeometry(.01, 1.5, 1.6, 4), M('#4f7f6c'), 0, 3.8, 0, t).rotation.y = Math.PI / 4; mesh(new THREE.CircleGeometry(.72, 24), S('#fffaf0', { emissive: '#fff1c8', emissiveIntensity: .5 }), 0, 2.1, .91, t); mesh(new THREE.TorusGeometry(.74, .07, 6, 24), M('#4f7f6c'), 0, 2.1, .92, t); mesh(new THREE.BoxGeometry(.06, .5, .02), M('#2b2a33'), 0, 2.3, .94, t); const hd = mesh(new THREE.BoxGeometry(.06, .4, .02), M('#2b2a33'), .14, 2.03, .94, t); hd.rotation.z = -2; mesh(new THREE.SphereGeometry(.22, 10, 8), M('#e8c46a'), 0, 4.75, 0, t); }
+  if (pr === 'bow') { const c = new THREE.Group(); c.position.set(0, baseY + 1.3, 0); P.add(c); [-1, 1].forEach(k => { const lp = mesh(new THREE.TorusGeometry(.6, .26, 8, 18), S('#ff7fa3', { emissive: '#ff7fa3', emissiveIntensity: .2 }), k * .7, .2, 0, c); lp.scale.set(1.1, .8, .6); const tl = mesh(new THREE.BoxGeometry(.35, 1.1, .12), S('#ff7fa3'), k * .4, -.75, 0, c); tl.rotation.z = k * .35; }); mesh(new THREE.SphereGeometry(.32, 12, 10), S('#ff5f8a'), 0, .2, .05, c); }
+  if (pr === 'stroller') { const c = new THREE.Group(); c.position.set(0, baseY + .35, 0); c.rotation.y = .5; P.add(c); mesh(new THREE.BoxGeometry(1.8, .7, 1.1), M('#8fa6dc'), 0, .9, 0, c); const hd = mesh(new THREE.SphereGeometry(.85, 14, 10, 0, Math.PI, 0, Math.PI / 2), M('#f6f9ff'), -.45, 1.25, 0, c); hd.rotation.y = Math.PI / 2; hd.rotation.z = .2; [[-.7, .55], [.7, .55], [-.7, -.55], [.7, -.55]].forEach(([x, z]) => mesh(new THREE.TorusGeometry(.28, .08, 6, 14), M('#3a3f52'), x, .3, z, c)); const hb = mesh(new THREE.CylinderGeometry(.05, .05, 1.2, 6), M('#3a3f52'), 1.05, 1.5, 0, c); hb.rotation.z = -.5; }
+  if (pr === 'horse') { const c = new THREE.Group(); c.position.set(0, baseY + .15, 0); c.rotation.y = .4; P.add(c); const rk = mesh(new THREE.TorusGeometry(1.6, .08, 5, 20, Math.PI * .5), M('#8a5e40'), 0, 1.55, 0, c); rk.rotation.z = Math.PI * 1.25; [-.35, .35].forEach(z => { const r2 = rk.clone(); r2.position.z = z; c.add(r2); }); rk.visible = false; mesh(new THREE.BoxGeometry(1.5, .65, .6), M('#e8c9a0'), 0, 1.1, 0, c); mesh(new THREE.BoxGeometry(.45, .9, .45), M('#e8c9a0'), .8, 1.6, 0, c); mesh(new THREE.BoxGeometry(.6, .35, .4), M('#e8c9a0'), 1.05, 2, 0, c); mesh(new THREE.BoxGeometry(.18, .7, .5), M('#c9614a'), .62, 1.75, 0, c); [[-.55, .2], [.55, .2], [-.55, -.2], [.55, -.2]].forEach(([x, z]) => mesh(new THREE.BoxGeometry(.14, .6, .14), M('#e8c9a0'), x, .6, z, c)); mesh(new THREE.BoxGeometry(.6, .1, .7), M('#c9614a'), -.1, 1.47, 0, c); }
+  if (pr === 'moon') { const c = new THREE.Group(); c.position.set(0, baseY + 1.6, 0); P.add(c); const mn = mesh(new THREE.TorusGeometry(.9, .34, 10, 28, Math.PI * 1.3), S('#ffe9a8', { emissive: '#f6d070', emissiveIntensity: .55 }), 0, 0, 0, c); mn.rotation.z = Math.PI * .35; [[1.3, .9], [-1.2, 1.1], [.4, 1.6]].forEach(([x, y]) => mesh(new THREE.OctahedronGeometry(.22), new THREE.MeshBasicMaterial({ color: '#fff6c8', toneMapped: false }), x, y, 0, c)); }
+  if (pr === 'disco') { const c = new THREE.Group(); c.position.set(0, y0 + 2.4, 0); P.add(c); mesh(new THREE.CylinderGeometry(.03, .03, 1.2, 4), M('#c9cdd6'), 0, 1.2, 0, c); mesh(new THREE.SphereGeometry(1.3, 12, 8), S('#d8dce8', { metalness: .9, roughness: .15, flatShading: true, emissive: '#6a5a8a', emissiveIntensity: .3 }), 0, 0, 0, c); ['#ff2f8a', '#2fe8ff', '#7dff4d', '#ffe14d'].forEach((cl, i) => { const bm = mesh(new THREE.ConeGeometry(.35, 2.4, 8, 1, true), new THREE.MeshBasicMaterial({ color: cl, transparent: true, opacity: .35, depthWrite: false, toneMapped: false }), Math.cos(i * 1.57) * 1.1, -1.4, Math.sin(i * 1.57) * 1.1, c); bm.rotation.z = Math.cos(i * 1.57) * .5; bm.rotation.x = -Math.sin(i * 1.57) * .5; }); }
+  if (pr === 'cocktail') { const c = new THREE.Group(); c.position.set(0, y0, 0); P.add(c); mesh(new THREE.CylinderGeometry(.6, .6, .08, 16), M('#e8c46a'), 0, .04, 0, c); mesh(new THREE.CylinderGeometry(.08, .08, 1.3, 8), M('#e8c46a'), 0, .7, 0, c); const gl = mesh(new THREE.ConeGeometry(1.1, 1.3, 20, 1, true), new THREE.MeshStandardMaterial({ color: '#dff3ff', transparent: true, opacity: .45, side: THREE.DoubleSide }), 0, 2, 0, c); gl.rotation.x = Math.PI; const lq = mesh(new THREE.ConeGeometry(.95, 1.1, 20), S('#ff6fa0', { emissive: '#ff5f8a', emissiveIntensity: .5 }), 0, 2.08, 0, c); lq.rotation.x = Math.PI; mesh(new THREE.SphereGeometry(.2, 10, 8), glowM('#9fe870'), .5, 2.75, 0, c); const pk = mesh(new THREE.CylinderGeometry(.03, .03, 1.2, 4), M('#ffffff'), .25, 2.9, 0, c); pk.rotation.z = -.5; }
+  if (pr === 'onsen') { const c = new THREE.Group(); c.position.set(0, y0, 0); P.add(c); const bw = mesh(new THREE.SphereGeometry(1.2, 18, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M('#e2826b'), 0, 1.1, 0, c); mesh(new THREE.CylinderGeometry(1.15, 1.15, .06, 18), S('#9fd2ff', { emissive: '#6fa8e8', emissiveIntensity: .4 }), 0, 1.05, 0, c); [-.6, 0, .6].forEach((x, i) => { for (let k = 0; k < 5; k++) mesh(new THREE.SphereGeometry(.17 - k * .015, 8, 6), new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffd0c0', emissiveIntensity: .4, transparent: true, opacity: .85 }), x + Math.sin(k * 1.3 + i) * .18, 1.5 + k * .38, 0, c); }); }
+  if (pr === 'stones') { const c = new THREE.Group(); c.position.set(0, y0, 0); P.add(c); [[1.1, .45, '#8a8f98'], [.85, .4, '#a8aeb8'], [.62, .35, '#c4c8d0'], [.4, .3, '#dfe2e8']].reduce((y, [r, h, cl]) => { const st2 = mesh(new THREE.SphereGeometry(r, 14, 10), S(cl), 0, y + h / 2, 0, c); st2.scale.y = h / r / 1.6; return y + h * .8; }, 0); for (let k = 0; k < 5; k++) mesh(new THREE.ConeGeometry(.22, .5, 6), M(['#f6a8bd', '#ffffff'][k % 2]), Math.cos(k * 1.26) * 1.4, .2, Math.sin(k * 1.26) * 1.4, c).rotation.z = Math.cos(k) * .3; mesh(new THREE.CylinderGeometry(.15, .15, .35, 10), M('#fff8ec'), 1.2, .2, .7, c); mesh(new THREE.SphereGeometry(.08, 6, 5), glowM('#ffcf5a'), 1.2, .45, .7, c); }
+  if (pr === 'lotus') { const c = new THREE.Group(); c.position.set(0, top + 3.9, -.5); P.add(c); for (let r = 0; r < 2; r++) for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + r * .4, pt = mesh(new THREE.SphereGeometry(.5 - r * .12, 10, 8), S(r ? '#ffd0e0' : '#f6a8c8', { emissive: '#f6a8c8', emissiveIntensity: .2 }), Math.cos(a) * (.7 - r * .3), .3 + r * .2, Math.sin(a) * (.7 - r * .3), c); pt.scale.set(.5, .35, 1); pt.rotation.y = -a; pt.rotation.x = .3; } mesh(new THREE.SphereGeometry(.25, 10, 8), glowM('#f9d36b'), 0, .6, 0, c); }
+  if (pr === 'joystick') { const c = new THREE.Group(); c.position.set(0, y0, 0); P.add(c); mesh(new THREE.BoxGeometry(2.8, .8, 1.8), M('#2a2250'), 0, .4, 0, c); mesh(new THREE.BoxGeometry(2.84, .1, 1.84), neonMat('#4de8ff'), 0, .82, 0, c); mesh(new THREE.CylinderGeometry(.1, .1, 1.3, 8), M('#c9cdd6'), -.6, 1.4, 0, c); mesh(new THREE.SphereGeometry(.42, 14, 10), glowM('#ff3f6a'), -.6, 2.1, 0, c); [[.5, '#ffe14d'], [1, '#5dffa8']].forEach(([x, cl]) => mesh(new THREE.CylinderGeometry(.22, .22, .2, 14), glowM(cl), x, .9, 0, c)); }
+  if (pr === 'mic') { const c = new THREE.Group(); c.position.set(0, y0, 0); c.rotation.z = -.25; P.add(c); mesh(new THREE.CylinderGeometry(.22, .32, 2.2, 14), M('#2b2a33'), 0, 1.1, 0, c); mesh(new THREE.CylinderGeometry(.45, .4, .3, 16), M('#e8c46a'), 0, 2.3, 0, c); mesh(new THREE.SphereGeometry(.65, 16, 12), S('#c9cdd6', { metalness: .7, roughness: .3, emissive: '#7a6aa8', emissiveIntensity: .2 }), 0, 2.85, 0, c); [-1, 1].forEach(k => { for (let i = 0; i < 3; i++) mesh(new THREE.OctahedronGeometry(.13), neonMat(['#ffe14d', '#ff5fa2', '#4de8ff'][i]), k * (1 + i * .3), 2.6 + i * .45, 0, c); }); }
+  if (pr === 'teddy') { const c = new THREE.Group(); c.position.set(0, y0 - .3, 0); P.add(c); const fur = M('#c9946c'), lt = M('#f1d6b8'); mesh(new THREE.SphereGeometry(1, 16, 12), fur, 0, 1, 0, c); mesh(new THREE.SphereGeometry(.55, 12, 10), lt, 0, .95, .62, c); mesh(new THREE.SphereGeometry(.78, 16, 12), fur, 0, 2.3, 0, c); [-1, 1].forEach(k => { mesh(new THREE.SphereGeometry(.3, 10, 8), fur, k * .6, 2.9, 0, c); mesh(new THREE.SphereGeometry(.16, 8, 6), M('#f6a8bd'), k * .6, 2.9, .15, c); mesh(new THREE.SphereGeometry(.08, 8, 6), M('#2b2a33'), k * .25, 2.42, .7, c); mesh(new THREE.SphereGeometry(.32, 10, 8), fur, k * .95, 1.3, .2, c); mesh(new THREE.SphereGeometry(.36, 10, 8), fur, k * .5, .25, .45, c); }); mesh(new THREE.SphereGeometry(.28, 10, 8), lt, 0, 2.15, .65, c); mesh(new THREE.SphereGeometry(.09, 8, 6), M('#2b2a33'), 0, 2.25, .9, c); const bw = mesh(new THREE.TorusGeometry(.18, .08, 6, 12), M('#ff7fa3'), 0, 1.72, .6, c); }
+
+}
 (function buildStreet() {
   const g = new THREE.Group(); g.position.set(PLAZA.x, 0, PLAZA.z); scene.add(g); plazaGroup = g;
   const L = PLAZA.r;
@@ -515,7 +626,8 @@ function facadeTex(col) {
     if (tier === 'green') { buildGreenhouse(g, x, z, ry, W, Dp); plazaMarks.push({ n: name, x, z, w: Dp, d: W, tier, col }); return; }
     const H = tier === 'premium' ? hh : tier === 'standard' ? 9 + (Math.abs(c) % 3) : tier === 'place' ? 7 + (Math.abs(c) % 2) * 1.5 : 6;
     const b = new THREE.Group(); b.position.set(x, 0, z); b.rotation.y = ry; g.add(b);
-    const wallCol = tier === 'premium' ? '#5a6a8a' : tier === 'vacant' ? '#d9cfc0' : ['#efe5d5', '#f3e2d2', '#e6ecf2', '#efe8d8'][Math.abs(c) % 4];
+    const st = shopSty(name, tier);
+    const wallCol = st ? st.wall : tier === 'premium' ? '#5a6a8a' : tier === 'vacant' ? '#d9cfc0' : ['#efe5d5', '#f3e2d2', '#e6ecf2', '#efe8d8'][Math.abs(c) % 4];
     const tex = facadeTex(wallCol).clone(); tex.needsUpdate = true; tex.repeat.set(W / 4, Math.max(1, (H - 3.4) / 4));
     const emi = winEmi[wallCol].clone(); emi.needsUpdate = true; emi.repeat.copy(tex.repeat);
     const upper = new THREE.MeshStandardMaterial({ map: tex, roughness: .8, emissiveMap: emi, emissive: '#ffffff', emissiveIntensity: 1 });
@@ -527,13 +639,13 @@ function facadeTex(col) {
       if (tier === 'premium' || H > 9) [-1, 1].forEach(k => mesh(new THREE.BoxGeometry(.14, H - 3.6, .14), nc2, k * (W / 2 - .05), 3.4 + (H - 3.6) / 2, fz, b));
     }
     mesh(new THREE.BoxGeometry(W, H - 3.4, Dp), upper, 0, 3.4 + (H - 3.4) / 2, 0, b);
-    mesh(new THREE.BoxGeometry(W, 3.4, Dp), M(tier === 'premium' ? '#3a3f52' : col), 0, 1.7, 0, b);
-    mesh(new THREE.BoxGeometry(W + .3, .35, Dp + .3), M(tier === 'premium' ? col : '#e7dcc8'), 0, H + .17, 0, b);
+    mesh(new THREE.BoxGeometry(W, 3.4, Dp), M(st ? st.base : tier === 'premium' ? '#3a3f52' : col), 0, 1.7, 0, b);
+    mesh(new THREE.BoxGeometry(W + .3, .35, Dp + .3), M(st ? (tier === 'premium' ? st.base : st.trim) : tier === 'premium' ? col : '#e7dcc8'), 0, H + .17, 0, b);
     // 1층 가게 앞면: 큰 유리창 + 문
-    mesh(new THREE.PlaneGeometry(W * .78, 2.3), S(tier === 'vacant' ? '#8a8f98' : '#f6dc9e', { emissive: tier === 'vacant' ? '#000000' : '#d9a65a', emissiveIntensity: tier === 'vacant' ? 0 : .45 }), 0, 1.45, Dp / 2 + .02, b);
+    mesh(new THREE.PlaneGeometry(W * .78, 2.3), S(tier === 'vacant' ? (st ? '#ece4d6' : '#8a8f98') : '#f6dc9e', { emissive: tier === 'vacant' ? '#000000' : '#d9a65a', emissiveIntensity: tier === 'vacant' ? 0 : .45 }), 0, 1.45, Dp / 2 + .02, b);
     mesh(new THREE.BoxGeometry(1.5, 2.5, .08), M('#6a4e3e'), W * .3, 1.25, Dp / 2 + .05, b);
-    if (tier !== 'vacant' && tier !== 'premium') for (let k = 0; k < 8; k++) { const aw = mesh(new THREE.BoxGeometry(W / 8, .12, 1.5), M(k % 2 ? '#f6efe4' : col), -W / 2 + W / 16 + k * W / 8, 3.1, Dp / 2 + .6, b); aw.rotation.x = .32; }
-    if (tier === 'place') { const roof = mesh(new THREE.BoxGeometry(W + .2, 1.6, Dp * .7), M(col), 0, H + 1, 0, b); roof.rotation.x = 0; mesh(new THREE.CylinderGeometry(.45, .45, .6, 10), M('#e7dcc8'), W * .3, H + 2, -Dp * .1, b); }
+    if (tier !== 'vacant' && tier !== 'premium' && !(st && st.awn)) for (let k = 0; k < 8; k++) { const aw = mesh(new THREE.BoxGeometry(W / 8, .12, 1.5), M(k % 2 ? '#f6efe4' : col), -W / 2 + W / 16 + k * W / 8, 3.1, Dp / 2 + .6, b); aw.rotation.x = .32; }
+    if (tier === 'place' && !(st && st.roof)) { const roof = mesh(new THREE.BoxGeometry(W + .2, 1.6, Dp * .7), M(col), 0, H + 1, 0, b); roof.rotation.x = 0; mesh(new THREE.CylinderGeometry(.45, .45, .6, 10), M('#e7dcc8'), W * .3, H + 2, -Dp * .1, b); }
     const sd0 = SHOP_DATA[name], title = sd0 ? sd0.brand : name;
     const sign = tier === 'vacant' ? signMesh(['입점 준비 중', '이 자리 입점 문의'], 3.2, 1.1, '#fbf3e6', '#8a7a6a') : sd0 && tier !== 'premium' ? signMesh([title, name], Math.min(W * .85, 3.6 + title.length * .5), 1.35, '#fbf3e6', '#3a2f3a') : signMesh([name], Math.min(W * .8, 1.2 + name.length * .7), 1.05, tier === 'premium' ? col : '#fbf3e6', '#3a2f3a');
     sign.position.set(0, tier === 'premium' ? 3.75 : 3.85, Dp / 2 + .06); b.add(sign);
@@ -553,6 +665,7 @@ function facadeTex(col) {
       [-4, 4].forEach(px => mesh(new THREE.BoxGeometry(.25, 1.3, .25), M('#4a4450'), px, H + 1, rz - .1, b));
     }
     if (name === '카페 별빛') { for (let k = 0; k < 6; k++) mesh(new THREE.PlaneGeometry(1.5, 2), S('#f6dc9e', { emissive: '#d9a65a', emissiveIntensity: .45 }), -W / 2 - .02, 1.5, -Dp / 2 + 1.2 + k * 1.5, b).rotation.y = -Math.PI / 2; }
+    if (st) decoShop(b, st, W, Dp, H, tier);
     shadows(b);
     const fx = Math.sin(ry), fz = Math.cos(ry);
     const dx = x + fx * (Dp / 2 + 1.4) + Math.cos(ry) * W * .3, dz = z + fz * (Dp / 2 + 1.4) - Math.sin(ry) * W * .3;
@@ -2379,14 +2492,16 @@ const DISTRICTS = [
     D.venues.forEach(([name, side, w, d, h, col]) => {
       const [dx, dz] = dir[side], bx = C.x + dx * 24, bz = C.z + dz * 24, ry = Math.atan2(-dx, -dz);
       const b = new THREE.Group(); b.position.set(bx, 0, bz); b.rotation.y = ry; g.add(b);
-      const tex = facadeTex('#5a5270').clone(); tex.needsUpdate = true; tex.repeat.set(w / 4, Math.max(1, (h - 3.4) / 4)); const emi = winEmi['#5a5270'].clone(); emi.needsUpdate = true; emi.repeat.copy(tex.repeat);
+      const vst = VENUE_STY[name], wc = vst ? vst.wall : '#5a5270';
+      const tex = facadeTex(wc).clone(); tex.needsUpdate = true; tex.repeat.set(w / 4, Math.max(1, (h - 3.4) / 4)); const emi = winEmi[wc].clone(); emi.needsUpdate = true; emi.repeat.copy(tex.repeat);
       mesh(new THREE.BoxGeometry(w, h - 3.4, d), new THREE.MeshStandardMaterial({ map: tex, emissiveMap: emi, emissive: '#ffffff', emissiveIntensity: 1, roughness: .8 }), 0, 3.4 + (h - 3.4) / 2, 0, b);
-      mesh(new THREE.BoxGeometry(w, 3.4, d), M(col), 0, 1.7, 0, b);
+      mesh(new THREE.BoxGeometry(w, 3.4, d), M(vst ? vst.base : col), 0, 1.7, 0, b); mesh(new THREE.BoxGeometry(w + .3, .35, d + .3), M(vst ? vst.trim : '#3a3448'), 0, h + .17, 0, b);
       mesh(new THREE.PlaneGeometry(w * .6, 2.2), S('#f6dc9e', { emissive: '#d9a65a', emissiveIntensity: .5 }), -w * .12, 1.4, d / 2 + .02, b);
       mesh(new THREE.BoxGeometry(1.6, 2.6, .08), M('#2b2a33'), w * .3, 1.3, d / 2 + .05, b);
       const nc = neonMat(D.color); mesh(new THREE.BoxGeometry(w + .1, .14, .14), nc, 0, h - .1, d / 2 + .08, b); [-1, 1].forEach(k => mesh(new THREE.BoxGeometry(.14, h, .14), nc, k * w / 2, h / 2, d / 2 + .08, b));
       const sg = signMesh([name], Math.min(w * .9, 1.6 + name.length * .75), 1.4, '#1e1a28', '#ffe9a8'); sg.position.set(0, 4.2, d / 2 + .12); b.add(sg);
       if (name === 'CLUB 별빛') { for (let k = 0; k < 7; k++) mesh(new THREE.BoxGeometry(.08, .08, 1.6), neonMat(['#ff2f8a', '#2fe8ff', '#7dff4d'][k % 3]), -w / 2 + 1 + k * 1.6, h + .6, 0, b); [-1.6, 1.6].forEach(x => { mesh(new THREE.CylinderGeometry(.05, .05, .9, 6), M('#c9a27a'), w * .3 + x, .45, d / 2 + 2, b); }); mesh(new THREE.CylinderGeometry(.03, .03, 3.2, 6), M('#e2423a'), w * .3, .8, d / 2 + 2, b).rotation.z = Math.PI / 2; }
+      if (vst) decoShop(b, vst, w, d, h, 'venue');
       shadows(b);
       const ww = side === 'E' || side === 'W' ? d : w, dd = side === 'E' || side === 'W' ? w : d;
       plazaMarks.push({ n: name, x: bx, z: bz, w: ww, d: dd, tier: 'venue', col: D.color });
@@ -3327,7 +3442,7 @@ for (let i = 0; i < 60; i++) MEM.sparks.push({ x: Math.random(), y: Math.random(
   const glow = new THREE.PointLight('#c8d4ff', .35, 9, 2); glow.position.set(0, 2.8, 1.5); bw.add(glow);
   MEM.screen = scr; MEM.spot = { x: ROOM.x, z: ROOM.z - RD + 3 };
 }
-let SLIDE = 6; const FADE = 1.2;
+let SLIDE = 3.5; const FADE = .8;   // 사진 한 장 3.5초 (노래 모드는 2.5~4.5초)
 function wrapText(g, text, x, y, maxW, lh) {
   const words = String(text).split(''), lines = []; let line = '';
   for (const ch of words) { if (ch === '\n') { lines.push(line); line = ''; continue; } const t = line + ch; if (g.measureText(t).width > maxW && line) { lines.push(line); line = ch; } else line = t; }
@@ -3362,7 +3477,7 @@ function drawSlide(g, s, p, a, W = 960, H = 540, big = false) {
 function memDraw(dt) {
   const g = MEM.c.getContext('2d'), W = 960, H = 540, S2 = MEM.slides; if (!S2.length) return;
   if (MEM.playing) MEM.t += dt;
-  if (music.mode === 'song' && thT.el && thT.el.duration > 0) { SLIDE = Math.min(10, Math.max(5, thT.el.duration / S2.length)); if (music.on && !thT.el.paused) MEM.t = thT.el.currentTime; }
+  if (music.mode === 'song' && thT.el && thT.el.duration > 0) { SLIDE = Math.min(4.5, Math.max(2.5, thT.el.duration / S2.length)); if (music.on && !thT.el.paused) MEM.t = thT.el.currentTime; }
   const total = S2.length * SLIDE, t = MEM.t % total, i = Math.floor(t / SLIDE), p = (t % SLIDE) / SLIDE;
   const paint = (g, W, H, big) => {
     g.fillStyle = '#1e1a28'; g.fillRect(0, 0, W, H);
@@ -3522,7 +3637,7 @@ async function recordMemory(vert) { ping('video');
   let dest = null;
   try { const C = window.AudioContext || window.webkitAudioContext; audioCtx = audioCtx || new C(); await audioCtx.resume().catch(() => {}); const src = audioCtx.createMediaElementSource(a); dest = audioCtx.createMediaStreamDestination(); src.connect(dest); src.connect(audioCtx.destination); } catch { dest = null; }
   await new Promise(ok => { if (a.readyState >= 1) ok(); a.onloadedmetadata = ok; a.onerror = ok; setTimeout(ok, 6000); a.load(); });
-  const dur = isFinite(a.duration) && a.duration > 0 ? a.duration : S2.length * 6, slideLen = Math.min(10, Math.max(5, dur / S2.length)), total = S2.length * slideLen + 2.5;
+  const dur = isFinite(a.duration) && a.duration > 0 ? a.duration : S2.length * 3.5, slideLen = Math.min(4.5, Math.max(2.5, dur / S2.length)), total = S2.length * slideLen + 2.5;
   const stream = cv.captureStream(30); if (dest) dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
   let rec; try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 5e6 } : undefined); } catch (e) { toast('영상 저장을 시작하지 못했어요'); return; }
   const chunks = []; rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
@@ -3556,7 +3671,7 @@ $('memClose').onclick = closeMemory;
 $('memSave').onclick = () => { const ov = popup('recPick', `<header><b>🎬 어떤 영상으로 만들까요?</b><button type="button" data-x>닫기</button></header><p class="sub">노래와 함께 처음부터 끝까지 녹화해요.</p><div class="floors" style="grid-template-columns:1fr 1fr"><button type="button" data-v="1">📱 세로 영상<br><small>인스타 릴스·스토리, 카톡</small></button><button type="button" data-v="0">🖥 가로 영상<br><small>TV·유튜브</small></button></div>`); ov.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { ov.remove(); recordMemory(b.dataset.v === '1'); }); };
 $('memPlay').onclick = () => { MEM.playing = !MEM.playing; $('memPlay').textContent = MEM.playing ? '일시정지' : '다시 재생'; if (MEM.playing) musicStart(); else musicStop(); };
 $('memMusic').onclick = () => { if (music.on) musicStop(); else musicStart(); };
-$('memTrack').onclick = () => { const was = music.on; musicStop(); music.mode = music.mode === 'song' ? 'box' : 'song'; if (music.mode === 'box') SLIDE = 6; MEM.t = 0; if (was || MEM.playing) setTimeout(() => musicStart(true), 650); musicLabel(); };
+$('memTrack').onclick = () => { const was = music.on; musicStop(); music.mode = music.mode === 'song' ? 'box' : 'song'; if (music.mode === 'box') SLIDE = 3.5; MEM.t = 0; if (was || MEM.playing) setTimeout(() => musicStart(true), 650); musicLabel(); };
 $('memAlbum').onclick = () => { closeMemory(); openAlbum(); };
 // 앨범
 async function openAlbum() { ping('album');
