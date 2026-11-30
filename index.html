@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
-<title>아기별 마을</title>
-<meta name="description" content="예정일이 같은 해 아기들의 집이 모인 3D 동네. 가족이 놀러 와 아기 방에 선물과 편지를 남겨요.">
-<meta property="og:title" content="아기별 마을">
-<meta property="og:description" content="우리 아기 집에 놀러 와서 선물 하나 놓아 주세요">
+<title>콩알집 · 뱃속부터 쭉, 우리 아기 성장 앨범</title>
+<meta name="description" content="뱃속부터 쭉, 우리 아기 성장 앨범. 설치 없이 링크 하나로 가족·친구가 함께 사진과 편지를 남기고 추억 영상을 만들어요.">
+<meta property="og:title" content="콩알집 · 뱃속부터 쭉, 우리 아기 성장 앨범">
+<meta property="og:description" content="설치 없이 링크만 누르면 돼요. 사진 한 장, 축하 한마디가 우리 아기 앨범이 돼요.">
 <meta property="og:image" content="https://babyvillage.pages.dev/img/og.png">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#8fb9cc">
@@ -14,12 +14,12 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="img/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="아기별 마을">
+<meta name="apple-mobile-web-app-title" content="콩알집">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<canvas id="c" aria-label="아기별 마을 3D 동네"></canvas>
+<canvas id="c" aria-label="콩알집 3D 동네"></canvas>
 <div id="labels"></div>
 
 <div class="top" id="hud" hidden>
@@ -47,8 +47,9 @@
 <section class="screen" id="intro" hidden>
   <div class="panel">
     <div class="hero" aria-hidden="true"><svg viewBox="0 0 220 120"><ellipse cx="110" cy="112" rx="100" ry="8" fill="#7fb36b"/><rect x="72" y="62" width="76" height="48" rx="6" fill="#fbe9d8"/><path d="M50 66 Q110 -6 170 66 Z" fill="#e2826b"/><circle cx="92" cy="40" r="6" fill="#fbefe2"/><circle cx="126" cy="32" r="7" fill="#fbefe2"/><circle cx="146" cy="52" r="5" fill="#fbefe2"/><rect x="101" y="80" width="18" height="30" rx="3" fill="#9a6748"/><rect x="80" y="76" width="13" height="13" fill="#f6d896"/><rect x="127" y="76" width="13" height="13" fill="#f6d896"/><path d="M186 22 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z" fill="#f2c46d"/><path d="M30 34 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z" fill="#f2c46d"/></svg></div>
-    <h1>아기별 마을</h1>
-    <p class="lead">예정일이 같은 해 아기들의 집이 한 동네에 모여요.<br>가족이 놀러 와 걷고, 아기 방에 선물과 편지를 남겨요.</p>
+    <h1>콩알집</h1>
+    <p class="kicker" style="margin:-4px 0 6px">뱃속부터 쭉, 우리 아기 성장 앨범</p>
+    <p class="lead">뱃속에 있을 때부터 우리 아기의 추억을 모아요.<br>가족과 친구가 놀러 와 사진과 편지를 남기면 앨범과 추억 영상이 돼요.</p>
     <button class="primary" type="button" id="goMake">우리 아기 집 짓기</button>
     <button class="ghost" type="button" id="goLook">먼저 동네 구경하기</button>
   </div>
@@ -131,8 +132,8 @@
   <header><h2 id="lanesTitle">마을 안내</h2><button class="x" type="button" data-close>닫기</button></header>
   <p class="sub">지도에서 가고 싶은 곳을 누르면 바로 가요. 마을에서는 장소를 누르면 크게 보여요.</p>
   <canvas id="mapC" width="680" height="680" aria-label="지도"></canvas>
-  <button class="primary" type="button" id="goPlazaMap">아기별 거리로 가기</button>
-  <div class="lrow"><button type="button" id="bSound" aria-pressed="true" aria-label="배경음악 끄기">♪ 배경음악</button><button type="button" id="newsAgain">🌟 오늘의 소식</button><button type="button" id="installBtn">📲 앱처럼 설치</button><button type="button" id="tourAgain">처음 안내</button><button type="button" id="inqBtn">🏪 입점 문의</button></div>
+  <button class="primary" type="button" id="goPlazaMap">콩알 거리로 가기</button>
+  <div class="lrow"><button type="button" id="bSound" aria-pressed="true" aria-label="배경음악 끄기">♪ 배경음악</button><button type="button" id="newsAgain">🌟 오늘의 소식</button><button type="button" id="installBtn">📲 홈 화면에 추가</button><button type="button" id="tourAgain">처음 안내</button><button type="button" id="inqBtn">🏪 입점 문의</button></div>
   <div id="laneBox"><p class="sub">같은 해에 태어날 아기들이 한 마을에 살아요. 가고 싶은 곳을 눌러요.</p><div class="lanes" id="laneList"></div><p class="sub" style="margin-top:6px">집 찾기 · 이름을 누르면 바로 가요</p><div class="hlist" id="houseList"></div></div>
 </div>
 <div class="sheet" id="sheetMom" hidden>
@@ -188,7 +189,7 @@
 
 <div id="boothView" hidden>
   <div class="bv"><img id="boothImg" alt="찍은 사진"><p class="fine" id="boothCap"></p>
-    <div class="mrow"><button type="button" id="boothAlbum">아기방 앨범에 넣기</button><a id="boothSave" download="아기별거리.jpg">사진 저장</a><button type="button" id="boothClose">닫기</button></div></div>
+    <div class="mrow"><button type="button" id="boothAlbum">아기방 앨범에 넣기</button><a id="boothSave" download="콩알거리.jpg">사진 저장</a><button type="button" id="boothClose">닫기</button></div></div>
 </div>
 <div id="photoView" hidden>
   <div class="pv">

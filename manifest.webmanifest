@@ -1,7 +1,7 @@
 {
-  "name": "아기별 마을",
-  "short_name": "아기별 마을",
-  "description": "예정일이 같은 해 아기들의 집이 모인 3D 동네",
+  "name": "콩알집",
+  "short_name": "콩알집",
+  "description": "뱃속부터 쭉, 우리 아기 성장 앨범",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
