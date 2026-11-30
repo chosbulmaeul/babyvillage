@@ -869,6 +869,8 @@ const kstDay = () => { const d = new Date(Date.now() + 9 * 3600000); return d.to
 function dayRand(seed) { let s = 0; for (const ch of seed) s = (s * 31 + ch.charCodeAt(0)) >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 let starDay = '', starPicked = new Set(), starBal = null;
 function layStars() {
+  // 별 줍기·별 소품은 없앴어요 (돈 쓰는 느낌이 들지 않게) — 이미 놓은 별 소품은 그대로 있어요
+  FUN.stars.forEach(s => plazaGroup.remove(s.m)); FUN.stars = []; return;
   const day = kstDay(); if (day === starDay && FUN.stars.length) return; starDay = day;
   FUN.stars.forEach(s => plazaGroup.remove(s.m)); FUN.stars = [];
   const rnd = dayRand(day); let tries = 0;
@@ -3995,10 +3997,9 @@ $('bGift').onclick = () => {
 $('bDecor').onclick = () => {
   const spot = needSpot(); if (!spot) return;
   $('decorTitle').textContent = spot.room ? `${spot.rec.data.nick}네 집 안 꾸미기` : `${spot.rec.data.nick}네 정원 꾸미기`;
-  $('decorList').innerHTML = itemButtons(spot.room ? 'home' : 'garden') + (spot.room ? `<p class="sub starnote" style="grid-column:1/-1;margin:6px 0 0">⭐ 별 소품 · 아기별 거리에서 주운 별로 놓아요 <b id="starBalTxt"></b></p>` + Object.entries(ITEMS).filter(([, v]) => v.cat === 'starhome').map(([k, v]) => `<button type="button" data-g="${k}"><i style="background:${v.c}"></i>${v.n} ⭐${v.cost}</button>`).join('') : '');
+  $('decorList').innerHTML = itemButtons(spot.room ? 'home' : 'garden') + '';
   $('decorList').insertAdjacentHTML('beforeend', `<p class="sub starnote" style="grid-column:1/-1;margin:6px 0 0">🌺 별빛 해변 소품 · 가방에 있는 것</p><div id="bagItems" style="display:contents"><p class="sub" style="grid-column:1/-1">가방을 여는 중…</p></div>`);
   if (sb && myUid) loadBag().then(bag => { const el = $('bagItems'); if (!el) return; const ks = BEACH_GOODS.filter(k => bag[k] > 0); el.innerHTML = ks.length ? ks.map(k => `<button type="button" data-g="${k}"><i style="background:${ITEMS[k].c}"></i>${ITEMS[k].n} ×${bag[k]}</button>`).join('') : '<p class="sub" style="grid-column:1/-1">가방이 비었어요. 비행기 타고 별빛 해변 가게에서 담아 오세요 ✈</p>'; });
-  if (spot.room && sb && myUid) sb.rpc('bv_star_balance').then(({ data }) => { starBal = data; const el = $('starBalTxt'); if (el) el.textContent = `(지금 ${data || 0}개)`; });
   $('interiorBox').hidden = !spot.room;
   if (spot.room) {
     const h = spot.rec.data;
