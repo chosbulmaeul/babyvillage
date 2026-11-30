@@ -61,6 +61,8 @@
       <button type="button" data-v="star" aria-pressed="false"><i style="background:#7482c8"></i>별집</button>
       <button type="button" data-v="forest" aria-pressed="false"><i style="background:#5a8f64"></i>숲속집</button>
     </div>
+    <div class="lbl">어디에 살까요?</div>
+    <div class="choices places" id="mPlace"></div>
     <label>내 이름표<input id="mName" maxlength="12" placeholder="콩이 엄마"></label>
     <div class="lookpick" data-for="make"></div>
     <p class="fine" id="makeLane"></p>
@@ -122,7 +124,19 @@
   <p class="sub">지도에서 가고 싶은 곳을 누르면 바로 가요.</p>
   <canvas id="mapC" width="680" height="680" aria-label="지도"></canvas>
   <button class="primary" type="button" id="goPlazaMap">아기별 거리로 가기</button>
-  <div id="laneBox"><p class="sub">같은 달에 태어날 아기들이 한 골목에 살아요.</p><div class="lanes" id="laneList"></div></div>
+  <div id="laneBox"><p class="sub">같은 해에 태어날 아기들이 한 마을에 살아요. 가고 싶은 곳을 눌러요.</p><div class="lanes" id="laneList"></div></div>
+</div>
+<div class="sheet" id="sheetMom" hidden>
+  <header><h2 id="momTitle">엄마들 사랑방</h2><button class="x" type="button" data-close>닫기</button></header>
+  <p class="sub" id="momSub">같은 해에 아기를 기다리는 엄마들끼리 이야기 나누는 곳이에요. 대화는 저장돼요.</p>
+  <div class="chat" id="momList" aria-live="polite"></div>
+  <form class="chatf" id="momForm" autocomplete="off"><input id="momIn" maxlength="200" placeholder="엄마들에게 한마디" aria-label="사랑방에 글쓰기"><button>보내기</button></form>
+</div>
+<div class="sheet" id="sheetWhisper" hidden>
+  <header><h2 id="wTitle">귓속말</h2><button class="x" type="button" data-close>닫기</button></header>
+  <p class="sub">두 사람만 볼 수 있어요.</p>
+  <div class="chat" id="wList" aria-live="polite"></div>
+  <form class="chatf" id="wForm" autocomplete="off"><input id="wIn" maxlength="120" placeholder="살짝 한마디" aria-label="귓속말 쓰기"><button>보내기</button></form>
 </div>
 <div class="sheet" id="sheetLook" hidden>
   <header><h2>내 모습 바꾸기</h2><button class="x" type="button" data-close>닫기</button></header>
@@ -174,6 +188,7 @@
   <input type="file" id="albumFile" accept="image/jpeg,image/png,image/webp" multiple hidden>
   <div class="album" id="albumGrid"></div>
 </div>
+<button id="wPop" type="button" hidden></button>
 <div id="toast" role="status"></div>
 <div id="fade"></div>
 <div class="screen" id="err" hidden><p>이 기기에서는 3D 화면을 보여줄 수 없어요. 크롬이나 사파리 최신 버전으로 열어 주세요.</p></div>
