@@ -488,6 +488,159 @@ function dressRoom(rec) {
   loadPhotos(rec);
 }
 
+/* ---------- 입점 가게 안: 진열대 · 상품 카드 · 가족 선물 추천 · 아기방에 걸기 · 쿠폰 ----------
+   브랜드가 들어오면 SHOP_DATA에 상품만 채우면 돼요. url은 브랜드 스토어 상품 주소, 사진은 /shops/<id>/ 폴더에 넣어요. */
+const SHOP_DATA = {
+  '아기옷 브랜드관': {
+    id: 'sample', brand: '예시 브랜드', sample: true, color: '#e8a7b6',
+    intro: '입점하면 이런 모습이 돼요. 실제 브랜드 상품 사진과 스토어 링크가 들어갈 자리예요.',
+    coupon: { code: 'BYEOL10', text: '아기별 마을 가족 10% 할인' },
+    products: [
+      { key: 'p1', name: '오가닉 배냇저고리', price: '29,000원', color: '#f6efe4', pat: 'dot', desc: '부드러운 오가닉 면으로 만든 첫 옷이에요.', decor: true },
+      { key: 'p2', name: '구름 우주복', price: '39,000원', color: '#a9c9e8', pat: 'cloud', desc: '구름 무늬 긴팔 우주복이에요.', decor: true },
+      { key: 'p3', name: '딸기 바디슈트', price: '25,000원', color: '#f3c7cf', pat: 'dot', desc: '똑딱이로 입히기 쉬운 바디슈트예요.', decor: true },
+      { key: 'p4', name: '곰돌이 모자', price: '15,000원', color: '#d9b48f', pat: 'none', desc: '곰 귀가 달린 신생아 모자예요.' },
+      { key: 'p5', name: '첫 양말 세트', price: '12,000원', color: '#c9e6d6', pat: 'stripe', desc: '미끄럼 방지 신생아 양말 3켤레예요.' },
+      { key: 'p6', name: '배냇 손싸개', price: '9,000원', color: '#f0d58a', pat: 'none', desc: '얼굴 긁힘을 막는 손싸개예요.' },
+      { key: 'p7', name: '속싸개 블랭킷', price: '33,000원', color: '#c9b8f2', pat: 'stripe', desc: '사계절 쓰는 거즈 속싸개예요.' },
+      { key: 'p8', name: '출산 선물 세트', price: '59,000원', color: '#f6efe4', pat: 'cloud', desc: '배냇저고리·손싸개·모자를 한 상자에 담았어요.', decor: true }
+    ]
+  }
+};
+const productIndex = {};   // 'sample:p1' -> { shop, p }
+for (const [shopName, sd] of Object.entries(SHOP_DATA)) { sd.name = shopName; sd.products.forEach(p => { productIndex[sd.id + ':' + p.key] = { shop: sd, p }; }); }
+const prodTexCache = {};
+function productCanvas(p, w = 256, h = 300) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  g.fillStyle = '#fbf6ee'; g.fillRect(0, 0, w, h);
+  const cx = w / 2, top = h * .16, bw = w * .52, bh = h * .58;
+  g.fillStyle = p.color; g.strokeStyle = 'rgba(90,70,60,.35)'; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(cx - bw * .22, top); g.lineTo(cx - bw * .55, top + bh * .12); g.lineTo(cx - bw * .78, top + bh * .32); g.lineTo(cx - bw * .5, top + bh * .42); g.lineTo(cx - bw * .45, top + bh); g.lineTo(cx + bw * .45, top + bh); g.lineTo(cx + bw * .5, top + bh * .42); g.lineTo(cx + bw * .78, top + bh * .32); g.lineTo(cx + bw * .55, top + bh * .12); g.lineTo(cx + bw * .22, top);
+  g.quadraticCurveTo(cx, top + bh * .16, cx - bw * .22, top); g.closePath(); g.fill(); g.stroke();
+  g.save(); g.clip();
+  if (p.pat === 'dot') { g.fillStyle = 'rgba(232,130,120,.55)'; for (let y = top; y < top + bh; y += 22) for (let x = cx - bw; x < cx + bw; x += 22) { g.beginPath(); g.arc(x + (y / 22 % 2) * 11, y, 4, 0, 7); g.fill(); } }
+  if (p.pat === 'stripe') { g.fillStyle = 'rgba(255,255,255,.6)'; for (let y = top; y < top + bh; y += 18) g.fillRect(0, y, w, 7); }
+  if (p.pat === 'cloud') { g.fillStyle = 'rgba(255,255,255,.85)'; [[-.2, .45], [.2, .7], [-.05, .85]].forEach(([dx, dy]) => { const x = cx + dx * bw, y = top + dy * bh; [[0, 0, 12], [12, -5, 14], [26, 0, 11]].forEach(([a, b, r]) => { g.beginPath(); g.arc(x + a - 13, y + b, r, 0, 7); g.fill(); }); }); }
+  g.restore();
+  g.fillStyle = '#3a2f45'; g.textAlign = 'center'; g.font = `${Math.round(h * .075)}px "Jua", sans-serif`; g.fillText(p.name, cx, h * .86);
+  g.fillStyle = '#c9614a'; g.font = `${Math.round(h * .065)}px "Jua", sans-serif`; g.fillText(p.price || '', cx, h * .95);
+  return c;
+}
+const productTex = p => { const k = p.key + p.color; if (!prodTexCache[k]) prodTexCache[k] = new THREE.CanvasTexture(productCanvas(p)); return prodTexCache[k]; };
+// 옷걸이에 걸린 옷 (가게 진열 · 아기방 브랜드 소품 공용)
+function onesieMesh(p) {
+  const g = new THREE.Group(), c = productCanvas({ ...p, name: '', price: '' }, 200, 200);
+  const t = new THREE.CanvasTexture(c);
+  const cloth = mesh(new THREE.PlaneGeometry(.75, .75), new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: .1, side: THREE.DoubleSide, roughness: .9 }), 0, 1.25, 0, g);
+  mesh(new THREE.TorusGeometry(.17, .02, 6, 12, Math.PI), M('#b08a6c'), 0, 1.55, 0, g);
+  mesh(new THREE.CylinderGeometry(.015, .015, .14, 4), M('#b08a6c'), 0, 1.68, 0, g);
+  g.userData.cloth = cloth; return g;
+}
+const SHOP = { x: 1000, z: 0, w: 8, d: 6 };
+const shopRoom = new THREE.Group(); shopRoom.position.set(SHOP.x, 0, SHOP.z); scene.add(shopRoom);
+const SU = { walls: [], boards: [], boxes: [], dyn: new THREE.Group() };
+{
+  SU.wallMat = new THREE.MeshStandardMaterial({ color: '#f4ece2', roughness: .95 });
+  mesh(new THREE.BoxGeometry(SHOP.w * 2 + .4, .3, SHOP.d * 2 + .4), M('#d8c2a2'), 0, -.15, 0, shopRoom);
+  mesh(new THREE.BoxGeometry(SHOP.w * 2 + 6, .1, SHOP.d * 2 + 6), M('#c9b292'), 0, -.32, 0, shopRoom);
+  for (let x = -SHOP.w + 1; x < SHOP.w; x += 2) mesh(new THREE.BoxGeometry(.04, .02, SHOP.d * 2), M('#c8b08e'), x, .01, 0, shopRoom);
+  const WH = 3.6, wall = (w, d, x, z, nx, nz) => { const m = mesh(new THREE.BoxGeometry(w, WH, d).translate(0, WH / 2, 0), SU.wallMat, x, 0, z, shopRoom); m.userData = { nx, nz, x, z }; SU.walls.push(m); return m; };
+  SU.back = wall(SHOP.w * 2 + .4, .2, 0, -SHOP.d - .1, 0, -1);
+  SU.left = wall(.2, SHOP.d * 2, -SHOP.w - .1, 0, -1, 0); SU.right = wall(.2, SHOP.d * 2, SHOP.w + .1, 0, 1, 0);
+  wall(SHOP.w - .9, .2, -(SHOP.w + .9) / 2, SHOP.d + .1, 0, 1); wall(SHOP.w - .9, .2, (SHOP.w + .9) / 2, SHOP.d + .1, 0, 1);
+  // 계산대
+  mesh(new THREE.BoxGeometry(2.6, 1, .8), M('#f1e9de'), 5, .5, 3.2, shopRoom); mesh(new THREE.BoxGeometry(2.7, .08, .9), M('#b08a6c'), 5, 1.04, 3.2, shopRoom);
+  mesh(new THREE.BoxGeometry(.4, .3, .3), M('#4a4450'), 5.6, 1.23, 3.1, shopRoom); SU.boxes.push({ x: 5, z: 3.2, hx: 1.35, hz: .45 });
+  // 가운데 옷걸이 랙 2개
+  [[-2.5, .5], [2, .5]].forEach(([x, z]) => { mesh(new THREE.CylinderGeometry(.03, .03, 2.6, 6), M('#b08a6c'), x, 1.75, z, shopRoom).rotation.z = Math.PI / 2; [-1.3, 1.3].forEach(o => mesh(new THREE.CylinderGeometry(.04, .05, 1.75, 6), M('#b08a6c'), x + o, .88, z, shopRoom)); mesh(new THREE.BoxGeometry(2.8, .06, .5), M('#b08a6c'), x, .03, z, shopRoom); SU.boxes.push({ x, z, hx: 1.45, hz: .35 }); });
+  // 화분과 조명
+  [[-7.2, 5.2], [7.2, -5.2]].forEach(([x, z]) => { const pl = itemMesh('plant'); pl.scale.setScalar(1.8); pl.position.set(x, 0, z); shopRoom.add(pl); });
+  [[-4, 3, -2], [3, 3, -2], [0, 3, 3]].forEach(([x, y, z]) => { const l = new THREE.PointLight('#fff0d8', .55, 13, 2); l.position.set(x, y, z); shopRoom.add(l); });
+  shopRoom.add(SU.dyn); shadows(shopRoom);
+}
+const SHOP_DOOR = { x: SHOP.x, z: SHOP.z + SHOP.d - .9 };
+let curShop = null, curShopDoor = null;
+function dressShop(sd) {
+  while (SU.dyn.children.length) SU.dyn.remove(SU.dyn.children[0]);
+  SU.boards = [];
+  SU.wallMat.color.set('#f4ece2');
+  const banner = signMesh([sd.brand + (sd.sample ? ' (예시)' : ''), sd.name], 6, 1.5, sd.color, '#2b2a3a'); banner.position.set(0, 2.85, -SHOP.d + .02); SU.dyn.add(banner);
+  // 상품 액자: 뒷벽 4개, 왼쪽 벽 2개, 오른쪽 벽 2개
+  const spots = [[-5.4, -SHOP.d + .03, 0], [-1.8, -SHOP.d + .03, 0], [1.8, -SHOP.d + .03, 0], [5.4, -SHOP.d + .03, 0], [-SHOP.w + .03, -2.5, Math.PI / 2], [-SHOP.w + .03, 1.5, Math.PI / 2], [SHOP.w - .03, -2.5, -Math.PI / 2], [SHOP.w - .03, 1, -Math.PI / 2]];
+  sd.products.slice(0, spots.length).forEach((p, i) => {
+    const [x, z, ry] = spots[i], fr = new THREE.Group(); fr.position.set(x, 0, z); fr.rotation.y = ry; SU.dyn.add(fr);
+    mesh(new THREE.BoxGeometry(1.9, 2.2, .06), M(sd.color), 0, 1.55, .03, fr);
+    const pic = mesh(new THREE.PlaneGeometry(1.7, 2), new THREE.MeshBasicMaterial({ map: productTex(p), toneMapped: false }), 0, 1.55, .07, fr); pic.userData.prod = p;
+    mesh(new THREE.BoxGeometry(1.8, .1, .35), M('#e3d4c0'), 0, .45, .18, fr);
+    const wx = SHOP.x + x + Math.sin(ry) * 1.3, wz = SHOP.z + z + Math.cos(ry) * 1.3;
+    SU.boards.push({ p, pic, x: wx, z: wz });
+  });
+  // 옷걸이에 걸린 상품 (아기방 소품용 상품)
+  const hang = sd.products.filter(p => p.decor);
+  hang.forEach((p, i) => { const o = onesieMesh(p); const rack = i % 2 ? [2, .5] : [-2.5, .5]; o.position.set(rack[0] - .9 + Math.floor(i / 2) * .9, -.05, rack[1]); o.rotation.y = .15; o.userData.cloth.userData.prod = p; SU.dyn.add(o); SU.boards.push({ p, pic: o.userData.cloth, x: SHOP.x + o.position.x, z: SHOP.z + rack[1] + 1 }); });
+  // 쿠폰 안내판
+  if (sd.coupon) { const cp = signMesh(['쿠폰 ' + sd.coupon.code, sd.coupon.text], 2.6, 1, '#fff3c8', '#5a3e4e'); cp.position.set(5, 1.75, 2.75); SU.dyn.add(cp); }
+  shadows(SU.dyn);
+}
+function enterShop(door) {
+  const sd = SHOP_DATA[door.shop.n]; if (!sd) return false;
+  fadeTo(async () => {
+    if (me.riding) toggleBike(false); resetMove();
+    curShop = sd; curShopDoor = door; zone = 'shop'; dressShop(sd);
+    me.g.position.set(SHOP_DOOR.x, 0, SHOP_DOOR.z - .6); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard();
+    track('visit', '');
+    toast(sd.sample ? '입점하면 이렇게 보여요. 상품 액자를 눌러 보세요' : `${sd.brand}에 오신 걸 환영해요`, 3000);
+  });
+  return true;
+}
+function leaveShop() {
+  fadeTo(async () => { restoreShopWalls(); resetMove(); zone = 'plaza'; const d = curShopDoor; curShop = null; if (d) me.g.position.set(d.x, 0, d.z); camYaw = 0; refreshCard(); });
+}
+function restoreShopWalls() { SU.walls.forEach(w => w.scale.y = 1); }
+function cutShopWalls() {
+  const cx = camera.position.x - SHOP.x, cz = camera.position.z - SHOP.z;
+  SU.walls.forEach(w => { const u = w.userData, facing = u.nx * (cx - u.x) + u.nz * (cz - u.z) > 0; const t = facing ? .1 : 1; w.scale.y += (t - w.scale.y) * .25; });
+}
+function storeUrl(sd, p) { if (!p.url) return null; return p.url + (p.url.includes('?') ? '&' : '?') + `utm_source=babyvillage&utm_medium=shop&utm_campaign=${encodeURIComponent(sd.id)}&utm_content=${encodeURIComponent(p.key)}`; }
+async function track(kind, product) { if (!sb || !curShop && !product) return; try { await sb.rpc('bv_track', { p_shop: (curShop || {}).id || String(product).split(':')[0], p_product: String(product || ''), p_kind: kind }); } catch {} }
+let viewingProd = null;
+function openProduct(sd, p) {
+  viewingProd = { sd, p };
+  const c = productCanvas(p, 512, 600); $('prodImg').src = c.toDataURL('image/png');
+  $('prodBrand').textContent = sd.brand + (sd.sample ? ' · 예시 상품' : '');
+  $('prodName').textContent = p.name; $('prodPrice').textContent = p.price || ''; $('prodDesc').textContent = p.desc || '';
+  const url = storeUrl(sd, p), a = $('prodStore');
+  if (url) { a.href = url; a.removeAttribute('aria-disabled'); a.textContent = '스토어에서 보기'; } else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); a.textContent = sd.sample ? '스토어 링크 자리 (예시)' : '준비 중이에요'; }
+  $('prodDecor').hidden = !p.decor;
+  $('prodCoupon').hidden = !sd.coupon; if (sd.coupon) $('prodCoupon').textContent = `쿠폰 ${sd.coupon.code} · ${sd.coupon.text}`;
+  $('prodView').hidden = false; track('view', sd.id + ':' + p.key);
+}
+$('prodClose').onclick = () => { $('prodView').hidden = true; viewingProd = null; };
+$('prodView').addEventListener('click', e => { if (e.target === $('prodView')) { $('prodView').hidden = true; viewingProd = null; } });
+$('prodStore').addEventListener('click', e => { if (!$('prodStore').href) { e.preventDefault(); toast('입점하면 이 버튼이 브랜드 스토어 상품으로 연결돼요'); return; } track('store', viewingProd.sd.id + ':' + viewingProd.p.key); });
+$('prodCoupon').onclick = async () => { const cp = viewingProd && viewingProd.sd.coupon; if (!cp) return; try { await navigator.clipboard.writeText(cp.code); toast(`쿠폰 코드 ${cp.code}를 복사했어요`); } catch { toast(`쿠폰 코드: ${cp.code}`); } track('coupon', viewingProd.sd.id + ':' + viewingProd.p.key); };
+$('prodGift').onclick = async () => {
+  if (!viewingProd) return; const { sd, p } = viewingProd, url = storeUrl(sd, p);
+  const r = mainRec();
+  if (r && myHouses.has(r.data.id)) {
+    const body = `[선물 추천] ${sd.brand} ${p.name}${p.price ? ' (' + p.price + ')' : ''}${url ? '\n' + url : ''}`.slice(0, 300);
+    const { error } = await sb.from('bv_letters').insert({ house_id: r.data.id, name: (myHouses.get(r.data.id) || {}).name || myName, body, mom_only: false });
+    if (error) { toast(errText(error, '추천을 남기지 못했어요')); return; }
+    toast(`${r.data.nick}네 우편함에 선물 추천을 남겼어요`); broadcast('mail', { h: r.data.id });
+  } else if (navigator.share && url) { navigator.share({ title: p.name, text: `${sd.brand} ${p.name}`, url }).catch(() => {}); }
+  else { toast('가족으로 초대받으면 우편함에 선물 추천을 남길 수 있어요'); return; }
+  track('share', sd.id + ':' + p.key);
+};
+$('prodDecor').onclick = async () => {
+  if (!viewingProd) return; const { sd, p } = viewingProd, r = mainRec();
+  if (!r || !myHouses.has(r.data.id)) { toast('우리 아기 집이 있어야 걸 수 있어요'); return; }
+  const n = itemObjs.filter(o => o.row.kind === 'brand').length;
+  const row = { house_id: r.data.id, kind: 'brand', x: -RW + .5, z: -3.2 + (n % 7) * 1, in_room: true, rot: Math.PI / 2, name: (sd.id + ':' + p.key).slice(0, 12) };
+  const { error } = await sb.from('bv_gifts').insert(row);
+  if (error) { toast(errText(error, '걸지 못했어요')); return; }
+  toast(`${r.data.nick} 방 벽에 ${p.name}${josa(p.name, '을', '를')} 걸었어요`); broadcast('gift', { h: r.data.id }); track('decor', sd.id + ':' + p.key);
+};
+
 /* ---------- 액자 사진: 가족만 보고, 가족이 넣어요 (비공개 저장소) ---------- */
 const photoCache = new Map();   // path -> { url, tex }
 function coverTex(img, w, h) {
@@ -658,6 +811,7 @@ function hearts(pos, n) { for (let i = 0; i < n; i++) { const s = new THREE.Spri
 
 /* ---------- 선물·꾸미기 물건 ---------- */
 const ITEMS = {
+  brand: { n: '브랜드 옷', cat: 'brand', c: '#e8a7b6' },
   shoe: { n: '아기 신발', cat: 'gift', c: '#e8907c' }, bear: { n: '곰인형', cat: 'gift', c: '#cf9a70' }, rattle: { n: '딸랑이', cat: 'gift', c: '#8cc4af' },
   balloon: { n: '풍선', cat: 'gift', c: '#ec9fb6' }, flower: { n: '꽃다발', cat: 'gift', c: '#e8c26e' }, star: { n: '별 쿠션', cat: 'gift', c: '#f0c75a' },
   tulip: { n: '튤립 화단', cat: 'garden', c: '#e88aa0' }, sunflower: { n: '해바라기', cat: 'garden', c: '#e8c25a' }, sapling: { n: '작은 나무', cat: 'garden', c: '#6aa866' },
@@ -668,7 +822,8 @@ const ITEMS = {
   babychair: { n: '아기 의자', cat: 'home', c: '#8cc4af' }, drawer: { n: '서랍장', cat: 'home', c: '#e3d4c0' }
 };
 const isGift = k => ITEMS[k] && ITEMS[k].cat === 'gift';
-function itemMesh(key) {
+function itemMesh(key, row) {
+  if (key === 'brand') { const pi = row && productIndex[row.name]; const g0 = onesieMesh(pi ? pi.p : { color: '#f6efe4', pat: 'dot' }); g0.userData.brand = pi; return g0; }
   const g = new THREE.Group();
   const star = (r1, r2, d) => { const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? r2 : r1, a = i / 10 * Math.PI * 2 - Math.PI / 2; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); } return new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelSize: .05, bevelThickness: .05 }); };
   switch (key) {
@@ -700,10 +855,10 @@ function itemMesh(key) {
 }
 const itemObjs = [];
 function addItemObj(row, base) {
-  const g = itemMesh(row.kind); const x = base.x + row.x, z = base.z + row.z;
+  const g = itemMesh(row.kind, row); const x = base.x + row.x, z = base.z + row.z;
   g.position.set(x, 0, z); g.rotation.y = row.rot || 0; scene.add(g);
   let el = null;
-  if (isGift(row.kind)) { el = document.createElement('div'); el.className = 'nm'; el.innerHTML = '<i class="gift"></i>'; el.querySelector('i').textContent = clean(row.name); $('labels').appendChild(el); }
+  if (isGift(row.kind) || row.kind === 'brand') { const pi = row.kind === 'brand' && productIndex[row.name]; el = document.createElement('div'); el.className = 'nm'; el.innerHTML = '<i class="gift"></i>'; el.querySelector('i').textContent = row.kind === 'brand' ? (pi ? pi.shop.brand : '브랜드') : clean(row.name); $('labels').appendChild(el); }
   const o = { row, g, el, x, z }; itemObjs.push(o); return o;
 }
 function dropItemObj(o) { scene.remove(o.g); if (o.el) o.el.remove(); const i = itemObjs.indexOf(o); if (i >= 0) itemObjs.splice(i, 1); }
@@ -770,6 +925,8 @@ canvas.addEventListener('pointermove', e => {
   if (t !== 'pointerup' || d.moved || performance.now() - d.t > 450 || !me) return;
   ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
   if (editing && !placing) { pickItem(); return; }
+  if (zone === 'shop') { const bh = ray.intersectObjects(SU.boards.map(b => b.pic)); if (bh.length && bh[0].object.userData.prod) { openProduct(curShop, bh[0].object.userData.prod); return; } }
+  if ((zone === 'room' || zone === 'village') && !placing) { const pool = (zone === 'room' ? roomItems : itemObjs).filter(o => o.row.kind === 'brand' && o.g.userData.brand); const bh2 = ray.intersectObjects(pool.map(o => o.g), true); if (bh2.length) { let n = bh2[0].object; while (n && !n.userData.brand) n = n.parent; if (n) { openProduct(n.userData.brand.shop, n.userData.brand.p); return; } } }
   if (zone === 'room' && !placing) { const fh = ray.intersectObjects(RU.frames.map(f => f.pic)); if (fh.length) { openPhoto(fh[0].object.userData.slot); return; } }
   if (!ray.ray.intersectPlane(groundPlane, hit)) return;
   if (placing) { moveGhost(hit.x, hit.z); return; }
@@ -785,6 +942,7 @@ const stopWalk = () => { walkTo = null; marker.visible = false; };
 
 /* ---------- 충돌 ---------- */
 function blocked(x, z) {
+  if (zone === 'shop') { const lx = x - SHOP.x, lz = z - SHOP.z; if (Math.abs(lx) > SHOP.w - .35 || Math.abs(lz) > SHOP.d - .35) return true; for (const b of SU.boxes) if (Math.abs(lx - b.x) < b.hx + .2 && Math.abs(lz - b.z) < b.hz + .2) return true; return false; }
   if (zone === 'room') {
     const lx = x - ROOM.x, lz = z - ROOM.z;
     if (Math.abs(lx) > RW - .3 || Math.abs(lz) > RD - .3) return true;
@@ -851,6 +1009,11 @@ function nearTarget() {
   const p = me.g.position;
   if (me.seat) return { k: 'stand', label: '일어나기' };
   if (!me.riding) { const seat = seatsHere().map(s => ({ s, d: Math.hypot(p.x - s.x, p.z - s.z) })).filter(c => c.d < 1.3).sort((a, b) => a.d - b.d)[0]; if (seat) return { k: 'sit', s: seat.s, label: '앉기' }; }
+  if (zone === 'shop') {
+    if (Math.hypot(p.x - SHOP_DOOR.x, p.z - SHOP_DOOR.z) < 1.5) return { k: 'leaveShop', label: '거리로 나가기' };
+    const b = SU.boards.map(b => ({ b, d: Math.hypot(p.x - b.x, p.z - b.z) })).filter(c => c.d < 1.5).sort((a, c) => a.d - c.d)[0];
+    return b ? { k: 'prod', b: b.b, label: `${b.b.p.name} 보기` } : null;
+  }
   if (zone === 'room') {
     if (Math.hypot(p.x - ROOM_DOOR.x, p.z - ROOM_DOOR.z) < 1.4) return { k: 'out', label: '마당으로 나가기' };
     if (RU.crib.visible && Math.hypot(p.x - (ROOM.x - 4.8), p.z - (ROOM.z - 3)) < 1.4) return { k: 'crib', label: '아기 침대 들여다보기' };
@@ -858,7 +1021,7 @@ function nearTarget() {
   }
   if (zone === 'plaza') {
     if (Math.hypot(p.x - PLAZA_GATE.x, p.z - PLAZA_GATE.z) < 2) return { k: 'toVillage', label: '마을로 돌아가기' };
-    const s = shopDoors.find(d => Math.hypot(p.x - d.x, p.z - d.z) < 1.8); if (s) return { k: 'shop', s, label: s.shop.tier === 'vacant' ? '빈 가게 들여다보기' : `${s.shop.n} 들어가기` };
+    const s = shopDoors.find(d => Math.hypot(p.x - d.x, p.z - d.z) < 1.8); if (s) return { k: 'shop', s, label: s.shop.tier === 'vacant' ? '빈 가게 들여다보기' : SHOP_DATA[s.shop.n] ? `${s.shop.n} 들어가기 · 입점 예시` : `${s.shop.n} 들어가기` };
     return null;
   }
   if (Math.hypot(p.x - GATE.x, p.z - (GATE.z - 1)) < 2.2) return { k: 'toPlaza', label: '아기별 거리로 가기' };
@@ -880,6 +1043,9 @@ actBtn.onclick = () => {
   else if (t.k === 'crib') { const wi = weekInfo(inRoom.data.due); toast(wi.left >= 0 && wi.w >= 7 ? `이번 주 ${inRoom.data.nick}${josa(inRoom.data.nick, '는', '는')} ${sizeOf(wi.w)}만큼 컸어요` : `${inRoom.data.nick}${josa(inRoom.data.nick, '를', '를')} 곧 만나요`, 3200); doEmote(me, 'heart'); }
   else if (t.k === 'toPlaza') goPlaza();
   else if (t.k === 'toVillage') leavePlaza();
+  else if (t.k === 'leaveShop') leaveShop();
+  else if (t.k === 'prod') openProduct(curShop, t.b.p);
+  else if (t.k === 'shop' && enterShop(t.s)) {}
   else if (t.k === 'shop') { $('shopTitle').textContent = t.s.shop.n; $('shopText').textContent = ((t.s.shop.t ? t.s.shop.t + ' ' : '') + (TIER_TEXT[t.s.shop.tier] || '')).trim(); $('shopNote').hidden = t.s.shop.tier === 'place' && t.s.shop.n !== '거리 안내소'; openSheet('sheetShop'); }
 };
 function fadeTo(fn) { const f = $('fade'); f.classList.add('on'); setTimeout(async () => { await fn(); camSnap = true; f.classList.remove('on'); pushMe(true); }, 300); }
@@ -892,7 +1058,7 @@ function goRoom(rec) {
     refreshCard();
   });
 }
-function leaveRoomNow() { if (zone === 'room') { inRoom = null; roomItems.forEach(dropItemObj); roomItems = []; restoreWalls(); zone = 'village'; } }
+function leaveRoomNow() { if (zone === 'shop') { restoreShopWalls(); curShop = null; zone = 'plaza'; } if (zone === 'room') { inRoom = null; roomItems.forEach(dropItemObj); roomItems = []; restoreWalls(); zone = 'village'; } }
 function mainRec() { return mainHouse ? houses.get(mainHouse) : null; }
 function goHouse(rec, msg) {
   const wasPlaza = zone === 'plaza'; leaveRoomNow(); zone = 'village'; resetMove();
@@ -1127,7 +1293,7 @@ $('bHome').onclick = () => {
   if (zone === 'room') { goRoom(null); return; }
   goHouse(r, `${r.data.nick}네 마당이에요`);
 };
-$('bPlaza').onclick = () => { closeSheets(); if (zone === 'plaza') leavePlaza(); else goPlaza(); };
+$('bPlaza').onclick = () => { closeSheets(); if (zone === 'shop') leaveShop(); else if (zone === 'plaza') leavePlaza(); else goPlaza(); };
 $('goPlazaMap').onclick = () => { closeSheets(); if (zone !== 'plaza') goPlaza(); else leavePlaza(); };
 $('houseCard').onclick = () => {
   const r = mainRec(); if (!r) { $('bLanes').onclick(); return; }
@@ -1241,7 +1407,8 @@ $('mapC').addEventListener('click', e => {
 
 /* ---------- 위 카드 ---------- */
 function refreshCard() {
-  $('bikeBtn').hidden = zone === 'room';
+  $('bikeBtn').hidden = zone === 'room' || zone === 'shop';
+  if (zone === 'shop' && curShop) { $('bPlazaT').textContent = '거리로'; $('cardTitle').textContent = curShop.brand; $('cardLine').textContent = curShop.sample ? '입점 예시 매장' : curShop.name; $('cardSize').hidden = true; resize(); return; }
   $('bPlazaT').textContent = zone === 'plaza' ? '마을로' : '거리';
   const r = mainRec();
   $('bHomeT').textContent = !myHouses.size ? '집 짓기' : zone === 'room' ? '마당으로' : '우리 집';
@@ -1264,7 +1431,7 @@ const peers = new Map();
 const myKey = Math.random().toString(36).slice(2, 10);
 function myState() {
   const p = me.g.position;
-  return { n: myName.slice(0, 12), k: myLook, b: [...myHouses.values()].some(v => v.is_mom) ? 1 : 0, h: mainHouse || '', x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: +me.g.rotation.y.toFixed(2), rm: zone === 'room' && inRoom ? inRoom.data.id : '', e: myEmote, es: emoteSeq, s: mySay, ss: saySeq, sw: swinging ? swinging.data.id : '', st: me.sitH || 0, bk: me.riding ? 1 : 0 };
+  return { n: myName.slice(0, 12), k: myLook, b: [...myHouses.values()].some(v => v.is_mom) ? 1 : 0, h: mainHouse || '', x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: +me.g.rotation.y.toFixed(2), rm: zone === 'room' && inRoom ? inRoom.data.id : zone === 'shop' && curShop ? 'shop:' + curShop.id : '', e: myEmote, es: emoteSeq, s: mySay, ss: saySeq, sw: swinging ? swinging.data.id : '', st: me.sitH || 0, bk: me.riding ? 1 : 0 };
 }
 function pushMe(force) {
   if (!ch || !chReady || !me) return;
@@ -1434,10 +1601,10 @@ function frame(now) {
     if (swinging) { swingT += dt; const a = Math.sin(swingT * 2.6) * .55; swinging.swing.rotation.x = a; me.g.position.x = swinging.pos.x + 3.1; me.g.position.z = swinging.pos.z + D / 2 + 3.6 + Math.sin(a) * 1.45; me.g.rotation.y = 0; }
     if (marker.visible) { marker.material.opacity = .5 + Math.sin(T * 6) * .3; marker.scale.setScalar(1 + Math.sin(T * 6) * .08); }
     pushMe(false);
-    const myRm = zone === 'room' && inRoom ? inRoom.data.id : '';
+    const myRm = zone === 'room' && inRoom ? inRoom.data.id : zone === 'shop' && curShop ? 'shop:' + curShop.id : '';
     for (const v of peers.values()) {
       const inPlazaArea = v.tx < PLAZA.x + 100 && v.tx > PLAZA.x - 100;
-      const vis = v.rm === myRm && (zone === 'plaza') === inPlazaArea; v.p.g.visible = vis;
+      const vis = v.rm === myRm && (zone === 'shop' || (zone === 'plaza') === inPlazaArea); v.p.g.visible = vis;
       const ddx = v.tx - v.p.g.position.x, ddz = v.tz - v.p.g.position.z, dist = Math.hypot(ddx, ddz);
       if (dist > 12) { v.p.g.position.x = v.tx; v.p.g.position.z = v.tz; }
       else if (dist > .05) { const k = Math.min(1, dt * 6); v.p.g.position.x += ddx * k; v.p.g.position.z += ddz * k; }
@@ -1454,6 +1621,7 @@ function frame(now) {
     camLook.set(p.x, zone === 'plaza' ? 2.6 : 1, p.z); camera.lookAt(camLook);
     sun.position.set(p.x - 12, 22, p.z + 10); sun.target.position.set(p.x, 0, p.z);
     if (zone === 'room') cutWalls();
+    if (zone === 'shop') cutShopWalls();
     const fogFar = zone === 'plaza' ? 190 : 105; if (scene.fog.far !== fogFar) { scene.fog.far = fogFar; scene.fog.near = zone === 'plaza' ? 70 : 40; }
     placeLabel(me.el, p.x, p.y + 2.05, p.z);
     for (const v of peers.values()) { if (v.p.g.visible) placeLabel(v.p.el, v.p.g.position.x, v.p.g.position.y + 2.05, v.p.g.position.z, 40); else v.p.el.style.display = 'none'; }

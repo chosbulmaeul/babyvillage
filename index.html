@@ -146,6 +146,19 @@
     <input type="file" id="pvFile" accept="image/jpeg,image/png,image/webp" hidden>
   </div>
 </div>
+<div id="prodView" hidden>
+  <div class="pv">
+    <img id="prodImg" alt="상품 사진">
+    <p id="prodBrand" class="kicker"></p>
+    <h2 id="prodName"></h2>
+    <p id="prodPrice"></p>
+    <p id="prodDesc" class="sub"></p>
+    <button class="ghost" type="button" id="prodCoupon" hidden></button>
+    <a class="primary" id="prodStore" target="_blank" rel="noopener">스토어에서 보기</a>
+    <div class="row"><button class="ghost" type="button" id="prodGift">가족에게 선물 추천</button><button class="ghost" type="button" id="prodDecor" hidden>우리 아기방에 걸기</button></div>
+    <button class="ghost" type="button" id="prodClose">닫기</button>
+  </div>
+</div>
 <div id="toast" role="status"></div>
 <div id="fade"></div>
 <div class="screen" id="err" hidden><p>이 기기에서는 3D 화면을 보여줄 수 없어요. 크롬이나 사파리 최신 버전으로 열어 주세요.</p></div>
