@@ -49,6 +49,7 @@ const SKY = '#8fb9cc';
 const scene = new THREE.Scene(); scene.background = new THREE.Color(SKY); scene.fog = new THREE.Fog(SKY, 40, 105);
 const camera = new THREE.PerspectiveCamera(48, 1, .1, 400);
 const hemi = new THREE.HemisphereLight('#f3ead8', '#58744c', .62); scene.add(hemi);
+{ const PL = THREE.PointLight; THREE.PointLight = class extends PL { constructor(...a) { super(...a); if (!THREE.__noPool) { this.layers.disable(0); this.userData.pooled = true; (window.__plights = window.__plights || []).push(this); } } }; }
 const sun = new THREE.DirectionalLight('#ffe7c4', .78); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 80 }); scene.add(sun, sun.target);
 const matCache = new Map();
@@ -1346,7 +1347,7 @@ function buildFly() {
   // 구름: 부드러운 스프라이트
   { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'); for (let k = 0; k < 7; k++) { const cx = 30 + Math.random() * 68, cy = 40 + Math.random() * 40, r = 22 + Math.random() * 16, gr = x.createRadialGradient(cx, cy, 0, cx, cy, r); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); }
     const tx = new THREE.CanvasTexture(cv); FLY.clouds = [];
-    for (let k = 0; k < 260; k++) { const m = new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false, opacity: .95 }); const s = new THREE.Sprite(m); const hi = k > 230; s.position.set(650 + Math.random() * 2450, hi ? 175 + Math.random() * 30 : 92 + Math.random() * 22, (Math.random() - .5) * (k < 60 ? 160 : 1400)); const sc = hi ? 60 + Math.random() * 60 : 40 + Math.random() * 55; s.scale.set(sc * 1.6, sc, 1); g.add(s); FLY.clouds.push(s); } }
+    for (let k = 0; k < 85; k++) { const m = new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false, opacity: .9 }); const s = new THREE.Sprite(m); const hi = k > 70; s.position.set(650 + Math.random() * 2450, hi ? 175 + Math.random() * 30 : 92 + Math.random() * 22, (Math.random() - .5) * (k < 14 ? 220 : 1400)); const sc = hi ? 60 + Math.random() * 60 : 40 + Math.random() * 55; s.scale.set(sc * 1.6, sc, 1); g.add(s); FLY.clouds.push(s); } }
   // ── 창밖 경치 더하기 ──
   // 먼 산맥 (푸르스름하게)
   for (let k = 0; k < 34; k++) { const side = k % 2 ? 1 : -1, x = -300 + (k >> 1) * 90 + Math.random() * 40, z = side * (650 + Math.random() * 350), h = 110 + Math.random() * 170; mesh(new THREE.ConeGeometry(h * 1.5, h, 6), M(['#7f9fb8', '#8faac0', '#93a9b8'][k % 3]), x, h / 2 - 5, z, g); if (h > 210) mesh(new THREE.ConeGeometry(h * .42, h * .28, 6), M('#f4f6fa'), x, h * .87 - 5, z, g); }
@@ -1359,10 +1360,10 @@ function buildFly() {
   [[480, 70, -160, '#ff8fc8'], [620, 95, 210, '#ffe14d'], [760, 60, -260, '#7fe8ff'], [880, 110, 140, '#b77bff']].forEach(([x, y, z, c]) => { const b = new THREE.Group(); mesh(new THREE.SphereGeometry(7, 14, 10), M(c), 0, 8, 0, b).scale.y = 1.2; mesh(new THREE.ConeGeometry(5, 6, 14), M(c), 0, 1.5, 0, b).rotation.x = Math.PI; TB(b, 0, -2.6, 0, 2, 1.6, 2, '#8a5e40'); b.position.set(x, y, z); g.add(b); (FLY.balloons = FLY.balloons || []).push(b); });
   // 구름 바다 (순항 고도 아래로 깔리는 솜이불)
   { const cv = document.createElement('canvas'); cv.width = cv.height = 512; const x = cv.getContext('2d'); for (let k = 0; k < 220; k++) { const cx = Math.random() * 512, cy = Math.random() * 512, r = 20 + Math.random() * 60, gr = x.createRadialGradient(cx, cy, 0, cx, cy, r); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; [0, 512].forEach(ox => [0, 512].forEach(oy => { x.save(); x.translate(ox ? (cx > 256 ? -512 : 512) * 0 : 0, 0); x.restore(); })); x.fillRect(cx - r, cy - r, r * 2, r * 2); }
-    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 6); const sea = mesh(new THREE.PlaneGeometry(1500, 1800), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: .8, fog: true }), 1900, 86, 0, g); sea.rotation.x = -Math.PI / 2; FLY.cloudSea = sea; }
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 6); const sea = mesh(new THREE.PlaneGeometry(1500, 1800), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: .32, fog: true }), 1900, 86, 0, g); sea.rotation.x = -Math.PI / 2; FLY.cloudSea = sea; }
   // 뭉게구름 탑
   { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.6, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); const tx = new THREE.CanvasTexture(cv);
-    [[1300, -420], [1550, 380], [1800, -260], [2100, 520], [2350, -560], [2550, 300], [1700, 700], [2200, -800]].forEach(([cx, cz]) => { for (let k = 0; k < 26; k++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false })); const h = k / 26; s.position.set(cx + (Math.random() - .5) * 90 * (1 - h * .5), 80 + h * 120, cz + (Math.random() - .5) * 90 * (1 - h * .5)); const sc = (70 - h * 30) * (.7 + Math.random() * .6); s.scale.set(sc, sc * .8, 1); g.add(s); } }); }
+    [[1300, -520], [1800, 480], [2350, -660], [2200, -900]].forEach(([cx, cz]) => { for (let k = 0; k < 16; k++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false })); const h = k / 16; s.position.set(cx + (Math.random() - .5) * 90 * (1 - h * .5), 80 + h * 120, cz + (Math.random() - .5) * 90 * (1 - h * .5)); const sc = (70 - h * 30) * (.7 + Math.random() * .6); s.scale.set(sc, sc * .8, 1); g.add(s); } }); }
   // 지나가는 다른 비행기 · 새 떼 · 무지개
   { const p = new THREE.Group(); TC2(p, 0, 0, 0, 1.6, 1.6, 22, '#f6f6f8', 10).rotation.x = Math.PI / 2; TB(p, 0, -.4, 0, 22, .25, 4, '#e8eaee'); TB(p, 0, 3, -10, .25, 5, 3, '#2f4a8a'); p.rotation.y = Math.PI / 2; g.add(p); FLY.other = p; }
   { const bg = new THREE.Group(); for (let k = 0; k < 14; k++) { const b = new THREE.Group(); [-1, 1].forEach(sd => { const w = mesh(new THREE.BoxGeometry(1.4, .08, .4), M('#3a3048'), sd * .65, 0, 0, b); w.rotation.z = sd * .35; }); b.position.set((k % 5) * 4 - 8, Math.floor(k / 5) * 1.5, Math.abs(k % 5 - 2) * 3); bg.add(b); } g.add(bg); FLY.birds = bg; }
@@ -3155,36 +3156,26 @@ function coverTex(img, w, h) {
 }
 async function signedUrl(path) { const c = photoCache.get(path); if (c && c.url && c.exp > Date.now()) return c.url; const { data } = await sb.storage.from('bv-photos').createSignedUrl(path, 3600); if (!data) return null; photoCache.set(path, { url: data.signedUrl, exp: Date.now() + 3500e3 }); return data.signedUrl; }
 async function loadPhotos(rec) {
-  if (!sb || !myUid) return;
-  const { data } = await sb.from('bv_photos').select('slot,path,caption,owner').eq('house_id', rec.data.id);
-  if (inRoom !== rec || !data) return;
-  for (const row of data) {
-    const f = RU.frames.find(x => x.slot === row.slot); if (!f) continue; f.photo = row;
-    const url = await signedUrl(row.path); if (!url || inRoom !== rec) continue;
-    const img = new Image(); img.crossOrigin = 'anonymous'; img.onload = () => { if (inRoom !== rec || f.photo !== row) return; f.pic.material.map = coverTex(img, f.w, f.h); f.pic.material.needsUpdate = true; }; img.src = url;
-  }
+  if (!sb || !myUid) return; const n = RU.frames.length;
+  const [a, f] = await Promise.all([sb.from('bv_album').select('path,caption,week').eq('house_id', rec.data.id).order('created_at', { ascending: false }).limit(n), sb.from('bv_photos').select('slot,path,caption,owner').eq('house_id', rec.data.id).order('slot')]);
+  if (inRoom !== rec) return; const rows = [...(a.data || []).map(r => ({ ...r, album: true })), ...(f.data || [])].slice(0, n);
+  RU.frames.forEach((fr, k) => { const row = rows[k]; fr.photo = row || null; if (!row) { fr.pic.material.map = fr.defTex; fr.pic.material.needsUpdate = true; return; }
+    signedUrl(row.path).then(url => { if (!url || inRoom !== rec || fr.photo !== row) return; const img = new Image(); img.crossOrigin = 'anonymous'; img.onload = () => { if (inRoom !== rec || fr.photo !== row) return; fr.pic.material.map = coverTex(img, fr.w, fr.h); fr.pic.material.needsUpdate = true; }; img.src = url; }); });
 }
 let viewing = null;
 async function openPhoto(slot) {
   const rec = inRoom; if (!rec) return; const f = RU.frames.find(x => x.slot === slot); if (!f) return;
-  const info = myHouses.get(rec.data.id), member = !!info, mom = info && (info.is_mom || info.is_dad);
-  viewing = { rec, f };
+  const member = myHouses.has(rec.data.id); viewing = { rec, f };
   $('pvImg').hidden = true; $('pvEmpty').hidden = true; $('pvCap').textContent = '';
-  if (f.photo) {
-    const url = await signedUrl(f.photo.path); if (url) { $('pvImg').src = url; $('pvImg').hidden = false; }
-    $('pvCap').textContent = f.photo.caption || '';
-  } else if (slot === 0) { $('pvEmpty').textContent = '초음파 사진 자리예요. 진짜 초음파 사진을 넣어 보세요.'; $('pvEmpty').hidden = false; }
-  else { $('pvEmpty').textContent = member ? '비어 있는 액자예요. 사진을 넣어 주세요.' : '비어 있는 액자예요.'; $('pvEmpty').hidden = false; }
-  const canChange = member && (!f.photo || f.photo.owner === myUid || mom);
-  $('pvPick').hidden = !canChange; $('pvPick').textContent = f.photo ? '사진 바꾸기' : '사진 넣기';
-  $('pvRemove').hidden = !(f.photo && (f.photo.owner === myUid || mom));
-  $('pvCapIn').hidden = !canChange; $('pvCapIn').value = f.photo ? (f.photo.caption || '') : '';
+  if (f.photo) { const url = await signedUrl(f.photo.path); if (url) { $('pvImg').src = url; $('pvImg').hidden = false; } $('pvCap').textContent = (f.photo.week ? f.photo.week + '주 · ' : '') + (f.photo.caption || ''); }
+  else { $('pvEmpty').textContent = member ? '추억 극장 앨범에 사진을 올리면 액자가 최신 사진으로 자동으로 채워져요.' : '비어 있는 액자예요.'; $('pvEmpty').hidden = false; }
+  $('pvPick').hidden = !member; $('pvPick').textContent = '📷 앨범에 사진 올리기'; $('pvRemove').hidden = true; $('pvCapIn').hidden = true;
   $('photoView').hidden = false;
 }
 function closePhoto() { $('photoView').hidden = true; viewing = null; }
 $('pvClose').onclick = closePhoto;
 $('photoView').addEventListener('click', e => { if (e.target === $('photoView')) closePhoto(); });
-$('pvPick').onclick = () => $('pvFile').click();
+$('pvPick').onclick = () => { closePhoto(); openAlbum(); };
 async function shrink(file) {
   const url = URL.createObjectURL(file); try {
     const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
@@ -3280,9 +3271,8 @@ async function memBuild(rec) {
   MEM.slides = slides.concat([{ type: 'empty', text: '추억을 불러오는 중…', sub: '' }]);
   const photos = [], letters = [];
   if (sb && myUid) {
-    const [a, f, l, wsh] = await Promise.all([
+    const f = { data: [] }, [a, l, wsh] = await Promise.all([
       sb.from('bv_album').select('path,caption,week,created_at').eq('house_id', h.id).order('created_at', { ascending: false }).limit(150),
-      sb.from('bv_photos').select('path,caption,slot,created_at').eq('house_id', h.id).order('slot'),
       sb.from('bv_letters').select('name,body,week,mom_only').eq('house_id', h.id).eq('mom_only', false).order('created_at').limit(12),
       sb.from('bv_wishes').select('name,body,week').eq('house_id', h.id).order('created_at').limit(12)
     ]);
@@ -3471,7 +3461,7 @@ async function openAlbum() {
     const img = document.createElement('img'); img.alt = r.caption || '앨범 사진'; img.loading = 'lazy'; signedUrl(r.path).then(u => { if (u) img.src = u; });
     const cap = document.createElement('figcaption'); cap.textContent = (r.week ? r.week + '주 · ' : '') + (r.caption || '');
     d.append(img, cap);
-    if (r.owner === myUid || mom) { const x = document.createElement('button'); x.type = 'button'; x.textContent = '지우기'; x.onclick = async () => { if (x.dataset.sure !== '1') { x.dataset.sure = '1'; x.textContent = '정말요?'; return; } const { error } = await sb.from('bv_album').delete().eq('id', r.id); if (error) { toast('지우지 못했어요'); return; } sb.storage.from('bv-photos').remove([r.path]); d.remove(); if (inRoom) memBuild(inRoom); }; d.appendChild(x); }
+    if (r.owner === myUid || mom) { const x = document.createElement('button'); x.type = 'button'; x.textContent = '지우기'; x.onclick = async () => { if (x.dataset.sure !== '1') { x.dataset.sure = '1'; x.textContent = '정말요?'; return; } const { error } = await sb.from('bv_album').delete().eq('id', r.id); if (error) { toast('지우지 못했어요'); return; } sb.storage.from('bv-photos').remove([r.path]); d.remove(); if (inRoom) { memBuild(inRoom); loadPhotos(inRoom); } broadcast('photo', { h: rec.data.id }); }; d.appendChild(x); }
     box.appendChild(d);
   }
   if (data && data.length === 60) { const m = document.createElement('button'); m.type = 'button'; m.className = 'more'; m.textContent = '사진 더 보기'; m.style.gridColumn = '1/-1'; m.onclick = page; box.appendChild(m); } };
@@ -3493,7 +3483,7 @@ $('albumFile').onchange = async e => {
     } catch (err) { toast(errText(err, '사진을 올리지 못했어요')); }
   }
   btn.disabled = false; btn.textContent = '사진 올리기'; $('albumCap').value = '';
-  if (ok) { toast(`앨범에 사진 ${ok}장을 올렸어요. 추억 극장에 흘러나와요`); broadcast('photo', { h: rec.data.id }); openAlbum(); if (inRoom) memBuild(inRoom); }
+  if (ok) { toast(`앨범에 사진 ${ok}장을 올렸어요. 추억 극장에 흘러나와요`); broadcast('photo', { h: rec.data.id }); openAlbum(); if (inRoom) { memBuild(inRoom); loadPhotos(inRoom); } }
 };
 
 /* ---------- 캐릭터: 머리 모양·색·옷·소품을 고를 수 있는 치비 ---------- */
@@ -3545,9 +3535,12 @@ function makePerson(o) {
   const el = document.createElement('div'); el.className = 'nm'; el.innerHTML = '<u></u><i></i>';
   const tag = el.querySelector('i'); tag.textContent = clean(o.name); if (o.cls) tag.className = o.cls;
   $('labels').appendChild(el);
-  return { g, ...parts, el, walk: 0, emote: null, emoteT: 0, bubbleT: 0, sitH: 0, riding: false, bike: null, bikeColor: OUTFITS[parseLook(o.look).out][0] };
+  const P0 = { g, ...parts, el, walk: 0, emote: null, emoteT: 0, bubbleT: 0, sitH: 0, riding: false, bike: null, bikeColor: OUTFITS[parseLook(o.look).out][0] }; PEOPLE.add(P0); return P0;
 }
-function dropPerson(p) { scene.remove(p.g); p.el.remove(); }
+const PEOPLE = new Set();
+function dropPerson(p) { PEOPLE.delete(p); if (p.g.parent) p.g.parent.remove(p.g); p.el.remove(); }
+// 멀리 있는 사람은 그리지 않아요 (이름표도 원래 멀면 숨어요)
+function personLOD() { const c = camera.position; for (const p of PEOPLE) { if (me && p.g === me.g) continue; if (!p.g.parent) { if (!p.el.isConnected) { PEOPLE.delete(p); continue; } if (p.lodOff) { p.lodOff = false; p.g.traverse(o => o.layers.enable(0)); } continue; } const e = p.g.matrixWorld.elements, d = Math.hypot(e[12] - c.x, e[13] - c.y, e[14] - c.z); if (!p.lodOff && d > 58) { p.lodOff = true; p.g.traverse(o => o.layers.disable(0)); } else if (p.lodOff && d < 52) { p.lodOff = false; p.g.traverse(o => o.layers.enable(0)); } } }
 function say(p, text, ms = 4500) { const u = p.el.querySelector('u'); u.textContent = clean(text); clearTimeout(p.bubbleT); p.bubbleT = setTimeout(() => { u.textContent = ''; }, ms); }
 function makeBike(col) {
   const b = new THREE.Group(), fm = TN(col), dk = TN('#3a3440'), wheels = [];
@@ -4923,12 +4916,70 @@ function frame(now) {
     for (const o of itemObjs) if (o.row.kind === 'balloon') o.g.position.y = Math.sin(T * 1.5 + o.x) * .08;
   }
   for (let i = floaters.length - 1; i >= 0; i--) { const s = floaters[i], u = s.userData; u.t += dt; if (u.t < 0) continue; s.position.y += dt * 1.2; s.position.x += u.vx * dt; s.material.opacity = Math.max(0, 1 - u.t / 1.6); if (u.t > 1.6) { scene.remove(s); floaters.splice(i, 1); } }
+  lightPoolFrame(dt); batchFrame(); personLOD();
   renderer.render(scene, camera);
 }
 
+/* ---------- 부드럽게: 조명 풀(가까운 조명 4개만) + 정적 메시 자동 합치기(그리기 횟수 줄이기) ---------- */
+const LPOOL = { slots: [], src: [], t: 0, ready: false };
+function lightPoolInit() {
+  LPOOL.src = window.__plights || []; THREE.__noPool = true;
+  for (let k = 0; k < 4; k++) { const l = new THREE.PointLight('#ffffff', 0, 10, 2); l.userData.pool = true; scene.add(l); LPOOL.slots.push(l); }
+  THREE.__noPool = false; LPOOL.ready = true;
+}
+const _lw = new THREE.Vector3();
+function lightPoolFrame(dt) {
+  if (!LPOOL.ready) return; LPOOL.t += dt; if (LPOOL.t > 3) { LPOOL.t = 0; const keep = LPOOL.src.filter(l => { let q = l; while (q && q !== scene) q = q.parent; return !!q || !l.parent; }); LPOOL.src.length = 0; LPOOL.src.push(...keep); }
+  const c = camera.position, p = me.g.position, cand = [];
+  for (const l of LPOOL.src) { if (!(l.intensity > 0)) continue; let v = l.visible, q = l.parent; while (v && q) { if (!q.visible) v = false; q = q.parent; } if (!v) continue; l.getWorldPosition(_lw); const d = Math.min(_lw.distanceTo(p), _lw.distanceTo(c)); if (d > (l.distance || 60) + 6) continue; cand.push([d - l.intensity * 4 - (l.distance > 100 ? 40 : 0), l, _lw.clone()]); }
+  cand.sort((a, b) => a[0] - b[0]);
+  LPOOL.slots.forEach((s, k) => { const e = cand[k]; if (!e) { s.intensity = 0; return; } const l = e[1]; s.position.copy(e[2]); s.color.copy(l.color); s.intensity = l.intensity; s.distance = l.distance; s.decay = l.decay; });
+}
+// 정적 메시 합치기: 몇 초 지켜봐서 움직이지 않는 것만 재질별·구역별로 하나로 합쳐요. 나중에 바뀌면 자동으로 원래대로 풀어요
+const BATCH = { roots: [], t: 0 };
+function batchRoot(root, active) { BATCH.roots.push({ root: typeof root === 'function' ? null : root, rootFn: typeof root === 'function' ? root : null, active, st: 'wait', t: 0, samples: [], chunks: [], bad: new Set() }); }
+function _effVis(o, root) { let q = o; while (q && q !== root) { if (!q.visible) return false; q = q.parent; } return !!q; }
+function _batchCands(R) { const out = []; R.root.updateMatrixWorld(true); R.root.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.userData.batch || o.children.length || R.bad.has(o)) return; const m = o.material, g = o.geometry; if (!m || Array.isArray(m) || m.transparent || m.map || m.vertexColors || !g || !g.attributes.position || !g.attributes.normal || g.attributes.position.count > 6000 || Object.keys(o.userData).length || o.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender || g.morphAttributes.position) return; if (!_effVis(o, R.root)) return; if (o.matrixWorld.determinant() <= 0) return; out.push(o); }); return out; }
+function _msig(m) { return [m.type, m.color ? m.color.getHex() : '', m.emissive ? m.emissive.getHex() : '', m.emissiveIntensity, m.roughness, m.metalness, m.flatShading, m.side, m.fog, m.toneMapped, m.opacity, m.wireframe, m.gradientMap ? m.gradientMap.uuid : '', m.depthWrite, m.depthTest, m.polygonOffset, m.visible].join('|'); }
+function _sig(o) { return o.matrixWorld.elements.map(v => v.toFixed(3)).join(',') + (_effVis(o, BATCH.cur) ? 1 : 0) + _msig(o.material); }
+function _mergeChunk(R, list) {
+  let nv = 0, ni = 0; list.forEach(o => { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; });
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  const inv = new THREE.Matrix4().copy(R.root.matrixWorld).invert(), mt = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3();
+  let vo = 0, io = 0;
+  list.forEach(o => { const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, n = P.count; mt.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(mt);
+    for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(mt); pos[(vo + i) * 3] = v.x; pos[(vo + i) * 3 + 1] = v.y; pos[(vo + i) * 3 + 2] = v.z; v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor[(vo + i) * 3] = v.x; nor[(vo + i) * 3 + 1] = v.y; nor[(vo + i) * 3 + 2] = v.z; }
+    if (g.index) { const I = g.index.array; for (let i = 0; i < g.index.count; i++) idx[io + i] = I[i] + vo; io += g.index.count; } else { for (let i = 0; i < n; i++) idx[io + i] = vo + i; io += n; }
+    vo += n; });
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeBoundingSphere(); geo.computeBoundingBox();
+  const m = new THREE.Mesh(geo, list[0].material); m.castShadow = list[0].castShadow; m.receiveShadow = list[0].receiveShadow; m.userData.batch = true; m.matrixAutoUpdate = false; m.raycast = () => { }; R.root.add(m); m.updateMatrix();
+  const members = list.map(o => ({ o, sig: o.matrixWorld.elements.slice(), mat: o.material, ms: _msig(o.material) })); list.forEach(o => o.layers.disable(0));
+  R.chunks.push({ m, members });
+}
+function _unchunk(R, ch, badOnes) { R.root.remove(ch.m); ch.m.geometry.dispose(); ch.members.forEach(e => e.o.layers.enable(0)); badOnes.forEach(o => R.bad.add(o)); R.chunks = R.chunks.filter(c => c !== ch); const ok = ch.members.map(e => e.o).filter(o => !R.bad.has(o) && _attached(o, R.root)); if (ok.length > 1) _mergeChunk(R, ok); }
+function _attached(o, root) { let q = o; while (q) { if (q === root) return true; q = q.parent; } return false; }
+function _build(R) {
+  const S1 = R.samples[0], cands = _batchCands(R).filter(o => S1.has(o) && R.samples.every(s => s.get(o) === S1.get(o)));
+  const groups = new Map(); const inv = new THREE.Matrix4().copy(R.root.matrixWorld).invert(), v = new THREE.Vector3();
+  cands.forEach(o => { v.setFromMatrixPosition(o.matrixWorld).applyMatrix4(inv); const key = _msig(o.material) + '|' + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0) + '|' + Math.floor(v.x / 45) + ',' + Math.floor(v.z / 45); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(o); });
+  groups.forEach(list => { if (list.length > 1) _mergeChunk(R, list); });
+}
+function _check(R) {
+  for (const ch of [...R.chunks]) { const bad = []; for (const e of ch.members) { const o = e.o; if (!_attached(o, R.root) || !o.visible || o.material !== e.mat || _msig(o.material) !== e.ms) { bad.push(o); continue; } const a = o.matrixWorld.elements; for (let i = 0; i < 16; i++) if (Math.abs(a[i] - e.sig[i]) > 1e-3) { bad.push(o); break; } if (bad[bad.length - 1] === o) continue; let q = o.parent; while (q && q !== R.root) { if (!q.visible) { bad.push(o); break; } q = q.parent; } } if (bad.length) _unchunk(R, ch, bad); }
+}
+function batchFrame() {
+  const nw = performance.now(), dt = Math.min(1, (nw - (BATCH.last || nw)) / 1000); BATCH.last = nw;
+  for (const R of BATCH.roots) { if (!R.root && R.rootFn) R.root = R.rootFn() || null; if (!R.root || !R.active()) continue; R.t += dt; BATCH.cur = R.root;
+    if (R.st === 'wait' && R.t > 1.2) { R.st = 'obs'; R.t = 0; }
+    if (R.st === 'obs' && R.t > R.samples.length * 1.4) { const mp = new Map(); _batchCands(R).forEach(o => mp.set(o, _sig(o))); R.samples.push(mp); if (R.samples.length >= 4) { if (R.night) { const was = nightOn; [true, false].forEach(nv => { setNight(nv); const m2 = new Map(); _batchCands(R).forEach(o => m2.set(o, _sig(o))); R.samples.push(m2); }); setNight(was); } _build(R); R.samples = []; R.st = 'on'; R.t = 0; } }
+    if (R.st === 'on' && R.t > 1) { R.t = 0; _check(R); } }
+}
+
+batchRoot(plazaGroup, () => zone === 'plaza' || zone === 'hroom'); BATCH.roots[0].night = true;
+batchRoot(() => AIR.g, () => zone === 'air'); batchRoot(() => BEACH.g, () => zone === 'beach'); batchRoot(() => AQUA.g, () => zone === 'aqua'); batchRoot(() => HT.g, () => zone === 'hotel');
 /* ---------- 시작 ---------- */
 (async () => {
-  resize(); requestAnimationFrame(frame);
+  resize(); lightPoolInit(); requestAnimationFrame(frame);
   if (!sb) { $('loading').innerHTML = '<p>연결하지 못했어요. 새로고침해 주세요.</p>'; return; }
   try { await loadMine(); } catch {}
   if (mainHouse) { const { data } = await sb.from('bv_houses').select('village').eq('id', mainHouse).maybeSingle(); if (data) village = data.village; }
