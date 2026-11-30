@@ -244,3 +244,27 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 #recOv .rrow{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 #recOv button,#recOv a{border:0;border-radius:999px;background:#ece5da;color:#2b2a3a;padding:9px 16px;font:inherit;font-size:14px;text-decoration:none;cursor:pointer}
 #recOv a.primary{background:#2f4a8a;color:#fff}
+
+/* 별빛 해변 팝업 (가게 · 소원 게시판) */
+.bpop{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(30,24,40,.45);padding:16px}
+.bpop .bp2{width:min(440px,100%);max-height:84vh;overflow:auto;background:#fbf8f2;border-radius:18px;padding:16px;font-family:"Jua","Gowun Dodum",sans-serif;color:#2b2a3a;display:flex;flex-direction:column;gap:10px}
+.bpop header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bpop header b{font-size:17px}
+.bpop header button,.bpop .wish button{border:0;border-radius:999px;background:#ece5da;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+.bpop .sub{margin:0;font-size:13px;color:#6e6a7a;line-height:1.5}
+.bpop .bal{margin:0;font-size:14px;color:#a8553a}
+.bpop .goods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.bpop .good{border:1.5px solid #e6dfd4;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:3px;background:#fff}
+.bpop .good i{width:28px;height:28px;border-radius:50%}
+.bpop .good small{color:#8a8494;font-size:11px}
+.bpop .good span{font-size:12px;color:#5a6a8a}
+.bpop .good button,.bpop .primary{border:0;border-radius:999px;background:#2f4a8a;color:#fff;padding:7px 10px;font:inherit;font-size:13px;cursor:pointer;margin-top:4px}
+.bpop .good button:disabled{opacity:.5}
+.bpop form{display:flex;flex-direction:column;gap:6px}
+.bpop textarea{border:1.5px solid #e6dfd4;border-radius:12px;padding:10px;font:15px "Gowun Dodum",sans-serif;resize:none}
+.bpop .wishes{display:flex;flex-direction:column;gap:6px}
+.bpop .wish{background:#fff6e0;border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}
+.bpop .wish p{margin:0;font-size:15px;grid-column:1}
+.bpop .wish small{grid-column:1;color:#8a8494;font-size:11px}
+.bpop .wish button{grid-column:2;grid-row:1/span 2}
+#reefOut{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 64px);z-index:40;border:0;border-radius:999px;background:#ffe14d;color:#2b2a3a;padding:9px 18px;font:15px "Jua",sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.2);cursor:pointer}
