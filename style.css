@@ -339,3 +339,9 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 .chat .m{max-width:86%}
 .free{margin:2px 0 4px;text-align:center;font:15px var(--font-display);color:#c0607a;background:#fff0f3;border-radius:999px;padding:7px 12px}
 .lrow .lnk{font-size:13px;color:var(--muted);padding:8px 6px;align-self:center}
+.bpop .wkgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.bpop .wk{aspect-ratio:1;border:1.5px dashed #e6c9cf;border-radius:10px;background:#fff center/cover no-repeat;font:12px "Jua",sans-serif;color:#b08a94;cursor:pointer;position:relative;padding:0}
+.bpop .wk span{position:absolute;left:4px;bottom:3px;background:rgba(255,255,255,.85);border-radius:6px;padding:0 4px}
+.bpop .wk.has{border:1.5px solid #f0c75a;color:#5a3e4e}
+.bpop .wk.now{border:2px solid #e2826b;box-shadow:0 0 0 3px #fde3dc}
+.bpop .wk.later{opacity:.35}

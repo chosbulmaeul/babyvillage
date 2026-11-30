@@ -1985,6 +1985,7 @@ function ultrasoundTex() {
 const ROOM_DOOR = { x: ROOM.x, z: ROOM.z + RD - .9 };
 let inRoom = null;
 function dressRoom(rec) {
+  try { refreshWeekBook(rec); } catch { }
   const h = rec.data, { w, left } = weekInfo(h.due);
   RU.wallMat.color.set(WALLS[h.wall] || WALLS.cream); RU.floorMat.color.set(FLOORS[h.floor] || FLOORS.oak);
   RU.crib.visible = true; RU.mobile.visible = w >= 20; RU.bag.visible = w >= 37;
@@ -3327,7 +3328,7 @@ async function memBuild(rec) {
   const photos = [], letters = [];
   if (sb && myUid) {
     const f = { data: [] }, [a, l, wsh] = await Promise.all([
-      sb.from('bv_album').select('path,caption,week,month,created_at').eq('house_id', h.id).order('created_at', { ascending: false }).limit(150),
+      sb.from('bv_album').select('path,caption,week,month,slot_week,created_at').eq('house_id', h.id).order('created_at', { ascending: false }).limit(150),
       sb.from('bv_letters').select('name,body,week,mom_only').eq('house_id', h.id).eq('mom_only', false).order('created_at').limit(12),
       sb.from('bv_wishes').select('name,body,week').eq('house_id', h.id).eq('hidden', false).order('created_at').limit(12)
     ]);
@@ -3340,7 +3341,7 @@ async function memBuild(rec) {
   if (MEM.rec !== rec) return;
   const imgs = await Promise.all(photos.map(async r => { const u = await signedUrl(r.path); return u ? { r, img: await loadImg(u) } : null; }));
   if (MEM.rec !== rec) return;
-  const ph = imgs.filter(x => x && x.img).map((x, i) => ({ type: 'photo', img: x.img, caption: x.r.caption || '', week: x.r.week, month: x.r.month, tilt: (i % 3) - 1, dir: i % 2 ? 1 : -1 }));
+  const ph = imgs.filter(x => x && x.img).map((x, i) => ({ type: 'photo', img: x.img, caption: x.r.caption || '', week: x.r.slot_week || x.r.week, month: x.r.month, tilt: (i % 3) - 1, dir: i % 2 ? 1 : -1 }));
   const lt = letters.map(r => ({ type: r.wish ? 'wish' : 'letter', text: clean(r.body).slice(0, 90), from: clean(r.name), week: r.week }));
   if (sb && myUid && h.born_on) { try { const { data: fs } = await sb.from('bv_firsts').select('kind,day,note,name').eq('house_id', h.id).order('day'); (fs || []).forEach(r => { const f = FIRSTS.find(x => x[0] === r.kind); if (f) lt.push({ type: 'first', e: f[2], n: f[1], day: r.day, text: clean(r.note || ''), from: clean(r.name) }); }); } catch { } }
   // 사진 2장마다 편지 하나씩 섞기
@@ -3494,7 +3495,7 @@ async function recordMemory(vert) { ping('video');
   ov.querySelector('#recClose').onclick = () => { ov.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); };
   const sh = ov.querySelector('#recShare'); if (sh) sh.onclick = () => navigator.share({ files: [file], title: `${nick} 추억 영상` }).catch(() => {});
 }
-function closeMemory() { $('memView').hidden = true; musicStop(); music.on = false; bgmPlay(); }
+function closeMemory() { if (MEM.weekMode) { MEM.weekMode = false; if (inRoom) memBuild(inRoom); } $('memView').hidden = true; musicStop(); music.on = false; bgmPlay(); }
 $('memClose').onclick = closeMemory;
 $('memSave').onclick = () => { const ov = popup('recPick', `<header><b>🎬 어떤 영상으로 만들까요?</b><button type="button" data-x>닫기</button></header><p class="sub">노래와 함께 처음부터 끝까지 녹화해요.</p><div class="floors" style="grid-template-columns:1fr 1fr"><button type="button" data-v="1">📱 세로 영상<br><small>인스타 릴스·스토리, 카톡</small></button><button type="button" data-v="0">🖥 가로 영상<br><small>TV·유튜브</small></button></div>`); ov.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { ov.remove(); recordMemory(b.dataset.v === '1'); }); };
 $('memPlay').onclick = () => { MEM.playing = !MEM.playing; $('memPlay').textContent = MEM.playing ? '일시정지' : '다시 재생'; if (MEM.playing) musicStart(); else musicStop(); };
@@ -3961,6 +3962,54 @@ async function openFirsts() { ping('firsts');
     L.appendChild(d);
   });
 }
+/* ---------- 이번 주의 한 장: 방 안 책 한 권 (빈칸이 있어도 괜찮아요) ---------- */
+const WBOOK = { g: null, cv: null, tex: null, rec: null };
+function buildWeekBook() {
+  const g = new THREE.Group(); TB(g, 0, .45, 0, .7, .9, .5, '#c9946c'); TB(g, 0, .92, -.05, .76, .06, .56, '#a77b5a');
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 320; const tex = new THREE.CanvasTexture(cv);
+  const book = mesh(new THREE.BoxGeometry(.56, .7, .06), [M('#e8a7b6'), M('#e8a7b6'), M('#f6efe4'), M('#f6efe4'), new THREE.MeshStandardMaterial({ map: tex }), M('#e8a7b6')], 0, 1.3, 0, g); book.rotation.x = -.35;
+  g.position.set(4.9, 0, -6.1); room.add(g); RU.boxes.push({ x: 4.9, z: -6.1, hx: .45, hz: .35 });
+  WBOOK.g = g; WBOOK.cv = cv; WBOOK.tex = tex; drawWeekCover(null, 0, 0);
+}
+function drawWeekCover(img, n, wk) {
+  const x = WBOOK.cv.getContext('2d'); x.fillStyle = '#f6e1e6'; x.fillRect(0, 0, 256, 320); x.fillStyle = '#5a3e4e'; x.textAlign = 'center'; x.font = '28px "Jua", sans-serif'; x.fillText('이번 주의 한 장', 128, 40);
+  x.fillStyle = '#fffaf2'; x.fillRect(38, 58, 180, 180);
+  if (img) { const s = Math.max(172 / img.width, 172 / img.height), w = img.width * s, h = img.height * s; x.save(); x.beginPath(); x.rect(42, 62, 172, 172); x.clip(); x.drawImage(img, 128 - w / 2, 148 - h / 2, w, h); x.restore(); }
+  else { x.fillStyle = '#e8c9cf'; x.font = '64px sans-serif'; x.fillText('📷', 128, 170); }
+  x.fillStyle = '#5a3e4e'; x.font = '22px "Jua", sans-serif'; x.fillText(n ? `벌써 ${n}번 기록했어요` : '첫 한 장을 남겨 봐요', 128, 274); if (wk) { x.font = '18px "Jua", sans-serif'; x.fillStyle = '#9a6e7e'; x.fillText(`지금 ${wk}주`, 128, 302); }
+  WBOOK.tex.needsUpdate = true;
+}
+async function weekBookRows(id) { const { data } = await sb.from('bv_album').select('id,path,slot_week,created_at').eq('house_id', id).not('slot_week', 'is', null).order('slot_week'); return data || []; }
+async function refreshWeekBook(rec) {
+  if (!WBOOK.g) buildWeekBook(); WBOOK.rec = rec; if (!sb || !myUid) return; const wk = weekInfo(rec.data.due).w;
+  const rows = await weekBookRows(rec.data.id); if (WBOOK.rec !== rec) return; const last = rows[rows.length - 1];
+  if (!last) { drawWeekCover(null, 0, rec.data.born_on ? 0 : wk); return; }
+  const url = await signedUrl(last.path); const img = url ? await loadImg(url) : null; if (WBOOK.rec === rec) drawWeekCover(img, new Set(rows.map(r => r.slot_week)).size, rec.data.born_on ? 0 : wk);
+}
+async function openWeekBook() {
+  const rec = inRoom; if (!rec || !sb) return; const h = rec.data, id = h.id, mm = myHouses.get(id), can = !!mm, nowW = Math.min(40, weekInfo(h.due).w), last = h.born_on ? 40 : Math.max(4, nowW);
+  const ov = popup('wbook', `<header><b>📖 ${clean(h.nick)} · 이번 주의 한 장</b><button type="button" data-x>닫기</button></header><p class="sub">그 주를 대표하는 사진 한 장이면 돼요. 배 사진, 초음파, 그날의 일상 무엇이든 좋아요. 빈칸이 있어도 괜찮아요.</p><div class="wkgrid" id="wkGrid"></div><div class="nb" style="display:flex;gap:8px"><button type="button" class="go2" id="wkPlay" style="flex:1">▶ 모아 보기</button></div><input type="file" id="wkFile" accept="image/*" hidden>`);
+  const G = ov.querySelector('#wkGrid'), rows = await weekBookRows(id), by = new Map(); rows.forEach(r => { if (!by.has(r.slot_week)) by.set(r.slot_week, r); });
+  let pick = 0; const file = ov.querySelector('#wkFile');
+  for (let w = 4; w <= 40; w++) {
+    const r = by.get(w), b = document.createElement('button'); b.type = 'button'; b.className = 'wk' + (w === nowW && !h.born_on ? ' now' : '') + (w > last ? ' later' : ''); b.innerHTML = `<span>${w}주</span>`;
+    if (r) signedUrl(r.path).then(u => { if (u) { b.style.backgroundImage = `url("${u}")`; b.classList.add('has'); } });
+    b.onclick = () => { if (r) { signedUrl(r.path).then(u => { if (u) { $('pvImg').src = u; $('pvImg').hidden = false; $('pvEmpty').hidden = true; $('pvCap').textContent = `${w}주의 한 장`; $('pvPick').hidden = true; $('pvRemove').hidden = true; $('pvCapIn').hidden = true; $('photoView').hidden = false; } }); return; }
+      if (!can) { toast('가족이 남긴 사진을 기다려요'); return; } if (w > last) { toast('아직 오지 않은 주예요'); return; } pick = w; file.click(); };
+    G.appendChild(b);
+  }
+  file.onchange = async () => { const f = file.files[0]; file.value = ''; if (!f || !pick) return; const w = pick; toast(`${w}주 사진을 올리는 중…`);
+    try { const blob = await shrink(f); const path = `${id}/week-${w}-${Date.now()}.jpg`; const up = await sb.storage.from('bv-photos').upload(path, blob, { contentType: 'image/jpeg' }); if (up.error) throw up.error;
+      const { error } = await sb.from('bv_album').insert({ house_id: id, path, caption: `${w}주의 한 장`, slot_week: w }); if (error) { await sb.storage.from('bv-photos').remove([path]); throw error; }
+      toast(`📖 ${w}주의 한 장을 남겼어요!`, 2600); hearts(me.g.position, 6); ov.remove(); openWeekBook(); refreshWeekBook(rec); memBuild(rec); loadPhotos(rec); }
+    catch (er) { toast(errText(er, '올리지 못했어요')); } };
+  ov.querySelector('#wkPlay').onclick = async () => {
+    const list = [...by.values()].sort((a, b) => a.slot_week - b.slot_week); if (!list.length) { toast('아직 모은 사진이 없어요'); return; }
+    ov.remove(); toast('사진을 불러오는 중…', 1500); const imgs = await Promise.all(list.map(async r => { const u = await signedUrl(r.path); return u ? { r, img: await loadImg(u) } : null; }));
+    const slides = [{ type: 'title', text: `${h.nick}의 열 달`, sub: '이번 주의 한 장 모음' }].concat(imgs.filter(x => x && x.img).map((x, i) => ({ type: 'photo', img: x.img, caption: '', week: x.r.slot_week, tilt: 0, dir: i % 2 ? 1 : -1 })));
+    slides.push({ type: 'end', sub: `${h.nick}야, 이렇게 자랐어`, text: `${list.length}장`, foot: '사랑해' }); openMemory(); MEM.slides = slides; MEM.t = 0; MEM.weekMode = true;
+  };
+}
 const ROOM_SEATS = [[-.7, 2.35, Math.PI, .6], [.7, 2.35, Math.PI, .6], [4.6, 2.2, Math.PI * .88, .64], [-3.2, 2.6, Math.PI, .36]];
 function itemSeats(o) {
   const r = o.row.rot || 0, out = [];
@@ -4036,6 +4085,7 @@ function nearTarget() {
     { const bn = !me.seat && babyNear(p); if (bn) return bn; }
     { const dn = !me.seat && dogNear(p); if (dn) return dn; }
     if (Math.hypot(p.x - (ROOM.x - RW + 1), p.z - (ROOM.z + 2.6)) < 1.5) return { k: 'bAct', label: '⭐ 처음 기록 보기', fn: openFirsts };
+    if (Math.hypot(p.x - (ROOM.x + 4.9), p.z - (ROOM.z - 5.3)) < 1.5) return { k: 'bAct', label: '📖 이번 주의 한 장', fn: openWeekBook };
     if (RU.crib.visible && Math.hypot(p.x - (ROOM.x - 7.2), p.z - (ROOM.z - 4.6)) < 1.4) return { k: 'crib', label: '아기 침대 들여다보기' };
     if (Math.hypot(p.x - MEM.spot.x, p.z - MEM.spot.z) < 3.2) return { k: 'mem', label: '추억 극장 크게 보기' };
     return null;
@@ -4510,10 +4560,11 @@ async function dailyNews(force) {
       : `<div class="nw big">👶</div><b class="nt">${clean(h.nick)} 태어난 지 ${bi.days}일째</b><p>${MONTH_DEV[Math.min(12, Math.max(1, bi.months + 1))]}</p>${bi.next ? `<small>${bi.next[1]}까지 ${bi.next[0] - bi.days}일 남았어요</small>` : ''}`; }
   else if (wl) top = `<div class="nw big">${wl.e}</div><b class="nt">${wl.w}주 ${clean(h.nick)}${josa(h.nick, '는', '는')} ${wl.fruit}만 해요</b><p>${wl.dev}</p><small>💡 이번 주 가족 할 일 · ${wl.tip}</small>`;
   const famHtml = fam && fam.n ? `<div class="nf"><b>지난번 이후 가족이 남긴 것</b><div class="nfr">${fam.a ? `<button type="button" data-n="album">📷 사진 ${fam.a}</button>` : ''}${fam.l ? `<button type="button" data-n="mail">💌 편지 ${fam.l}</button>` : ''}${fam.w ? `<button type="button" data-n="wish">✨ 소원 ${fam.w}</button>` : ''}${fam.c ? `<button type="button" data-n="chat">💬 대화 ${fam.c}</button>` : ''}</div></div>` : '';
-  const ov = popup('news', `<header><b>🌟 ${clean(h.nick)}네 오늘의 소식</b><button type="button" data-x>닫기</button></header><div class="news">${top}${famHtml}<p class="fine">${bi ? '' : '주수별 이야기는 일반적인 정보예요. 아기마다 조금씩 달라요.'}</p><div class="nb">${bi ? '<button type="button" class="ghost2" id="newsPhoto">📸 이번 달 성장 사진</button>' : ''}${(wl || bi) ? '<button type="button" class="ghost2" id="newsShare">📢 가족 대화방에 알리기</button>' : ''}<button type="button" class="go2" id="newsOk">좋아요</button></div></div>`);
+  const ov = popup('news', `<header><b>🌟 ${clean(h.nick)}네 오늘의 소식</b><button type="button" data-x>닫기</button></header><div class="news">${top}${famHtml}<p class="fine">${bi ? '' : '주수별 이야기는 일반적인 정보예요. 아기마다 조금씩 달라요.'}</p><div class="nb">${bi ? '<button type="button" class="ghost2" id="newsPhoto">📸 이번 달 성장 사진</button>' : ''}${wl && weekNew ? '<button type="button" class="ghost2" id="newsWeek">📖 이번 주 한 장</button>' : ''}${(wl || bi) ? '<button type="button" class="ghost2" id="newsShare">📢 가족 대화방에 알리기</button>' : ''}<button type="button" class="go2" id="newsOk">좋아요</button></div></div>`);
   const done = () => { st.last = new Date().toISOString(); if (wl) st.w = wl.w; if (bi) { st.m = bi.months; if (mile) st.mile = bi.days; } try { localStorage.setItem('bv_news_' + id, JSON.stringify(st)); } catch { } ov.remove(); };
   ov.querySelector('#newsOk').onclick = done; ov.querySelector('[data-x]').onclick = done;
   ov.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { done(); const k = b.dataset.n; if (k === 'chat') openFam(id); else if (k === 'album') { goRoomAnd(id, () => openAlbum()); } else if (k === 'mail') { goRoomAnd(id, () => $('bMail') && $('bMail').click()); } else if (k === 'wish') toast('광장 가운데 별 분수에서 가족의 소원을 볼 수 있어요', 3200); });
+  { const nw = ov.querySelector('#newsWeek'); if (nw) nw.onclick = () => { done(); goRoomAnd(id, () => openWeekBook()); }; }
   { const np = ov.querySelector('#newsPhoto'); if (np) np.onclick = () => { done(); goRoomAnd(id, () => { openAlbum(); toast(`${bi.months}개월 ${h.nick} 사진을 올려 주세요. 매달 같은 자리에서 찍으면 크는 게 한눈에 보여요 📸`, 4200); }); }; }
   const sh = ov.querySelector('#newsShare'); if (sh) sh.onclick = async () => {
     const body = bi ? `📢 ${h.nick} 태어난 지 ${bi.days}일째예요! ${MONTH_DEV[Math.min(12, Math.max(1, bi.months + 1))]}` : `📢 ${wl.w}주 소식: ${h.nick}${josa(h.nick, '는', '는')} 이제 ${wl.fruit}만 해요 ${wl.e} ${wl.dev}`;
@@ -4772,7 +4823,8 @@ async function openWhisper(uid, name) { ping('whisper');
   const box = $('wList'); box.innerHTML = '<p class="empty">불러오는 중…</p>';
   try {
     await ensureAuth(); subWhispers();
-    const { data, error } = await sb.from('bv_whispers').select('from_uid,to_uid,from_name,body,created_at').or(`and(from_uid.eq.${myUid},to_uid.eq.${uid}),and(from_uid.eq.${uid},to_uid.eq.${myUid})`).order('created_at', { ascending: false }).limit(40);
+    const hid = await sb.from('bv_whisper_hide').select('at').eq('other', uid).maybeSingle(); const since = hid.data ? hid.data.at : '1970-01-01';
+    const { data, error } = await sb.from('bv_whispers').select('from_uid,to_uid,from_name,body,created_at').or(`and(from_uid.eq.${myUid},to_uid.eq.${uid}),and(from_uid.eq.${uid},to_uid.eq.${myUid})`).gt('created_at', since).order('created_at', { ascending: false }).limit(40);
     if (error) throw error; if (!wOpen || wOpen.uid !== uid) return;
     box.innerHTML = data.length ? '' : '<p class="empty">살짝 말을 걸어 보세요</p>';
     data.reverse().forEach(r => chatRow(box, r.from_name || name, r.body, r.from_uid === myUid, r.created_at));
@@ -4867,8 +4919,8 @@ async function talkInit() {
   const since = k => SEEN[k] || SEEN.base;
   const jobs = [...myHouses.keys()].filter(id => !(myHouses.get(id) || {}).is_friend).map(async id => { const { count } = await sb.from('bv_famchat').select('id', { count: 'exact', head: true }).eq('house_id', id).neq('uid', myUid).gt('created_at', since('fam:' + id)); UNREAD.set('fam:' + id, count || 0); });
   if (villageMom()) jobs.push((async () => { const k = 'mom:' + village, { data } = await sb.from('bv_chat').select('uid').eq('village', village).neq('uid', myUid).gt('created_at', since(k)).limit(200); UNREAD.set(k, (data || []).filter(r => !BLOCK.has(r.uid)).length); })());
-  jobs.push((async () => { const { data } = await sb.from('bv_whispers').select('from_uid,to_uid,from_name,body,created_at').or(`from_uid.eq.${myUid},to_uid.eq.${myUid}`).order('created_at', { ascending: false }).limit(300);
-    WCONV.clear(); (data || []).forEach(r => { const other = r.from_uid === myUid ? r.to_uid : r.from_uid; if (BLOCK.has(other)) return; let c = WCONV.get(other); if (!c) { c = { uid: other, name: '', last: r.created_at, body: r.body }; WCONV.set(other, c); } if (r.from_uid !== myUid && !c.name) c.name = r.from_name; if (r.from_uid !== myUid && r.created_at > since('w:' + other)) UNREAD.set('w:' + other, (UNREAD.get('w:' + other) || 0) + 1); });
+  jobs.push((async () => { const hs = await sb.from('bv_whisper_hide').select('other,at'); const HID = new Map((hs.data || []).map(r => [r.other, r.at])); const { data } = await sb.from('bv_whispers').select('from_uid,to_uid,from_name,body,created_at').or(`from_uid.eq.${myUid},to_uid.eq.${myUid}`).order('created_at', { ascending: false }).limit(300);
+    WCONV.clear(); (data || []).forEach(r => { const other = r.from_uid === myUid ? r.to_uid : r.from_uid; if (BLOCK.has(other) || (HID.get(other) && r.created_at <= HID.get(other))) return; let c = WCONV.get(other); if (!c) { c = { uid: other, name: '', last: r.created_at, body: r.body }; WCONV.set(other, c); } if (r.from_uid !== myUid && !c.name) c.name = r.from_name; if (r.from_uid !== myUid && r.created_at > since('w:' + other)) UNREAD.set('w:' + other, (UNREAD.get('w:' + other) || 0) + 1); });
     WCONV.forEach(c => { if (!c.name) c.name = BLOCKN[c.uid] || (WNAME[c.uid] || '이웃'); }); })());
   await Promise.allSettled(jobs); talkBadge(); talkListen();
 }
@@ -4880,9 +4932,9 @@ function talkListen() {
   for (const id of [...myHouses.keys()].filter(id => !(myHouses.get(id) || {}).is_friend)) ch = ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bv_famchat', filter: 'house_id=eq.' + id }, ({ new: r }) => {
     if (!r || r.uid === myUid) return; const k = 'fam:' + r.house_id;
     if (famOpen === r.house_id && !$('sheetFam').hidden) { famRow(r); markSeen(k); return; }
-    bump(k); const h = houses.get(r.house_id); notifyPop(`🏡 ${clean(r.name || '가족')}: ${clean(r.body).slice(0, 60)}`, () => openFam(r.house_id)); if (h && inRoom === h) { const pv = [...peers.values()].find(x => x.u === r.uid && x.p.g.visible); if (pv) say(pv.p, r.body.slice(0, 40), 6000); }
+    bump(k); const h = houses.get(r.house_id); if (!famMuted(r.house_id)) notifyPop(`🏡 ${clean(r.name || '가족')}: ${clean(r.body).slice(0, 60)}`, () => openFam(r.house_id)); if (h && inRoom === h) { const pv = [...peers.values()].find(x => x.u === r.uid && x.p.g.visible); if (pv) say(pv.p, r.body.slice(0, 40), 6000); }
   });
-  if (villageMom()) { const v = village; ch = ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bv_chat', filter: 'village=eq.' + v }, ({ new: r }) => { if (!r || r.uid === myUid || BLOCK.has(r.uid)) return; const k = 'mom:' + v; if (!$('sheetMom').hidden) { markSeen(k); return; } bump(k); }); }
+  if (villageMom()) { const v = village; ch = ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bv_chat', filter: 'village=eq.' + v }, ({ new: r }) => { if (!r || r.uid === myUid || BLOCK.has(r.uid) || momLeft()) return; const k = 'mom:' + v; if (!$('sheetMom').hidden) { markSeen(k); return; } bump(k); }); }
   talkSub = ch.subscribe();
 }
 function drawTalk() {
@@ -4893,7 +4945,8 @@ function drawTalk() {
   if (!myHouses.size) { const p = document.createElement('p'); p.className = 'none'; p.textContent = '우리 아기 집이 생기거나 가족으로 초대받으면 가족끼리 대화할 수 있어요'; f.appendChild(p); }
   for (const [id, mm] of myHouses) { const r = houses.get(id); if (!r || mm.is_friend) continue; row(f, '🏡', `${r.data.nick}네 가족 대화`, '우리 가족만 봐요', UNREAD.get('fam:' + id) || 0, () => openFam(id)); }
   const m = sec('☕ 엄마들 사랑방');
-  if (villageMom()) row(m, '☕', `엄마들 사랑방 · ${village}년생`, '같은 해 아기를 기다리는 엄마들', UNREAD.get('mom:' + village) || 0, () => openMom());
+  if (villageMom() && momLeft()) row(m, '☕', `엄마들 사랑방 · ${village}년생`, '나간 방이에요 · 눌러서 다시 들어가기', 0, () => { try { localStorage.removeItem('bv_momleave_' + village); } catch { } openMom(); });
+  else if (villageMom()) row(m, '☕', `엄마들 사랑방 · ${village}년생`, '같은 해 아기를 기다리는 엄마들', UNREAD.get('mom:' + village) || 0, () => openMom());
   else { const p = document.createElement('p'); p.className = 'none'; p.textContent = '이 마을에 집을 지은 엄마만 들어갈 수 있어요'; m.appendChild(p); }
   const w = sec('🤫 귓속말 (1:1)');
   const list = [...WCONV.values()].filter(c => !BLOCK.has(c.uid)).sort((a, b) => b.last < a.last ? -1 : 1);
@@ -4901,11 +4954,13 @@ function drawTalk() {
   list.slice(0, 30).forEach(c => row(w, '🤫', c.name || '이웃', clean(c.body || '').slice(0, 40), UNREAD.get('w:' + c.uid) || 0, () => openWhisper(c.uid, c.name || '이웃')));
   if (BLOCK.size) { const b = sec('🚫 차단'); row(b, '🚫', `차단한 사람 ${BLOCK.size}명`, '눌러서 차단 풀기', 0, openBlocks); }
 }
+function momLeft() { try { return localStorage.getItem('bv_momleave_' + village) === '1'; } catch { return false; } }
+function famMuted(id) { try { return localStorage.getItem('bv_fammute_' + id) === '1'; } catch { return false; } }
 function openTalk() { if (!myUid) { toast('잠시 후 다시 눌러 주세요'); return; } openSheet('sheetTalk'); drawTalk(); }
 /* 가족 대화방 */
 function famRow(r) { const mine = r.uid === myUid; const canDel = r.id && (mine || isParent(r.house_id)); let el = null; el = chatRow($('famList'), r.name || '가족', r.body, mine, r.created_at, canDel ? async () => { const { error } = await sb.from('bv_famchat').delete().eq('id', r.id); if (!error) el.remove(); else toast('지우지 못했어요'); } : null); }
 async function openFam(id) { ping('famchat');
-  const r = houses.get(id); if (!r || !myHouses.has(id)) return; if (myHouses.get(id).is_friend) { toast('가족 대화방은 가족만 볼 수 있어요'); return; } famOpen = id; openSheet('sheetFam'); $('famTitle').textContent = `🏡 ${r.data.nick}네 가족 대화`; markSeen('fam:' + id);
+  const r = houses.get(id); if (!r || !myHouses.has(id)) return; if (myHouses.get(id).is_friend) { toast('가족 대화방은 가족만 볼 수 있어요'); return; } famOpen = id; openSheet('sheetFam'); $('famTitle').textContent = `🏡 ${r.data.nick}네 가족`; markSeen('fam:' + id);
   const box = $('famList'); box.innerHTML = '<p class="empty">불러오는 중…</p>';
   try { const { data, error } = await sb.from('bv_famchat').select('id,house_id,uid,name,body,created_at').eq('house_id', id).order('created_at', { ascending: false }).limit(80); if (error) throw error; if (famOpen !== id) return;
     box.innerHTML = data.length ? '' : `<p class="empty">${clean(r.data.nick)}를 기다리는 가족끼리 첫 인사를 남겨 보세요</p>`; data.reverse().forEach(famRow); box.scrollTop = box.scrollHeight; }
@@ -4918,6 +4973,13 @@ $('famForm').onsubmit = async e => {
   catch (er) { $('famIn').value = body; toast(errText(er, '보내지 못했어요. 잠시 후 다시 해주세요')); }
 };
 $('famBack').onclick = () => { famOpen = null; openTalk(); };
+$('famMore').onclick = () => {
+  const id = famOpen; if (!id) return; const muted = famMuted(id), par = isParent(id);
+  const ov = popup('fmenu', `<header><b>가족 대화방 설정</b><button type="button" data-x>닫기</button></header><div class="menu"><button type="button" data-a="m">${muted ? '🔔 새 메시지 알림 켜기' : '🔕 새 메시지 알림 끄기'}</button>${par ? '<button type="button" data-a="d">🗑 대화 모두 지우기 (가족 모두에게서)</button>' : ''}</div><p class="sub" style="font-size:12px">내가 쓴 말은 말풍선의 "지우기"로 하나씩 지울 수 있어요.</p>`);
+  ov.querySelector('[data-a="m"]').onclick = () => { try { muted ? localStorage.removeItem('bv_fammute_' + id) : localStorage.setItem('bv_fammute_' + id, '1'); } catch { } ov.remove(); toast(muted ? '알림을 켰어요' : '알림을 껐어요. 숫자 배지는 계속 보여요'); };
+  const d = ov.querySelector('[data-a="d"]'); if (d) d.onclick = async () => { if (!d.dataset.sure) { d.dataset.sure = '1'; d.textContent = '정말 지울까요? 가족 모두의 대화가 사라져요. 한 번 더 누르면 지워요'; return; } const { error } = await sb.from('bv_famchat').delete().eq('house_id', id); if (error) { toast('지우지 못했어요'); return; } ov.remove(); $('famList').innerHTML = '<p class="empty">대화를 모두 지웠어요</p>'; toast('대화를 모두 지웠어요'); };
+};
+$('momLeave').onclick = () => { try { localStorage.setItem('bv_momleave_' + village, '1'); } catch { } UNREAD.set('mom:' + village, 0); talkBadge(); closeSheets(); toast('사랑방에서 나왔어요. 💬 대화에서 언제든 다시 들어갈 수 있어요', 3200); };
 $('famMail').onclick = () => { const r = famOpen && houses.get(famOpen); if (!r) return; closeSheets(); openMail(r); };
 $('bTalk').onclick = openTalk;
 /* 차단 · 신고 */
@@ -4951,7 +5013,7 @@ function userMenu(uid, name, place, quote) {
   ov.querySelector('[data-a="b"]').onclick = () => { ov.remove(); blockUser(uid, name); };
   ov.querySelector('[data-a="r"]').onclick = () => { ov.remove(); reportUser(uid, name, place, quote); };
 }
-$('wMore').onclick = () => { if (!wOpen) return; const w = wOpen, last = [...$('wList').querySelectorAll('.m:not(.me)')].pop(); const ov = popup('umenu', `<header><b>${clean(w.name || '이웃')}</b><button type="button" data-x>닫기</button></header><div class="menu"><button type="button" data-a="b">🚫 차단하기</button><button type="button" data-a="r">🚨 신고하기</button></div>`); ov.querySelector('[data-a="b"]').onclick = () => { ov.remove(); blockUser(w.uid, w.name); }; ov.querySelector('[data-a="r"]').onclick = () => { ov.remove(); reportUser(w.uid, w.name, '귓속말', last ? last.textContent : ''); }; };
+$('wMore').onclick = () => { if (!wOpen) return; const w = wOpen, last = [...$('wList').querySelectorAll('.m:not(.me)')].pop(); const ov = popup('umenu', `<header><b>${clean(w.name || '이웃')}</b><button type="button" data-x>닫기</button></header><div class="menu"><button type="button" data-a="l">🚪 대화 나가기 (내 화면에서 지우기)</button><button type="button" data-a="b">🚫 차단하기</button><button type="button" data-a="r">🚨 신고하기</button></div>`); ov.querySelector('[data-a="l"]').onclick = async () => { ov.remove(); const { error } = await sb.from('bv_whisper_hide').upsert({ other: w.uid, at: new Date().toISOString() }); if (error) { toast('나가지 못했어요'); return; } WCONV.delete(w.uid); UNREAD.set('w:' + w.uid, 0); talkBadge(); closeSheets(); toast('대화방에서 나왔어요. 상대가 다시 말을 걸면 새로 시작돼요', 3200); }; ov.querySelector('[data-a="b"]').onclick = () => { ov.remove(); blockUser(w.uid, w.name); }; ov.querySelector('[data-a="r"]').onclick = () => { ov.remove(); reportUser(w.uid, w.name, '귓속말', last ? last.textContent : ''); }; };
 /* 한마디 기록 */
 const SAYLOG = []; let sayLogT = 0;
 function logSay(name, text, mine) {

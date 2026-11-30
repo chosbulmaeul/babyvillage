@@ -140,7 +140,7 @@
   <div id="laneBox"><p class="sub">같은 해에 태어날 아기들이 한 마을에 살아요. 가고 싶은 곳을 눌러요.</p><div class="lanes" id="laneList"></div><p class="sub" style="margin-top:6px">집 찾기 · 이름을 누르면 바로 가요</p><div class="hlist" id="houseList"></div></div>
 </div>
 <div class="sheet" id="sheetMom" hidden>
-  <header><h2 id="momTitle">엄마들 사랑방</h2><button class="x" type="button" data-close>닫기</button></header>
+  <header><h2 id="momTitle">엄마들 사랑방</h2><button class="x" type="button" id="momLeave">나가기</button><button class="x" type="button" data-close>닫기</button></header>
   <p class="sub" id="momSub">같은 해에 아기를 기다리는 엄마들끼리 이야기 나누는 곳이에요. 대화는 저장돼요.</p>
   <div class="chat" id="momList" aria-live="polite"></div>
   <form class="chatf" id="momForm" autocomplete="off"><input id="momIn" maxlength="200" placeholder="엄마들에게 한마디" aria-label="사랑방에 글쓰기"><button>보내기</button></form>
@@ -150,7 +150,7 @@
   <div id="talkBox"></div>
 </div>
 <div class="sheet" id="sheetFam" hidden>
-  <header><h2 id="famTitle">우리 가족 대화</h2><button class="x" type="button" id="famMail">💌 편지</button><button class="x" type="button" id="famBack">목록</button><button class="x" type="button" data-close>닫기</button></header>
+  <header><h2 id="famTitle">우리 가족 대화</h2><button class="x" type="button" id="famMail" aria-label="편지 쓰기">💌</button><button class="x" type="button" id="famMore" aria-label="설정">⚙️</button><button class="x" type="button" id="famBack">목록</button><button class="x" type="button" data-close>닫기</button></header>
   <p class="sub">우리 집 가족만 보는 대화방이에요. 대화는 저장돼요.</p>
   <div class="chat" id="famList" aria-live="polite"></div>
   <form class="chatf" id="famForm" autocomplete="off"><input id="famIn" maxlength="300" placeholder="가족에게 한마디" aria-label="가족 대화 쓰기"><button>보내기</button></form>
