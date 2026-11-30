@@ -82,11 +82,11 @@
     <p class="kicker" id="jLane"></p>
     <h2 id="jTitle">초대받았어요</h2>
     <p class="lead" id="jLine"></p>
-    <div class="choices places" id="joinRole"><button type="button" data-r="dad" aria-pressed="false">👨 아빠예요<span>엄마처럼 꾸미고 사진 정리</span></button><button type="button" data-r="fam" aria-pressed="true">👪 가족이에요<span>할머니 · 이모 · 친구</span></button></div>
+    <div class="choices places" id="joinRole"><button type="button" data-r="dad" aria-pressed="false">👨 아빠예요<span>엄마처럼 꾸미고 사진 정리</span></button><button type="button" data-r="fam" aria-pressed="true">👪 가족이에요<span>할머니 · 이모 · 삼촌</span></button><button type="button" data-r="friend" aria-pressed="false">👋 친구·지인이에요<span>축하하러 놀러 왔어요</span></button></div>
     <label>내 이름표<input id="jName" maxlength="12" placeholder="외할머니" required></label>
     <div class="lookpick" data-for="join"></div>
     <button class="primary" id="joinBtn">놀러 가기</button>
-    <p class="fine">로그인 없이 들어가요. 가족만 집 안과 편지를 볼 수 있어요.</p>
+    <p class="fine">로그인 없이 들어가요. 가족 대화방은 가족만 볼 수 있어요.</p>
   </form>
 </section>
 
@@ -118,8 +118,8 @@
   </form>
 </div>
 <div class="sheet" id="sheetShare" hidden>
-  <header><h2>가족 초대하기</h2><button class="x" type="button" data-close>닫기</button></header>
-  <p class="sub">이 링크를 가족 단톡방에 보내 주세요. 링크를 받은 사람은 이름만 적고 바로 놀러 올 수 있어요. <b>아빠는 들어올 때 “👨 아빠예요”를 고르면</b> 엄마처럼 집을 꾸미고 사진을 정리할 수 있어요.</p>
+  <header><h2>가족·친구 초대하기</h2><button class="x" type="button" data-close>닫기</button></header>
+  <p class="sub">이 링크 하나를 가족 단톡방에도, 친구들에게도 보내 주세요. 받은 사람이 들어올 때 <b>👨 아빠 · 👪 가족 · 👋 친구</b> 중에 골라요. 친구는 가족 대화방만 못 보고, 나머지는 함께 구경하고 축하할 수 있어요.</p>
   <div class="link" id="shareLink"></div>
   <div class="row"><button class="primary" type="button" id="copyLink">링크 복사</button><button class="ghost" type="button" id="nativeShare" hidden>보내기</button></div>
   <hr>

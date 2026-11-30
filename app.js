@@ -4096,6 +4096,9 @@ $('bDecor').onclick = () => {
     $('floorList').innerHTML = Object.entries(FLOORS).map(([k, c]) => `<button type="button" data-f="${k}" aria-label="바닥 ${k}" aria-pressed="${(h.floor || 'oak') === k}" style="background:${c}"></button>`).join('');
   }
   { const info = myHouses.get(spot.rec.data.id), box = $('dadBox'); if (box) { box.hidden = !info || info.is_mom; if (info && !info.is_mom) { box.innerHTML = info.is_dad ? '<p class="sub">👨 아빠로 등록돼 있어요. 엄마처럼 모든 물건과 사진을 정리할 수 있어요.</p>' : '<button type="button" class="ghost" id="claimDad">👨 이 집 아빠예요 · 아빠로 등록하기</button><p class="sub">아빠로 등록하면 엄마처럼 모든 물건을 옮기고 사진도 정리할 수 있어요.</p>'; const b = $('claimDad'); if (b) b.onclick = async () => { const { error } = await sb.rpc('bv_claim_dad', { h: spot.rec.data.id }); if (error) { toast(errText(error, '등록하지 못했어요')); return; } info.is_dad = true; toast('👨 아빠로 등록했어요! 이제 엄마처럼 집을 꾸미고 사진을 정리할 수 있어요', 3600); box.innerHTML = '<p class="sub">👨 아빠로 등록돼 있어요. 엄마처럼 모든 물건과 사진을 정리할 수 있어요.</p>'; }; } } }
+  { let fb = $('friendAlbumBox'); if (!fb) { fb = document.createElement('div'); fb.id = 'friendAlbumBox'; $('dadBox').after(fb); } const hid = spot.rec.data.id, par = isParent(hid); fb.hidden = !par;
+    if (par) { const on = spot.rec.data.friends_album !== false; fb.innerHTML = `<label class="sub" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="faChk" ${on ? 'checked' : ''}> 👋 친구·지인에게도 앨범 사진 보여주기</label>`;
+      $('faChk').onchange = async e => { const v = e.target.checked; const { error } = await sb.rpc('bv_set_friends_album', { p_house: hid, p_on: v }); if (error) { toast('바꾸지 못했어요'); e.target.checked = !v; return; } spot.rec.data.friends_album = v; toast(v ? '친구·지인도 앨범을 볼 수 있어요' : '이제 앨범은 가족만 봐요'); }; } }
   openSheet('sheetDecor');
 };
 // 놓기 모드: 미리보기를 보면서 바닥을 눌러 위치를 고르고, 돌리고, 확정해요
@@ -4751,7 +4754,7 @@ async function talkInit() {
   try { const { data } = await sb.from('bv_blocks').select('blocked'); BLOCK.clear(); (data || []).forEach(r => BLOCK.add(r.blocked)); } catch { }
   if (!SEEN.base) { SEEN.base = nowIso(); seenSave(); }
   const since = k => SEEN[k] || SEEN.base;
-  const jobs = [...myHouses.keys()].map(async id => { const { count } = await sb.from('bv_famchat').select('id', { count: 'exact', head: true }).eq('house_id', id).neq('uid', myUid).gt('created_at', since('fam:' + id)); UNREAD.set('fam:' + id, count || 0); });
+  const jobs = [...myHouses.keys()].filter(id => !(myHouses.get(id) || {}).is_friend).map(async id => { const { count } = await sb.from('bv_famchat').select('id', { count: 'exact', head: true }).eq('house_id', id).neq('uid', myUid).gt('created_at', since('fam:' + id)); UNREAD.set('fam:' + id, count || 0); });
   if (villageMom()) jobs.push((async () => { const k = 'mom:' + village, { data } = await sb.from('bv_chat').select('uid').eq('village', village).neq('uid', myUid).gt('created_at', since(k)).limit(200); UNREAD.set(k, (data || []).filter(r => !BLOCK.has(r.uid)).length); })());
   jobs.push((async () => { const { data } = await sb.from('bv_whispers').select('from_uid,to_uid,from_name,body,created_at').or(`from_uid.eq.${myUid},to_uid.eq.${myUid}`).order('created_at', { ascending: false }).limit(300);
     WCONV.clear(); (data || []).forEach(r => { const other = r.from_uid === myUid ? r.to_uid : r.from_uid; if (BLOCK.has(other)) return; let c = WCONV.get(other); if (!c) { c = { uid: other, name: '', last: r.created_at, body: r.body }; WCONV.set(other, c); } if (r.from_uid !== myUid && !c.name) c.name = r.from_name; if (r.from_uid !== myUid && r.created_at > since('w:' + other)) UNREAD.set('w:' + other, (UNREAD.get('w:' + other) || 0) + 1); });
@@ -4763,7 +4766,7 @@ function rememberName(uid, name) { if (!uid || !name) return; WNAME[uid] = name;
 function talkListen() {
   if (talkSub) { sb.removeChannel(talkSub); talkSub = null; } if (!sb || !myUid) return;
   let ch = sb.channel('bv-talk-' + myUid + '-' + Date.now());
-  for (const id of myHouses.keys()) ch = ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bv_famchat', filter: 'house_id=eq.' + id }, ({ new: r }) => {
+  for (const id of [...myHouses.keys()].filter(id => !(myHouses.get(id) || {}).is_friend)) ch = ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bv_famchat', filter: 'house_id=eq.' + id }, ({ new: r }) => {
     if (!r || r.uid === myUid) return; const k = 'fam:' + r.house_id;
     if (famOpen === r.house_id && !$('sheetFam').hidden) { famRow(r); markSeen(k); return; }
     bump(k); const h = houses.get(r.house_id); notifyPop(`🏡 ${clean(r.name || '가족')}: ${clean(r.body).slice(0, 60)}`, () => openFam(r.house_id)); if (h && inRoom === h) { const pv = [...peers.values()].find(x => x.u === r.uid && x.p.g.visible); if (pv) say(pv.p, r.body.slice(0, 40), 6000); }
@@ -4777,7 +4780,7 @@ function drawTalk() {
   const row = (parent, icon, title, sub, n, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tl'; const s1 = document.createElement('span'); s1.textContent = `${icon} ${title}`; if (sub) { const sm = document.createElement('small'); sm.textContent = sub; s1.appendChild(sm); } b.appendChild(s1); if (n) { const i = document.createElement('i'); i.textContent = n > 99 ? '99+' : n; b.appendChild(i); } b.onclick = fn; parent.appendChild(b); };
   const f = sec('🏡 우리 가족 대화');
   if (!myHouses.size) { const p = document.createElement('p'); p.className = 'none'; p.textContent = '우리 아기 집이 생기거나 가족으로 초대받으면 가족끼리 대화할 수 있어요'; f.appendChild(p); }
-  for (const [id] of myHouses) { const r = houses.get(id); if (!r) continue; row(f, '🏡', `${r.data.nick}네 가족 대화`, '우리 가족만 봐요', UNREAD.get('fam:' + id) || 0, () => openFam(id)); }
+  for (const [id, mm] of myHouses) { const r = houses.get(id); if (!r || mm.is_friend) continue; row(f, '🏡', `${r.data.nick}네 가족 대화`, '우리 가족만 봐요', UNREAD.get('fam:' + id) || 0, () => openFam(id)); }
   const m = sec('☕ 엄마들 사랑방');
   if (villageMom()) row(m, '☕', `엄마들 사랑방 · ${village}년생`, '같은 해 아기를 기다리는 엄마들', UNREAD.get('mom:' + village) || 0, () => openMom());
   else { const p = document.createElement('p'); p.className = 'none'; p.textContent = '이 마을에 집을 지은 엄마만 들어갈 수 있어요'; m.appendChild(p); }
@@ -4791,7 +4794,7 @@ function openTalk() { if (!myUid) { toast('잠시 후 다시 눌러 주세요');
 /* 가족 대화방 */
 function famRow(r) { const mine = r.uid === myUid; const canDel = r.id && (mine || isParent(r.house_id)); let el = null; el = chatRow($('famList'), r.name || '가족', r.body, mine, r.created_at, canDel ? async () => { const { error } = await sb.from('bv_famchat').delete().eq('id', r.id); if (!error) el.remove(); else toast('지우지 못했어요'); } : null); }
 async function openFam(id) {
-  const r = houses.get(id); if (!r || !myHouses.has(id)) return; famOpen = id; openSheet('sheetFam'); $('famTitle').textContent = `🏡 ${r.data.nick}네 가족 대화`; markSeen('fam:' + id);
+  const r = houses.get(id); if (!r || !myHouses.has(id)) return; if (myHouses.get(id).is_friend) { toast('가족 대화방은 가족만 볼 수 있어요'); return; } famOpen = id; openSheet('sheetFam'); $('famTitle').textContent = `🏡 ${r.data.nick}네 가족 대화`; markSeen('fam:' + id);
   const box = $('famList'); box.innerHTML = '<p class="empty">불러오는 중…</p>';
   try { const { data, error } = await sb.from('bv_famchat').select('id,house_id,uid,name,body,created_at').eq('house_id', id).order('created_at', { ascending: false }).limit(80); if (error) throw error; if (famOpen !== id) return;
     box.innerHTML = data.length ? '' : `<p class="empty">${clean(r.data.nick)}를 기다리는 가족끼리 첫 인사를 남겨 보세요</p>`; data.reverse().forEach(famRow); box.scrollTop = box.scrollHeight; }
@@ -4977,7 +4980,7 @@ async function loadMine() {
   if (!sb) return;
   const { data: s } = await sb.auth.getSession(); if (!s || !s.session) return;
   myUid = s.session.user.id;
-  const { data } = await sb.from('bv_members').select('house_id,name,look,is_mom,is_dad,created_at').eq('uid', myUid).order('created_at');
+  const { data } = await sb.from('bv_members').select('house_id,name,look,is_mom,is_dad,is_friend,created_at').eq('uid', myUid).order('created_at');
   (data || []).forEach(m => myHouses.set(m.house_id, { name: m.name, look: m.look, is_mom: m.is_mom, is_dad: !!m.is_dad }));
   const pref = store.get('bvMain');
   mainHouse = pref && myHouses.has(pref) ? pref : (data && data.length ? (data.find(m => m.is_mom) || data[0]).house_id : null);
@@ -4985,7 +4988,7 @@ async function loadMine() {
 }
 async function loadVillage() {
   if (!sb) return;
-  const { data, error } = await sb.from('bv_houses').select('id,nick,due,village,lane,slot,style,is_demo,closed,wall,floor,born_on').eq('village', village).order('lane').order('slot').limit(1000);
+  const { data, error } = await sb.from('bv_houses').select('id,nick,due,village,lane,slot,style,is_demo,closed,wall,floor,born_on,friends_album').eq('village', village).order('lane').order('slot').limit(1000);
   if (error) { toast('마을을 불러오지 못했어요. 새로고침해 주세요'); return; }
   const ids = new Set(data.map(h => h.id));
   for (const id of [...houses.keys()]) if (!ids.has(id)) removeHouse(id);
@@ -5031,8 +5034,8 @@ $('makeForm').onsubmit = async e => {
   } catch (err) { toast(errText(err, '집을 짓지 못했어요. 잠시 후 다시 해 주세요')); }
   finally { btn.disabled = false; btn.textContent = '집 짓기'; }
 };
-let inviteCode = null, invitePeek = null, joinDad = false;
-document.querySelectorAll('#joinRole button').forEach(b => b.onclick = () => { joinDad = b.dataset.r === 'dad'; document.querySelectorAll('#joinRole button').forEach(x => x.setAttribute('aria-pressed', x === b)); const nk = invitePeek && invitePeek.nick ? invitePeek.nick + ' ' : ''; $('jName').placeholder = joinDad ? `아빠 → ${nk}아빠로 보여요` : `외할머니 → ${nk}외할머니`; if (joinDad && !$('jName').value.trim()) $('jName').value = '아빠'; });
+let inviteCode = null, invitePeek = null, joinDad = false, joinFriend = false;
+document.querySelectorAll('#joinRole button').forEach(b => b.onclick = () => { joinDad = b.dataset.r === 'dad'; joinFriend = b.dataset.r === 'friend'; document.querySelectorAll('#joinRole button').forEach(x => x.setAttribute('aria-pressed', x === b)); const nk = invitePeek && invitePeek.nick ? invitePeek.nick + ' ' : ''; $('jName').placeholder = joinDad ? `아빠 → ${nk}아빠로 보여요` : joinFriend ? `지은 → ${nk}친구 지은` : `외할머니 → ${nk}외할머니`; if (joinDad && !$('jName').value.trim()) $('jName').value = '아빠'; });
 async function showInvite(code) {
   inviteCode = code;
   const { data } = await sb.rpc('bv_peek', { p_invite: code });
@@ -5042,7 +5045,7 @@ async function showInvite(code) {
   if (myHouses.has(h.id)) { village = h.village; mainHouse = h.id; store.set('bvMain', h.id); history.replaceState(null, '', location.pathname); await enterWorld(h.id); return true; }
   const wi = weekInfo(h.due);
   $('jLane').textContent = `${h.village}년생 마을 · ${placeOf(h.lane).n}`;
-  $('jTitle').textContent = `${h.nick}네 가족으로 초대받았어요`;
+  $('jTitle').textContent = `${h.nick}네 집에 초대받았어요`;
   $('jLine').textContent = wi.left >= 0 ? `${h.nick}${josa(h.nick, '는', '는')} 지금 ${wi.w}주예요. 만나기까지 ${ddayText(h.due)}. 놀러 가서 선물도 놓고 집도 같이 꾸며 주세요.` : `${h.nick}${josa(h.nick, '를', '를')} 곧 만나요. 놀러 가서 선물 하나 놓아 주세요.`;
   showScreen('join'); setTimeout(() => drawPreview(document.querySelector('.lookpick[data-for=join]'), pickers.join), 50); return true;
 }
@@ -5051,7 +5054,8 @@ $('joinForm').onsubmit = async e => {
   try {
     await ensureAuth();
     let name = clean($('jName').value.trim()); if (!name && joinDad) name = '아빠'; if (/^(아빠|엄마|할머니|할아버지|외할머니|외할아버지|친할머니|친할아버지|삼촌|외삼촌|이모|고모|이모부|고모부|큰아빠|작은아빠|큰엄마|작은엄마|언니|누나|오빠|형|동생|친구|가족)$/.test(name) && invitePeek && invitePeek.nick) name = `${invitePeek.nick} ${name}`; name = name.slice(0, 12); const look = lookStr(pickers.join);
-    const { data, error } = await sb.rpc('bv_join', { p_invite: inviteCode, p_name: name, p_look: look, p_dad: joinDad });
+    if (joinFriend && invitePeek && invitePeek.nick && !name.startsWith(invitePeek.nick)) name = `${invitePeek.nick} 친구 ${name}`.slice(0, 12);
+    const { data, error } = await sb.rpc('bv_join', { p_invite: inviteCode, p_name: name, p_look: look, p_dad: joinDad, p_friend: joinFriend });
     if (error) throw error;
     store.set('bvMain', data); history.replaceState(null, '', location.pathname);
     await loadMine(); mainHouse = data; myName = name; myLook = look; village = invitePeek.village;
