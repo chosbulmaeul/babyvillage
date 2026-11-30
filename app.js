@@ -3939,6 +3939,12 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => {
   if (!tps.has(e.pointerId)) return; tps.set(e.pointerId, [e.clientX, e.clientY]);
   if (tps.size === 2 && pd0) { const [a, b] = [...tps.values()]; zoom = Math.max(.6, Math.min(2.2, z0 * pd0 / Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])))); return; }
+  if (drag && drag.id === e.pointerId && placing) {   // 놓기 중에는 한 손가락으로 끌면 물건이 따라와요 (화면은 안 돌아가요)
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5) drag.moved = true;
+    if (drag.moved) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+      if (ray.ray.intersectPlane(groundPlane, hit)) { if (!drag.off) drag.off = { x: placing.ghost.position.x - hit.x, z: placing.ghost.position.z - hit.z }; moveGhost(hit.x + drag.off.x, hit.z + drag.off.z); } }
+    drag.lx = e.clientX; drag.ly = e.clientY; return;
+  }
   if (drag && drag.id === e.pointerId) {
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
     if (drag.moved) { camYaw -= (e.clientX - drag.lx) * .0075; camTilt = Math.max(zone === 'room' || zone === 'shop' || zone === 'cafe' || ((zone === 'hotel' || zone === 'hroom') && !HR.look) ? .55 : -.9, Math.min(me && me.ride ? 2.6 : HR.look && zone === 'hroom' ? 2.3 : 1.6, camTilt + (e.clientY - drag.ly) * .0045)); }
@@ -4431,22 +4437,26 @@ function hideBar() { $('placeBar').hidden = true; }
 function startPlace(kind, spot, moving) {
   cancelPlace(); endEdit();
   const ghost = itemMesh(kind); ghost.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = .55; m.material.depthWrite = false; m.castShadow = false; } });
-  const ring = mesh(new THREE.RingGeometry(.7, .85, 32), new THREE.MeshBasicMaterial({ color: '#f0c75a', transparent: true, opacity: .9, toneMapped: false, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .04; ghost.add(ring);
+  const ring = mesh(new THREE.RingGeometry(.7, .85, 32), new THREE.MeshBasicMaterial({ color: '#f0c75a', transparent: true, opacity: .9, toneMapped: false, depthWrite: false, depthTest: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .04; ring.renderOrder = 10; ghost.add(ring);
+  // 가구 뒤에 가려도 어디 있는지 보이게: 둥실 화살표
+  const arrow = mesh(new THREE.ConeGeometry(.24, .5, 14), new THREE.MeshBasicMaterial({ color: '#ff7f6a', toneMapped: false, depthTest: false, transparent: true })); arrow.rotation.x = Math.PI; arrow.position.y = 2; arrow.renderOrder = 11; ghost.add(arrow); ghost.userData.arrow = arrow;
   scene.add(ghost);
   const base = spotBase(spot);
   let lx, lz, rot;
   if (moving) { lx = moving.row.x; lz = moving.row.z; rot = moving.row.rot || 0; moving.g.visible = false; if (moving.el) moving.el.style.visibility = 'hidden'; }
   else { const f = { x: Math.sin(me.g.rotation.y), z: Math.cos(me.g.rotation.y) }; lx = me.g.position.x + f.x * 1.5 - base.x; lz = me.g.position.z + f.z * 1.5 - base.z; rot = rotSnap(me.g.rotation.y + Math.PI); }
   [lx, lz] = clampLocal(spot, lx, lz);
-  placing = { kind, spot, ghost, lx, lz, rot, moving };
+  placing = { kind, spot, ghost, lx, lz, rot, moving, tilt0: camTilt };
+  camTilt = Math.max(camTilt, 1.35);   // 위에서 내려다보면 놓을 자리가 잘 보여요
   ghost.position.set(base.x + lx, 0, base.z + lz); ghost.rotation.y = rot;
-  bar(`${ITEMS[kind].n}: 바닥을 눌러 놓을 곳을 고르세요`, [['↺', () => turnGhost(-1)], ['↻', () => turnGhost(1)], ['여기에 놓기', confirmPlace, 'go'], ['취소', cancelPlace]]);
+  toastOnce('placeHow', '물건을 손가락으로 끌거나, 조이스틱으로 조금씩 옮길 수 있어요', 3600);
+  bar(`${ITEMS[kind].n}: 끌어서 옮기고 돌려 보세요`, [['↺', () => turnGhost(-1)], ['↻', () => turnGhost(1)], ['여기에 놓기', confirmPlace, 'go'], ['취소', cancelPlace]]);
 }
 function moveGhost(wx, wz) { if (!placing) return; const base = spotBase(placing.spot); [placing.lx, placing.lz] = clampLocal(placing.spot, wx - base.x, wz - base.z); placing.ghost.position.set(base.x + placing.lx, 0, base.z + placing.lz); }
 function turnGhost(dir) { if (!placing) return; placing.rot = normRot(placing.rot + dir * Math.PI / 4); placing.ghost.rotation.y = placing.rot; }
-function cancelPlace() { if (!placing) return; scene.remove(placing.ghost); if (placing.moving) { placing.moving.g.visible = true; if (placing.moving.el) placing.moving.el.style.visibility = ''; } placing = null; hideBar(); }
+function cancelPlace() { if (!placing) return; camTilt = placing.tilt0 ?? camTilt; scene.remove(placing.ghost); if (placing.moving) { placing.moving.g.visible = true; if (placing.moving.el) placing.moving.el.style.visibility = ''; } placing = null; hideBar(); }
 async function confirmPlace() {
-  if (!placing) return; const P = placing; placing = null; scene.remove(P.ghost); hideBar();
+  if (!placing) return; const P = placing; placing = null; camTilt = P.tilt0 ?? camTilt; scene.remove(P.ghost); hideBar();
   const { kind, spot, lx, lz, rot, moving } = P, base = spotBase(spot);
   if (moving) {
     const old = { ...moving.row };
@@ -4474,8 +4484,8 @@ function endEdit() { if (!editing) return; if (editing.sel) editing.sel.g.scale.
 function pickItem() {
   const spot = editing.spot, arr = spot.room ? roomItems : spot.rec.items;
   const hits = ray.intersectObjects(arr.map(o => o.g), true);
-  if (!hits.length) return;
   let obj = null; for (const h of hits) { obj = arr.find(o => { let n = h.object; while (n) { if (n === o.g) return true; n = n.parent; } return false; }); if (obj) break; }
+  if (!obj && ray.ray.intersectPlane(groundPlane, hit)) { let bd = 1.1; arr.forEach(o => { const d = Math.hypot(o.g.position.x - hit.x, o.g.position.z - hit.z); if (d < bd) { bd = d; obj = o; } }); }   // 작은 물건은 근처만 눌러도 골라져요
   if (!obj) return;
   if (!canEdit(spot, obj)) { toast('이름표 붙은 선물은 놓은 사람과 엄마·아빠만 옮길 수 있어요'); return; }
   if (editing.sel) editing.sel.g.scale.setScalar(1);
@@ -5529,7 +5539,8 @@ function frame(now) {
     const iz = jz + ((keys.s || keys.arrowdown) ? 1 : 0) - ((keys.w || keys.arrowup) ? 1 : 0);
     const cy = Math.cos(camYaw), sy = Math.sin(camYaw);
     let dx = ix * cy + iz * sy, dz = -ix * sy + iz * cy;
-    const manual = Math.hypot(dx, dz) > .1;
+    let manual = Math.hypot(dx, dz) > .1;
+    if (placing && manual) { const base = spotBase(placing.spot), k = Math.min(1, Math.hypot(dx, dz)) * 2.4 * dt / Math.hypot(dx, dz); moveGhost(base.x + placing.lx + dx * k, base.z + placing.lz + dz * k); dx = dz = 0; manual = false; }   // 놓기 중엔 조이스틱이 물건을 움직여요
     if (manual) { stopWalk(); stopSwing(); standUp(); if (me.ride) endRide(); }
     else if (walkTo) {
       dx = walkTo.x - me.g.position.x; dz = walkTo.z - me.g.position.z; const d = Math.hypot(dx, dz);
@@ -5542,6 +5553,7 @@ function frame(now) {
     if (walkTo && !moving) stopWalk();
     animPerson(me, dt, moving); if (ROOF.on) me.g.position.y += ROOF.y; else if (zone === 'hroom') me.g.position.y += HR.y;
     if (swinging) { swingT += dt; const a = Math.sin(swingT * 2.6) * .55; swinging.swing.rotation.x = a; me.g.position.x = swinging.pos.x + 3.1; me.g.position.z = swinging.pos.z + D / 2 + 3.6 + Math.sin(a) * 1.45; me.g.rotation.y = 0; }
+    if (placing && placing.ghost.userData.arrow) placing.ghost.userData.arrow.position.y = 2 + Math.sin(T * 5) * .15;
     if (marker.visible) { marker.material.opacity = .5 + Math.sin(T * 6) * .3; marker.scale.setScalar(1 + Math.sin(T * 6) * .08); }
     pushMe(false);
     const myRm = zone === 'room' && inRoom ? inRoom.data.id : zone === 'shop' && curShop ? 'shop:' + curShop.id : zone === 'cafe' ? 'cafe:' + village : ROOF.on && ROOF.door ? 'roof:' + ROOF.door.shop.n : zone === 'hotel' ? 'hotel:' + (HT.mode === 'hall' ? HT.floor : 'lobby') : zone === 'hroom' ? 'hotel:' + HR.no : zone === 'aqua' ? 'aqua' : '';
