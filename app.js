@@ -3227,6 +3227,7 @@ function wrapText(g, text, x, y, maxW, lh) {
   for (const ch of words) { if (ch === '\n') { lines.push(line); line = ''; continue; } const t = line + ch; if (g.measureText(t).width > maxW && line) { lines.push(line); line = ch; } else line = t; }
   if (line) lines.push(line); lines.slice(0, 6).forEach((l, i) => g.fillText(l, x, y + i * lh)); return lines.length;
 }
+function fitFont(g, text, px, fam, maxW) { let f = px; g.font = `${f}px ${fam}`; while (f > 18 && g.measureText(text).width > maxW) { f -= 2; g.font = `${f}px ${fam}`; } return f; }
 function drawSlide(g, s, p, a, W = 960, H = 540, big = false) {
   g.save(); g.globalAlpha = a;
   if (s.type === 'photo' && s.img) {
@@ -3243,11 +3244,11 @@ function drawSlide(g, s, p, a, W = 960, H = 540, big = false) {
   } else {
     const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#2b2540'); grd.addColorStop(1, '#6a4a62'); g.fillStyle = grd; g.fillRect(0, 0, W, H);
     g.textAlign = 'center'; g.fillStyle = '#fbf3e6';
-    if (s.type === 'title') { g.font = '30px "Gowun Dodum", sans-serif'; g.globalAlpha = a * .8; g.fillText(s.sub, W / 2, H * .38); g.globalAlpha = a; g.font = '68px "Jua", sans-serif'; g.fillText(s.text, W / 2, H * .54 + (1 - p) * 6); }
+    if (s.type === 'title') { fitFont(g, s.sub, 30, '"Gowun Dodum", sans-serif', W * .9); g.globalAlpha = a * .8; g.fillText(s.sub, W / 2, H * .38); g.globalAlpha = a; fitFont(g, s.text, 68, '"Jua", sans-serif', W * .9); g.fillText(s.text, W / 2, H * .54 + (1 - p) * 6); }
     if (s.type === 'wish') { g.font = '24px "Jua", sans-serif'; g.fillStyle = '#9fd8ff'; g.fillText('✨ 별 분수에 빈 소원' + (s.week ? ` · ${s.week}주` : ''), W / 2, H * .22); g.fillStyle = '#fff6d8'; g.font = '40px "Gowun Dodum", sans-serif'; const n = wrapText(g, s.text, W / 2, H * .4, W * .72, 56); g.font = '28px "Jua", sans-serif'; g.fillStyle = '#f3c7cf'; g.fillText(s.from + '의 소원', W / 2, H * .4 + Math.min(6, n) * 56 + 30); }
     if (s.type === 'letter') { g.font = '22px "Jua", sans-serif'; g.fillStyle = '#f0c75a'; g.fillText(s.week ? `${s.week}주에 온 편지` : '가족이 남긴 편지', W / 2, H * .22); g.fillStyle = '#fbf3e6'; g.font = '36px "Gowun Dodum", sans-serif'; const n = wrapText(g, '“' + s.text + '”', W / 2, H * .38, W * .72, 52); g.font = '28px "Jua", sans-serif'; g.fillStyle = '#f3c7cf'; g.fillText('From. ' + s.from, W / 2, H * .38 + Math.min(6, n) * 52 + 30); }
-    if (s.type === 'end') { g.font = '30px "Gowun Dodum", sans-serif'; g.fillText(s.sub, W / 2, H * .4); g.font = '74px "Jua", sans-serif'; g.fillStyle = '#f0c75a'; g.fillText(s.text, W / 2, H * .58); g.font = '28px "Gowun Dodum", sans-serif'; g.fillStyle = '#fbf3e6'; g.fillText(s.foot, W / 2, H * .74); }
-    if (s.type === 'empty') { g.font = '40px "Jua", sans-serif'; g.fillText(s.text, W / 2, H * .46); g.font = '26px "Gowun Dodum", sans-serif'; g.fillText(s.sub, W / 2, H * .58); }
+    if (s.type === 'end') { fitFont(g, s.sub, 30, '"Gowun Dodum", sans-serif', W * .9); g.fillText(s.sub, W / 2, H * .4); fitFont(g, s.text, 74, '"Jua", sans-serif', W * .9); g.fillStyle = '#f0c75a'; g.fillText(s.text, W / 2, H * .58); g.font = '28px "Gowun Dodum", sans-serif'; g.fillStyle = '#fbf3e6'; g.fillText(s.foot, W / 2, H * .74); }
+    if (s.type === 'empty') { fitFont(g, s.text, 40, '"Jua", sans-serif', W * .9); g.fillText(s.text, W / 2, H * .46); fitFont(g, s.sub, 26, '"Gowun Dodum", sans-serif', W * .9); g.fillText(s.sub, W / 2, H * .58); }
   }
   g.restore();
 }
@@ -3399,11 +3400,11 @@ function openMemory() {
 }
 /* ---------- 추억 극장 → 영상 파일로 저장 (화면 + 노래를 그대로 녹화) ---------- */
 let memRec = null;
-async function recordMemory() {
+async function recordMemory(vert) {
   const S2 = MEM.slides, nick = inRoom ? inRoom.data.nick : '우리 아기';
   if (!S2.length) { toast('아직 영상에 담을 이야기가 없어요'); return; }
   if (memRec) return;
-  const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720;
+  const cv = document.createElement('canvas'); cv.width = vert ? 720 : 1280; cv.height = vert ? 1280 : 720; const LW = vert ? 720 : 960, LH = vert ? 1280 : 540;
   if (!window.MediaRecorder || !cv.captureStream) { toast('이 브라우저는 영상 저장을 지원하지 않아요. 크롬이나 최신 사파리에서 해 주세요', 3600); return; }
   const mime = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(t => { try { return MediaRecorder.isTypeSupported(t); } catch { return false; } }) || '';
   const ext = mime.includes('mp4') ? 'mp4' : 'webm';
@@ -3421,11 +3422,11 @@ async function recordMemory() {
   const g = cv.getContext('2d'); let cancelled = false, t0 = 0;
   const fmt = x => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
   const draw = t => {
-    g.setTransform(1280 / 960, 0, 0, 720 / 540, 0, 0); g.fillStyle = '#1e1a28'; g.fillRect(0, 0, 960, 540);
+    const k = cv.width / LW; g.setTransform(k, 0, 0, k, 0, 0); g.fillStyle = '#1e1a28'; g.fillRect(0, 0, LW, LH);
     const body = S2.length * slideLen;
-    if (t < body) { const i = Math.floor(t / slideLen), p = (t % slideLen) / slideLen; drawSlide(g, S2[i], p, 1); const rem = slideLen - (t % slideLen); if (rem < FADE && i + 1 < S2.length) drawSlide(g, S2[i + 1], 0, 1 - rem / FADE); }
-    const end = t - body; if (end > -FADE) { g.globalAlpha = Math.min(1, (end + FADE) / FADE); g.fillStyle = '#1e1a28'; g.fillRect(0, 0, 960, 540); g.fillStyle = '#ffe9a8'; g.textAlign = 'center'; g.font = '44px "Jua", sans-serif'; g.fillText(`${nick}${josa(nick, '야', '아')}, 곧 만나요 💛`, 480, 250); g.fillStyle = '#c9c0d8'; g.font = '24px "Gowun Dodum", sans-serif'; g.fillText('아기별 마을 · 추억 극장', 480, 310); g.globalAlpha = 1; }
-    const tt = t; g.fillStyle = '#fff3c8'; MEM.sparks.forEach(sp => { const y = (sp.y - tt * sp.s * .03) % 1, yy = (y < 0 ? y + 1 : y) * 540; g.globalAlpha = .25 + .35 * Math.abs(Math.sin(tt * 2 + sp.ph)); g.beginPath(); g.arc(sp.x * 960, yy, sp.r, 0, 7); g.fill(); }); g.globalAlpha = 1;
+    if (t < body) { const i = Math.floor(t / slideLen), p = (t % slideLen) / slideLen; drawSlide(g, S2[i], p, 1, LW, LH, !!vert); const rem = slideLen - (t % slideLen); if (rem < FADE && i + 1 < S2.length) drawSlide(g, S2[i + 1], 0, 1 - rem / FADE, LW, LH, !!vert); }
+    const end = t - body; if (end > -FADE) { g.globalAlpha = Math.min(1, (end + FADE) / FADE); g.fillStyle = '#1e1a28'; g.fillRect(0, 0, LW, LH); g.fillStyle = '#ffe9a8'; g.textAlign = 'center'; const msg = `${nick}${josa(nick, '야', '아')}, 곧 만나요 💛`; fitFont(g, msg, 44, '"Jua", sans-serif', LW * .9); g.fillText(msg, LW / 2, LH * .46); g.fillStyle = '#c9c0d8'; g.font = '24px "Gowun Dodum", sans-serif'; g.fillText('아기별 마을 · 추억 극장', LW / 2, LH * .46 + 60); g.globalAlpha = 1; }
+    const tt = t; g.fillStyle = '#fff3c8'; MEM.sparks.forEach(sp => { const y = (sp.y - tt * sp.s * .03) % 1, yy = (y < 0 ? y + 1 : y) * LH; g.globalAlpha = .25 + .35 * Math.abs(Math.sin(tt * 2 + sp.ph)); g.beginPath(); g.arc(sp.x * LW, yy, sp.r, 0, 7); g.fill(); }); g.globalAlpha = 1;
   };
   draw(0);
   const finish = () => new Promise(ok => { rec.onstop = ok; try { rec.stop(); } catch { ok(); } });
@@ -3444,7 +3445,7 @@ async function recordMemory() {
 }
 function closeMemory() { $('memView').hidden = true; musicStop(); music.on = false; bgmPlay(); }
 $('memClose').onclick = closeMemory;
-$('memSave').onclick = recordMemory;
+$('memSave').onclick = () => { const ov = popup('recPick', `<header><b>🎬 어떤 영상으로 만들까요?</b><button type="button" data-x>닫기</button></header><p class="sub">노래와 함께 처음부터 끝까지 녹화해요.</p><div class="floors" style="grid-template-columns:1fr 1fr"><button type="button" data-v="1">📱 세로 영상<br><small>인스타 릴스·스토리, 카톡</small></button><button type="button" data-v="0">🖥 가로 영상<br><small>TV·유튜브</small></button></div>`); ov.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { ov.remove(); recordMemory(b.dataset.v === '1'); }); };
 $('memPlay').onclick = () => { MEM.playing = !MEM.playing; $('memPlay').textContent = MEM.playing ? '일시정지' : '다시 재생'; if (MEM.playing) musicStart(); else musicStop(); };
 $('memMusic').onclick = () => { if (music.on) musicStop(); else musicStart(); };
 $('memTrack').onclick = () => { const was = music.on; musicStop(); music.mode = music.mode === 'song' ? 'box' : 'song'; if (music.mode === 'box') SLIDE = 6; MEM.t = 0; if (was || MEM.playing) setTimeout(() => musicStart(true), 650); musicLabel(); };
@@ -4270,6 +4271,21 @@ function toggleBike(on) {
 }
 $('bikeBtn').onclick = () => toggleBike();
 
+/* ---------- 처음 온 사람 안내 (3단계) ---------- */
+const TOUR = [
+  ['🏡', '우리 집', '집에 들어가면 <b>추억 극장</b>이 있어요. 앨범에 사진을 올리면 벽의 <b>액자</b>와 극장이 저절로 채워져요. <b>가족 초대</b>로 아빠·할머니도 함께 꾸며요.'],
+  ['🌟', '아기별 거리', '오른쪽 위 <b>마을 안내</b>를 누르면 거리, 카페, 동물원, 호텔, 아쿠아리움으로 바로 가요. 아래 <b>한마디</b>로 다른 엄마 아빠와 이야기해요.'],
+  ['✈️', '태교 여행', '거리 서쪽 <b>공항 리무진</b>을 타고 공항에 가서 탑승권을 받으면, 비행기를 타고 <b>별빛 해변</b>으로 여행을 떠나요.']];
+function showTour(force) {
+  if (!force) { try { if (localStorage.getItem('bv_tour') === '1') return; } catch { } }
+  let i = 0; const ov = popup('tour', '<div id="tourBody"></div>');
+  const draw = () => { const [e, t, d] = TOUR[i]; ov.querySelector('#tourBody').innerHTML = `<div class="tour"><div class="te">${e}</div><small>${i + 1} / ${TOUR.length}</small><b>${t}</b><p>${d}</p><div class="tb"><button type="button" class="skip">건너뛰기</button><button type="button" class="go">${i < TOUR.length - 1 ? '다음' : '시작하기 ✨'}</button></div></div>`;
+    ov.querySelector('.skip').onclick = done; ov.querySelector('.go').onclick = () => { if (i < TOUR.length - 1) { i++; draw(); } else done(); }; };
+  const done = () => { ov.remove(); try { localStorage.setItem('bv_tour', '1'); } catch { } };
+  draw();
+}
+$('tourAgain').onclick = () => { closeSheets(); showTour(true); };
+setInterval(() => { if (zone === 'village' && myHouses && myHouses.size && $('memView').hidden && !document.querySelector('.bpop') && !document.querySelector('.sheet:not([hidden])')) { try { if (localStorage.getItem('bv_tour') === '1') return; } catch { return; } showTour(); } }, 3000);
 /* ---------- 마을 안내 지도: 눌러서 바로 이동 ---------- */
 let mapTf = null, mapPlace = 0;
 function drawMap() {

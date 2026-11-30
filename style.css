@@ -272,3 +272,12 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 .bpop .floors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .bpop .floors button{border:1.5px solid #d8b25a;background:#fff;border-radius:14px;padding:12px 4px;font:16px "Jua",sans-serif;color:#2b2a3a;cursor:pointer}
 .bpop .floors button:disabled{background:#2f4a8a;color:#fff;border-color:#2f4a8a}
+
+.bpop .tour{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:6px 4px}
+.bpop .tour .te{font-size:56px;line-height:1.1}
+.bpop .tour small{color:#9a8f9e}
+.bpop .tour>b{font-size:22px}
+.bpop .tour p{margin:4px 0 10px;font:16px/1.6 "Gowun Dodum",sans-serif;color:#4a4558}
+.bpop .tour .tb{display:flex;gap:8px;width:100%}
+.bpop .tour .tb button{flex:1;border-radius:999px;padding:12px;font:16px "Jua",sans-serif;cursor:pointer;border:1.5px solid #d8b25a;background:#fff;color:#2b2a3a}
+.bpop .tour .tb .go{background:#f0c75a;border-color:#f0c75a}
