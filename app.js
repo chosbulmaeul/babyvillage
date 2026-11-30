@@ -137,6 +137,7 @@ const TIER_TEXT = {
   premium: '거리 모퉁이의 높은 건물이에요. 거리 어디서나 보이는 가장 눈에 띄는 자리라 입점비가 가장 높아요. 지금 입점 문의를 받고 있어요.',
   standard: '거리를 따라 늘어선 가게 자리예요. 지나가는 가족들이 들러 구경하기 좋아요.',
   place: '',
+  small: '작은 가게 자리예요. 부담 없는 입점비로 시작할 수 있어요.',
   vacant: '비어 있는 가게예요. 작은 가게부터 시작하고 싶은 분의 입점 문의를 받고 있어요.'
 };
 // [길, 쪽, 위치, 이름, 등급, 색, 설명, 높이]  main=남북 큰길(x쪽 ±1, z위치), cross=동서 가로길(z쪽 ±1, x위치)
@@ -144,7 +145,7 @@ const LOTS = [
   ['main', -1, -14, '아기옷 브랜드관', 'premium', '#e8a7b6', '배냇저고리, 우주복, 첫 신발까지. 마음에 드는 옷을 골라 가족 아기에게 선물할 수 있게 준비하고 있어요.', 24],
   ['main', -1, -26, '그림책 도서관', 'place', '#8fa6dc', '태교 동화와 첫 그림책이 가득한 조용한 도서관이에요. 창가 자리에서 쉬어 가세요.'],
   ['main', -1, -38, '장난감 가게', 'standard', '#8cc4af', '딸랑이, 모빌, 첫 그림책. 아기 방에 바로 놓아 줄 수 있는 선물을 준비하고 있어요.'],
-  ['main', -1, -50, '빈 가게', 'vacant', '#d8cbb8'],
+  ['main', -1, -50, '손뜨개 공방', 'small', '#c9b8f2', '작은 공방 자리예요. 작게 시작하는 브랜드를 위한 가게예요.'],
   ['main', -1, -62, '사진관', 'standard', '#b3a0e0', '만삭 사진, 50일·백일 촬영. 찍은 사진은 아기 방 액자에 걸 수 있게 할 거예요.'],
   ['main', -1, 14, '카페 별빛', 'place', '#c9946c', '가족들과 만나 쉬어 가는 동네 카페예요. 옆 테라스에 앉아 이야기 나눠 보세요.'],
   ['main', -1, 26, '구름빵 베이커리', 'place', '#e8c26e', '갓 구운 구름빵 냄새가 나는 빵집이에요.'],
@@ -490,20 +491,52 @@ function dressRoom(rec) {
 
 /* ---------- 입점 가게 안: 진열대 · 상품 카드 · 가족 선물 추천 · 아기방에 걸기 · 쿠폰 ----------
    브랜드가 들어오면 SHOP_DATA에 상품만 채우면 돼요. url은 브랜드 스토어 상품 주소, 사진은 /shops/<id>/ 폴더에 넣어요. */
+// 등급: premium(고층, 넓은 플래그십) · standard(일반 매장) · small(작은 가게)
+const SHOP_TIERS = {
+  premium: { w: 13, d: 9, slots: 14, label: '프리미엄 플래그십' },
+  standard: { w: 8, d: 6, slots: 8, label: '일반 매장' },
+  small: { w: 4.5, d: 3.6, slots: 3, label: '작은 가게' }
+};
 const SHOP_DATA = {
   '아기옷 브랜드관': {
-    id: 'sample', brand: '예시 브랜드', sample: true, color: '#e8a7b6',
-    intro: '입점하면 이런 모습이 돼요. 실제 브랜드 상품 사진과 스토어 링크가 들어갈 자리예요.',
+    id: 'sample', brand: '예시 브랜드', sample: true, tier: 'premium', color: '#e8a7b6',
+    greet: '어서 오세요! 이번 시즌 신상 배냇저고리 보고 가세요',
     coupon: { code: 'BYEOL10', text: '아기별 마을 가족 10% 할인' },
     products: [
-      { key: 'p1', name: '오가닉 배냇저고리', price: '29,000원', color: '#f6efe4', pat: 'dot', desc: '부드러운 오가닉 면으로 만든 첫 옷이에요.', decor: true },
+      { key: 'p1', name: '오가닉 배냇저고리', price: '29,000원', color: '#f6efe4', pat: 'dot', desc: '부드러운 오가닉 면으로 만든 첫 옷이에요.', decor: true, hero: true },
       { key: 'p2', name: '구름 우주복', price: '39,000원', color: '#a9c9e8', pat: 'cloud', desc: '구름 무늬 긴팔 우주복이에요.', decor: true },
       { key: 'p3', name: '딸기 바디슈트', price: '25,000원', color: '#f3c7cf', pat: 'dot', desc: '똑딱이로 입히기 쉬운 바디슈트예요.', decor: true },
       { key: 'p4', name: '곰돌이 모자', price: '15,000원', color: '#d9b48f', pat: 'none', desc: '곰 귀가 달린 신생아 모자예요.' },
       { key: 'p5', name: '첫 양말 세트', price: '12,000원', color: '#c9e6d6', pat: 'stripe', desc: '미끄럼 방지 신생아 양말 3켤레예요.' },
       { key: 'p6', name: '배냇 손싸개', price: '9,000원', color: '#f0d58a', pat: 'none', desc: '얼굴 긁힘을 막는 손싸개예요.' },
       { key: 'p7', name: '속싸개 블랭킷', price: '33,000원', color: '#c9b8f2', pat: 'stripe', desc: '사계절 쓰는 거즈 속싸개예요.' },
-      { key: 'p8', name: '출산 선물 세트', price: '59,000원', color: '#f6efe4', pat: 'cloud', desc: '배냇저고리·손싸개·모자를 한 상자에 담았어요.', decor: true }
+      { key: 'p8', name: '출산 선물 세트', price: '59,000원', color: '#f6efe4', pat: 'cloud', desc: '배냇저고리·손싸개·모자를 한 상자에 담았어요.', decor: true },
+      { key: 'p9', name: '레이스 턱받이', price: '11,000원', color: '#fbe3ea', pat: 'dot', desc: '침 흘려도 보송한 턱받이예요.' },
+      { key: 'p10', name: '니트 가디건', price: '42,000원', color: '#e8d2b8', pat: 'stripe', desc: '외출할 때 걸치는 니트예요.', decor: true },
+      { key: 'p11', name: '여름 거즈 세트', price: '35,000원', color: '#d6eadf', pat: 'cloud', desc: '여름에 시원한 거즈 상하복이에요.' },
+      { key: 'p12', name: '백일 한복', price: '68,000원', color: '#f2b8c6', pat: 'stripe', desc: '백일 사진 찍을 때 입는 한복이에요.', decor: true }
+    ]
+  },
+  '장난감 가게': {
+    id: 'sample2', brand: '예시 장난감', sample: true, tier: 'standard', color: '#8cc4af',
+    coupon: { code: 'TOY5', text: '첫 구매 5% 할인' },
+    products: [
+      { key: 't1', name: '헝겊 딸랑이', price: '14,000원', color: '#8cc4af', shape: 'rattle', desc: '아기 손에 쏙 들어가는 딸랑이예요.' },
+      { key: 't2', name: '곰돌이 애착인형', price: '27,000원', color: '#cf9a70', shape: 'bear', desc: '같이 자는 첫 애착인형이에요.' },
+      { key: 't3', name: '흑백 초점책', price: '12,000원', color: '#f6efe4', shape: 'book', desc: '신생아 시력 발달용 초점책이에요.' },
+      { key: 't4', name: '별 모빌', price: '45,000원', color: '#f0c75a', shape: 'star', desc: '침대 위에서 빙글빙글 도는 모빌이에요.' },
+      { key: 't5', name: '토끼 애착인형', price: '27,000원', color: '#efe8de', shape: 'bear', desc: '귀가 긴 토끼 인형이에요.' },
+      { key: 't6', name: '치발기', price: '9,000원', color: '#b3a0e0', shape: 'rattle', desc: '이 날 때 씹는 치발기예요.' },
+      { key: 't7', name: '헝겊 그림책', price: '16,000원', color: '#a9c9e8', shape: 'book', desc: '바스락 소리 나는 헝겊책이에요.' },
+      { key: 't8', name: '오뚝이', price: '19,000원', color: '#e8907c', shape: 'star', desc: '밀어도 다시 서는 오뚝이예요.' }
+    ]
+  },
+  '손뜨개 공방': {
+    id: 'sample3', brand: '예시 공방', sample: true, tier: 'small', color: '#c9b8f2',
+    products: [
+      { key: 'k1', name: '손뜨개 모자', price: '18,000원', color: '#c9b8f2', pat: 'stripe', desc: '한 땀 한 땀 뜬 아기 모자예요.' },
+      { key: 'k2', name: '손뜨개 신발', price: '15,000원', color: '#f3c7cf', pat: 'none', desc: '보들보들한 첫 신발이에요.' },
+      { key: 'k3', name: '이름 자수 손수건', price: '8,000원', color: '#f6efe4', pat: 'dot', desc: '태명을 수놓아 드려요.' }
     ]
   }
 };
@@ -515,72 +548,127 @@ function productCanvas(p, w = 256, h = 300) {
   g.fillStyle = '#fbf6ee'; g.fillRect(0, 0, w, h);
   const cx = w / 2, top = h * .16, bw = w * .52, bh = h * .58;
   g.fillStyle = p.color; g.strokeStyle = 'rgba(90,70,60,.35)'; g.lineWidth = 3;
-  g.beginPath(); g.moveTo(cx - bw * .22, top); g.lineTo(cx - bw * .55, top + bh * .12); g.lineTo(cx - bw * .78, top + bh * .32); g.lineTo(cx - bw * .5, top + bh * .42); g.lineTo(cx - bw * .45, top + bh); g.lineTo(cx + bw * .45, top + bh); g.lineTo(cx + bw * .5, top + bh * .42); g.lineTo(cx + bw * .78, top + bh * .32); g.lineTo(cx + bw * .55, top + bh * .12); g.lineTo(cx + bw * .22, top);
-  g.quadraticCurveTo(cx, top + bh * .16, cx - bw * .22, top); g.closePath(); g.fill(); g.stroke();
-  g.save(); g.clip();
-  if (p.pat === 'dot') { g.fillStyle = 'rgba(232,130,120,.55)'; for (let y = top; y < top + bh; y += 22) for (let x = cx - bw; x < cx + bw; x += 22) { g.beginPath(); g.arc(x + (y / 22 % 2) * 11, y, 4, 0, 7); g.fill(); } }
-  if (p.pat === 'stripe') { g.fillStyle = 'rgba(255,255,255,.6)'; for (let y = top; y < top + bh; y += 18) g.fillRect(0, y, w, 7); }
-  if (p.pat === 'cloud') { g.fillStyle = 'rgba(255,255,255,.85)'; [[-.2, .45], [.2, .7], [-.05, .85]].forEach(([dx, dy]) => { const x = cx + dx * bw, y = top + dy * bh; [[0, 0, 12], [12, -5, 14], [26, 0, 11]].forEach(([a, b, r]) => { g.beginPath(); g.arc(x + a - 13, y + b, r, 0, 7); g.fill(); }); }); }
-  g.restore();
+  if (p.shape === 'bear') { [[0, .42, .3], [-.3, .18, .12], [.3, .18, .12]].forEach(([dx, dy, r]) => { g.beginPath(); g.arc(cx + dx * w * .6, top + dy * h, r * w * .6, 0, 7); g.fill(); g.stroke(); }); g.fillStyle = '#3a2f3a'; [-.1, .1].forEach(d => { g.beginPath(); g.arc(cx + d * w * .6, top + .38 * h, 5, 0, 7); g.fill(); }); g.beginPath(); g.arc(cx, top + .47 * h, 6, 0, 7); g.fill(); }
+  else if (p.shape === 'rattle') { g.beginPath(); g.arc(cx, top + bh * .3, bw * .38, 0, 7); g.fill(); g.stroke(); g.fillRect(cx - 9, top + bh * .55, 18, bh * .45); g.strokeRect(cx - 9, top + bh * .55, 18, bh * .45); }
+  else if (p.shape === 'book') { g.fillRect(cx - bw * .55, top + bh * .1, bw * 1.1, bh * .85); g.strokeRect(cx - bw * .55, top + bh * .1, bw * 1.1, bh * .85); g.fillStyle = '#2b2a33'; for (let k = 0; k < 4; k++) g.fillRect(cx - bw * .4 + k * bw * .22, top + bh * .3, bw * .12, bh * .45); }
+  else if (p.shape === 'star') { g.beginPath(); for (let i = 0; i < 10; i++) { const r = (i % 2 ? .45 : 1) * bw * .7, a = i / 10 * Math.PI * 2 - Math.PI / 2; const x = cx + Math.cos(a) * r, y = top + bh * .5 + Math.sin(a) * r; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); g.fill(); g.stroke(); }
+  else {
+    g.beginPath(); g.moveTo(cx - bw * .22, top); g.lineTo(cx - bw * .55, top + bh * .12); g.lineTo(cx - bw * .78, top + bh * .32); g.lineTo(cx - bw * .5, top + bh * .42); g.lineTo(cx - bw * .45, top + bh); g.lineTo(cx + bw * .45, top + bh); g.lineTo(cx + bw * .5, top + bh * .42); g.lineTo(cx + bw * .78, top + bh * .32); g.lineTo(cx + bw * .55, top + bh * .12); g.lineTo(cx + bw * .22, top);
+    g.quadraticCurveTo(cx, top + bh * .16, cx - bw * .22, top); g.closePath(); g.fill(); g.stroke();
+    g.save(); g.clip();
+    if (p.pat === 'dot') { g.fillStyle = 'rgba(232,130,120,.55)'; for (let y = top; y < top + bh; y += 22) for (let x = cx - bw; x < cx + bw; x += 22) { g.beginPath(); g.arc(x + (y / 22 % 2) * 11, y, 4, 0, 7); g.fill(); } }
+    if (p.pat === 'stripe') { g.fillStyle = 'rgba(255,255,255,.6)'; for (let y = top; y < top + bh; y += 18) g.fillRect(0, y, w, 7); }
+    if (p.pat === 'cloud') { g.fillStyle = 'rgba(255,255,255,.85)'; [[-.2, .45], [.2, .7], [-.05, .85]].forEach(([dx, dy]) => { const x = cx + dx * bw, y = top + dy * bh; [[0, 0, 12], [12, -5, 14], [26, 0, 11]].forEach(([a, b, r]) => { g.beginPath(); g.arc(x + a - 13, y + b, r, 0, 7); g.fill(); }); }); }
+    g.restore();
+  }
   g.fillStyle = '#3a2f45'; g.textAlign = 'center'; g.font = `${Math.round(h * .075)}px "Jua", sans-serif`; g.fillText(p.name, cx, h * .86);
   g.fillStyle = '#c9614a'; g.font = `${Math.round(h * .065)}px "Jua", sans-serif`; g.fillText(p.price || '', cx, h * .95);
   return c;
 }
-const productTex = p => { const k = p.key + p.color; if (!prodTexCache[k]) prodTexCache[k] = new THREE.CanvasTexture(productCanvas(p)); return prodTexCache[k]; };
+const productTex = p => { const k = p.key + p.color + (p.shape || ''); if (!prodTexCache[k]) prodTexCache[k] = new THREE.CanvasTexture(productCanvas(p)); return prodTexCache[k]; };
 // 옷걸이에 걸린 옷 (가게 진열 · 아기방 브랜드 소품 공용)
 function onesieMesh(p) {
   const g = new THREE.Group(), c = productCanvas({ ...p, name: '', price: '' }, 200, 200);
-  const t = new THREE.CanvasTexture(c);
-  const cloth = mesh(new THREE.PlaneGeometry(.75, .75), new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: .1, side: THREE.DoubleSide, roughness: .9 }), 0, 1.25, 0, g);
+  const cloth = mesh(new THREE.PlaneGeometry(.75, .75), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c), transparent: true, alphaTest: .1, side: THREE.DoubleSide, roughness: .9 }), 0, 1.25, 0, g);
   mesh(new THREE.TorusGeometry(.17, .02, 6, 12, Math.PI), M('#b08a6c'), 0, 1.55, 0, g);
   mesh(new THREE.CylinderGeometry(.015, .015, .14, 4), M('#b08a6c'), 0, 1.68, 0, g);
   g.userData.cloth = cloth; return g;
 }
 const SHOP = { x: 1000, z: 0, w: 8, d: 6 };
 const shopRoom = new THREE.Group(); shopRoom.position.set(SHOP.x, 0, SHOP.z); scene.add(shopRoom);
-const SU = { walls: [], boards: [], boxes: [], dyn: new THREE.Group() };
-{
-  SU.wallMat = new THREE.MeshStandardMaterial({ color: '#f4ece2', roughness: .95 });
-  mesh(new THREE.BoxGeometry(SHOP.w * 2 + .4, .3, SHOP.d * 2 + .4), M('#d8c2a2'), 0, -.15, 0, shopRoom);
-  mesh(new THREE.BoxGeometry(SHOP.w * 2 + 6, .1, SHOP.d * 2 + 6), M('#c9b292'), 0, -.32, 0, shopRoom);
-  for (let x = -SHOP.w + 1; x < SHOP.w; x += 2) mesh(new THREE.BoxGeometry(.04, .02, SHOP.d * 2), M('#c8b08e'), x, .01, 0, shopRoom);
-  const WH = 3.6, wall = (w, d, x, z, nx, nz) => { const m = mesh(new THREE.BoxGeometry(w, WH, d).translate(0, WH / 2, 0), SU.wallMat, x, 0, z, shopRoom); m.userData = { nx, nz, x, z }; SU.walls.push(m); return m; };
-  SU.back = wall(SHOP.w * 2 + .4, .2, 0, -SHOP.d - .1, 0, -1);
-  SU.left = wall(.2, SHOP.d * 2, -SHOP.w - .1, 0, -1, 0); SU.right = wall(.2, SHOP.d * 2, SHOP.w + .1, 0, 1, 0);
-  wall(SHOP.w - .9, .2, -(SHOP.w + .9) / 2, SHOP.d + .1, 0, 1); wall(SHOP.w - .9, .2, (SHOP.w + .9) / 2, SHOP.d + .1, 0, 1);
-  // 계산대
-  mesh(new THREE.BoxGeometry(2.6, 1, .8), M('#f1e9de'), 5, .5, 3.2, shopRoom); mesh(new THREE.BoxGeometry(2.7, .08, .9), M('#b08a6c'), 5, 1.04, 3.2, shopRoom);
-  mesh(new THREE.BoxGeometry(.4, .3, .3), M('#4a4450'), 5.6, 1.23, 3.1, shopRoom); SU.boxes.push({ x: 5, z: 3.2, hx: 1.35, hz: .45 });
-  // 가운데 옷걸이 랙 2개
-  [[-2.5, .5], [2, .5]].forEach(([x, z]) => { mesh(new THREE.CylinderGeometry(.03, .03, 2.6, 6), M('#b08a6c'), x, 1.75, z, shopRoom).rotation.z = Math.PI / 2; [-1.3, 1.3].forEach(o => mesh(new THREE.CylinderGeometry(.04, .05, 1.75, 6), M('#b08a6c'), x + o, .88, z, shopRoom)); mesh(new THREE.BoxGeometry(2.8, .06, .5), M('#b08a6c'), x, .03, z, shopRoom); SU.boxes.push({ x, z, hx: 1.45, hz: .35 }); });
-  // 화분과 조명
-  [[-7.2, 5.2], [7.2, -5.2]].forEach(([x, z]) => { const pl = itemMesh('plant'); pl.scale.setScalar(1.8); pl.position.set(x, 0, z); shopRoom.add(pl); });
-  [[-4, 3, -2], [3, 3, -2], [0, 3, 3]].forEach(([x, y, z]) => { const l = new THREE.PointLight('#fff0d8', .55, 13, 2); l.position.set(x, y, z); shopRoom.add(l); });
-  shopRoom.add(SU.dyn); shadows(shopRoom);
-}
+const SU = { walls: [], boards: [], boxes: [], seats: [], anim: [], npc: null, screen: null, hero: null, photo: null };
 const SHOP_DOOR = { x: SHOP.x, z: SHOP.z + SHOP.d - .9 };
 let curShop = null, curShopDoor = null;
+function rack(x, z, len, parent) { mesh(new THREE.CylinderGeometry(.03, .03, len, 6), M('#b08a6c'), x, 1.75, z, parent).rotation.z = Math.PI / 2; [-len / 2 + .1, len / 2 - .1].forEach(o => mesh(new THREE.CylinderGeometry(.04, .05, 1.75, 6), M('#b08a6c'), x + o, .88, z, parent)); mesh(new THREE.BoxGeometry(len + .2, .06, .5), M('#b08a6c'), x, .03, z, parent); SU.boxes.push({ x, z, hx: len / 2 + .15, hz: .35 }); }
+function wallSlots(n, W, Dd) {
+  // 뒷벽 → 왼쪽 벽 → 오른쪽 벽 순서로 고르게
+  const back = Math.min(n, Math.max(1, Math.floor(W * 2 / 3.4))), sides = n - back, perSide = Math.ceil(sides / 2), out = [];
+  for (let i = 0; i < back; i++) out.push([-W + (i + .5) * (W * 2 / back), -Dd + .03, 0]);
+  for (let i = 0; i < perSide && out.length < n; i++) out.push([-W + .03, -Dd + 1.6 + i * ((Dd * 2 - 4) / Math.max(1, perSide - 1 || 1)), Math.PI / 2]);
+  for (let i = 0; i < perSide && out.length < n; i++) out.push([W - .03, -Dd + 1.6 + i * ((Dd * 2 - 4) / Math.max(1, perSide - 1 || 1)), -Math.PI / 2]);
+  return out;
+}
 function dressShop(sd) {
-  while (SU.dyn.children.length) SU.dyn.remove(SU.dyn.children[0]);
-  SU.boards = [];
-  SU.wallMat.color.set('#f4ece2');
-  const banner = signMesh([sd.brand + (sd.sample ? ' (예시)' : ''), sd.name], 6, 1.5, sd.color, '#2b2a3a'); banner.position.set(0, 2.85, -SHOP.d + .02); SU.dyn.add(banner);
-  // 상품 액자: 뒷벽 4개, 왼쪽 벽 2개, 오른쪽 벽 2개
-  const spots = [[-5.4, -SHOP.d + .03, 0], [-1.8, -SHOP.d + .03, 0], [1.8, -SHOP.d + .03, 0], [5.4, -SHOP.d + .03, 0], [-SHOP.w + .03, -2.5, Math.PI / 2], [-SHOP.w + .03, 1.5, Math.PI / 2], [SHOP.w - .03, -2.5, -Math.PI / 2], [SHOP.w - .03, 1, -Math.PI / 2]];
-  sd.products.slice(0, spots.length).forEach((p, i) => {
-    const [x, z, ry] = spots[i], fr = new THREE.Group(); fr.position.set(x, 0, z); fr.rotation.y = ry; SU.dyn.add(fr);
-    mesh(new THREE.BoxGeometry(1.9, 2.2, .06), M(sd.color), 0, 1.55, .03, fr);
-    const pic = mesh(new THREE.PlaneGeometry(1.7, 2), new THREE.MeshBasicMaterial({ map: productTex(p), toneMapped: false }), 0, 1.55, .07, fr); pic.userData.prod = p;
-    mesh(new THREE.BoxGeometry(1.8, .1, .35), M('#e3d4c0'), 0, .45, .18, fr);
-    const wx = SHOP.x + x + Math.sin(ry) * 1.3, wz = SHOP.z + z + Math.cos(ry) * 1.3;
-    SU.boards.push({ p, pic, x: wx, z: wz });
+  const T = SHOP_TIERS[sd.tier] || SHOP_TIERS.standard, W = T.w, Dd = T.d;
+  SHOP.w = W; SHOP.d = Dd; SHOP_DOOR.z = SHOP.z + Dd - .9;
+  while (shopRoom.children.length) shopRoom.remove(shopRoom.children[0]);
+  if (SU.npc) { dropPerson(SU.npc); SU.npc = null; }
+  Object.assign(SU, { walls: [], boards: [], boxes: [], seats: [], anim: [], screen: null, hero: null, photo: null });
+  const premium = sd.tier === 'premium', small = sd.tier === 'small';
+  const wallMat = new THREE.MeshStandardMaterial({ color: premium ? '#f6f1ea' : small ? '#efe4d4' : '#f4ece2', roughness: .95 });
+  mesh(new THREE.BoxGeometry(W * 2 + .4, .3, Dd * 2 + .4), premium ? S('#ece6de', { roughness: .35, metalness: .05 }) : M(small ? '#c9a27a' : '#d8c2a2'), 0, -.15, 0, shopRoom);
+  mesh(new THREE.BoxGeometry(W * 2 + 6, .1, Dd * 2 + 6), M('#c9b292'), 0, -.32, 0, shopRoom);
+  if (!premium) for (let x = -W + 1; x < W; x += 2) mesh(new THREE.BoxGeometry(.04, .02, Dd * 2), M('#c8b08e'), x, .01, 0, shopRoom);
+  else { const rug = mesh(new THREE.CylinderGeometry(4.2, 4.2, .02, 48), M(sd.color), 0, .012, .5, shopRoom); }
+  const WH = premium ? 5 : small ? 3 : 3.6;
+  const wall = (w, d, x, z, nx, nz) => { const m = mesh(new THREE.BoxGeometry(w, WH, d).translate(0, WH / 2, 0), wallMat, x, 0, z, shopRoom); m.userData = { nx, nz, x, z }; SU.walls.push(m); return m; };
+  wall(W * 2 + .4, .2, 0, -Dd - .1, 0, -1); wall(.2, Dd * 2, -W - .1, 0, -1, 0); wall(.2, Dd * 2, W + .1, 0, 1, 0);
+  wall(W - .9, .2, -(W + .9) / 2, Dd + .1, 0, 1); wall(W - .9, .2, (W + .9) / 2, Dd + .1, 0, 1);
+  // 현수막
+  const banner = signMesh([sd.brand + (sd.sample ? ' (예시)' : ''), T.label + ' · ' + sd.name], small ? 3.4 : premium ? 8 : 6, small ? 1 : premium ? 1.8 : 1.5, sd.color, '#2b2a3a');
+  banner.position.set(0, WH - (small ? .7 : 1), -Dd + .02); shopRoom.add(banner);
+  // 상품 액자
+  const fw = small ? 1.3 : 1.9, fh = small ? 1.5 : 2.2;
+  wallSlots(Math.min(T.slots, sd.products.length), W, Dd).forEach(([x, z, ry], i) => {
+    const p = sd.products[i], fr = new THREE.Group(); fr.position.set(x, 0, z); fr.rotation.y = ry; shopRoom.add(fr);
+    mesh(new THREE.BoxGeometry(fw, fh, .06), M(sd.color), 0, 1.5, .03, fr);
+    const pic = mesh(new THREE.PlaneGeometry(fw - .2, fh - .2), new THREE.MeshBasicMaterial({ map: productTex(p), toneMapped: false }), 0, 1.5, .07, fr); pic.userData.prod = p;
+    mesh(new THREE.BoxGeometry(fw - .1, .1, .35), M('#e3d4c0'), 0, .4, .18, fr);
+    SU.boards.push({ p, pic, x: SHOP.x + x + Math.sin(ry) * 1.3, z: SHOP.z + z + Math.cos(ry) * 1.3 });
   });
-  // 옷걸이에 걸린 상품 (아기방 소품용 상품)
-  const hang = sd.products.filter(p => p.decor);
-  hang.forEach((p, i) => { const o = onesieMesh(p); const rack = i % 2 ? [2, .5] : [-2.5, .5]; o.position.set(rack[0] - .9 + Math.floor(i / 2) * .9, -.05, rack[1]); o.rotation.y = .15; o.userData.cloth.userData.prod = p; SU.dyn.add(o); SU.boards.push({ p, pic: o.userData.cloth, x: SHOP.x + o.position.x, z: SHOP.z + rack[1] + 1 }); });
-  // 쿠폰 안내판
-  if (sd.coupon) { const cp = signMesh(['쿠폰 ' + sd.coupon.code, sd.coupon.text], 2.6, 1, '#fff3c8', '#5a3e4e'); cp.position.set(5, 1.75, 2.75); SU.dyn.add(cp); }
-  shadows(SU.dyn);
+  // 옷걸이 + 걸린 상품
+  const hang = sd.products.filter(p => p.decor || p.shape === undefined).slice(0, premium ? 8 : small ? 2 : 4);
+  const racks = premium ? [[-5.5, -2.5], [5.5, -2.5]] : small ? [[0, -.6]] : [[-2.5, .5], [2, .5]];
+  racks.forEach(([x, z]) => rack(x, z, small ? 1.8 : 2.6, shopRoom));
+  hang.forEach((p, i) => { const r = racks[i % racks.length], o = onesieMesh(p), k = Math.floor(i / racks.length), n = Math.ceil(hang.length / racks.length); o.position.set(r[0] - (n - 1) * .45 + k * .9, -.05, r[1]); o.rotation.y = .15; o.userData.cloth.userData.prod = p; shopRoom.add(o); SU.boards.push({ p, pic: o.userData.cloth, x: SHOP.x + o.position.x, z: SHOP.z + r[1] + 1 }); });
+  // 계산대
+  const cx = small ? 2.6 : W - 3, cz = small ? 1.6 : Dd - 2.6;
+  mesh(new THREE.BoxGeometry(small ? 1.6 : 2.6, 1, .8), M('#f1e9de'), cx, .5, cz, shopRoom); mesh(new THREE.BoxGeometry(small ? 1.7 : 2.7, .08, .9), M('#b08a6c'), cx, 1.04, cz, shopRoom);
+  SU.boxes.push({ x: cx, z: cz, hx: small ? .85 : 1.35, hz: .45 });
+  if (sd.coupon) { const cp = signMesh(['쿠폰 ' + sd.coupon.code, sd.coupon.text], 2.6, 1, '#fff3c8', '#5a3e4e'); cp.position.set(cx, 1.75, cz - .42); shopRoom.add(cp); }
+  if (premium) {
+    // 대형 화면: 상품이 3초마다 바뀌어요
+    const sc = document.createElement('canvas'); sc.width = 512; sc.height = 288; const st = new THREE.CanvasTexture(sc);
+    mesh(new THREE.BoxGeometry(5.4, 3.1, .12), M('#2b2a33'), -W + 3.5, 3.2, -Dd + .08, shopRoom);
+    mesh(new THREE.PlaneGeometry(5.1, 2.85), new THREE.MeshBasicMaterial({ map: st, toneMapped: false }), -W + 3.5, 3.2, -Dd + .15, shopRoom);
+    SU.screen = { c: sc, t: st, i: 0, at: 0 };
+    // 신상품 회전 단상
+    const hero = sd.products.find(p => p.hero) || sd.products[0];
+    mesh(new THREE.CylinderGeometry(1.3, 1.4, .5, 32), M('#f1e9de'), 0, .25, .5, shopRoom); mesh(new THREE.TorusGeometry(1.32, .05, 6, 40), S(sd.color, { emissive: sd.color, emissiveIntensity: .6 }), 0, .52, .5, shopRoom).rotation.x = Math.PI / 2;
+    const hg = onesieMesh(hero); hg.scale.setScalar(1.9); hg.position.set(0, -.6, .5); hg.userData.cloth.userData.prod = hero; shopRoom.add(hg); SU.hero = hg;
+    const hs = signMesh(['신상품', hero.name], 2.2, .75, sd.color, '#2b2a3a'); hs.position.set(0, 3.6, .5); shopRoom.add(hs); SU.anim.push(hs);
+    SU.boards.push({ p: hero, pic: hg.userData.cloth, x: SHOP.x, z: SHOP.z + 2.3 }); SU.boxes.push({ x: 0, z: .5, hx: 1.4, hz: 1.4 });
+    // 엄마 라운지: 앉을 수 있는 소파 2개
+    [[W - 3.2, -4.4, -Math.PI / 2], [W - 3.2, -1.6, -Math.PI / 2]].forEach(([x, z, ry]) => {
+      const so = new THREE.Group(); mesh(new THREE.BoxGeometry(2.2, .45, .9), M('#e3c7b8'), 0, .3, 0, so); mesh(new THREE.BoxGeometry(2.2, .6, .25), M('#e3c7b8'), 0, .65, -.35, so); so.position.set(x, 0, z); so.rotation.y = ry + Math.PI; shopRoom.add(so);
+      SU.boxes.push({ x, z, hx: .5, hz: 1.15 }); [-.55, .55].forEach(o => SU.seats.push({ x: SHOP.x + x - Math.sin(ry) * .05, z: SHOP.z + z + o, ry: ry + Math.PI, h: .55 }));
+    });
+    mesh(new THREE.CylinderGeometry(.5, .5, .5, 20), M('#f1e9de'), W - 4.6, .25, -3, shopRoom); SU.boxes.push({ x: W - 4.6, z: -3, hx: .5, hz: .5 });
+    const ls = signMesh(['엄마 라운지'], 2, .55, '#fbf3e6', '#5a3e4e'); ls.position.set(W - .05, 2.6, -3); ls.rotation.y = -Math.PI / 2; shopRoom.add(ls);
+    // 포토존
+    const pz = new THREE.Group(); mesh(new THREE.BoxGeometry(3.4, 3, .2), M(sd.color), 0, 1.5, 0, pz);
+    for (let k = 0; k < 9; k++) { const a = Math.PI * (k / 8); mesh(new THREE.SphereGeometry(.28, 12, 10), S(['#ffffff', '#f6e2a6', sd.color][k % 3]), Math.cos(a) * 1.9, 1.3 + Math.sin(a) * 1.9, .2, pz); }
+    const ps = signMesh(['포토존', sd.brand], 2.2, .8, '#fbf3e6', '#5a3e4e'); ps.position.set(0, 1.8, .12); pz.add(ps);
+    pz.position.set(-W + 2.6, 0, Dd - 2.2); pz.rotation.y = Math.PI / 2; shopRoom.add(pz); SU.boxes.push({ x: -W + 2.6, z: Dd - 2.2, hx: .3, hz: 1.8 });
+    SU.photo = { x: SHOP.x - W + 4.2, z: SHOP.z + Dd - 2.2 };
+    // 직원
+    SU.npc = makePerson({ name: '직원', look: '1' + '1' + '4' + '0', cls: 'fam' }); SU.npc.g.position.set(SHOP.x + 2.4, 0, SHOP.z + Dd - 2); SU.npc.g.rotation.y = Math.PI;
+    setTimeout(() => { if (SU.npc && curShop === sd) { say(SU.npc, sd.greet || '어서 오세요!', 4500); doEmote(SU.npc, 'wave'); } }, 900);
+    [[-6, 4, -4], [0, 4.2, 0], [6, 4, -4], [0, 4, 5]].forEach(([x, y, z]) => { const l = new THREE.PointLight('#fff4e0', .6, 16, 2); l.position.set(x, y, z); shopRoom.add(l); });
+    [[-W + .8, Dd - .8], [W - .8, Dd - .8], [-W + .8, -Dd + .8]].forEach(([x, z]) => { const pl = itemMesh('plant'); pl.scale.setScalar(2.2); pl.position.set(x, 0, z); shopRoom.add(pl); });
+  } else {
+    [[-W + .6, Dd - .6]].forEach(([x, z]) => { const pl = itemMesh('plant'); pl.scale.setScalar(small ? 1.2 : 1.8); pl.position.set(x, 0, z); shopRoom.add(pl); });
+    (small ? [[0, 2.4, 0]] : [[-4, 3, -2], [3, 3, -2], [0, 3, 3]]).forEach(([x, y, z]) => { const l = new THREE.PointLight('#fff0d8', .55, 13, 2); l.position.set(x, y, z); shopRoom.add(l); });
+  }
+  shadows(shopRoom);
+}
+function drawShopScreen(dt) {
+  const S2 = SU.screen; if (!S2 || !curShop) return; S2.at -= dt; if (S2.at > 0) return; S2.at = 3;
+  const ps = curShop.products, p = ps[S2.i++ % ps.length], g = S2.c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 512, 288); grd.addColorStop(0, curShop.color); grd.addColorStop(1, '#fbf6ee'); g.fillStyle = grd; g.fillRect(0, 0, 512, 288);
+  g.drawImage(productCanvas(p, 220, 258), 270, 15);
+  g.fillStyle = '#2b2a3a'; g.font = '34px "Jua", sans-serif'; g.textAlign = 'left'; g.fillText(curShop.brand, 28, 70); g.font = '28px "Jua", sans-serif'; g.fillText(p.name, 28, 150); g.fillStyle = '#c9614a'; g.fillText(p.price || '', 28, 195); g.fillStyle = '#5a4e5a'; g.font = '20px "Jua", sans-serif'; g.fillText('LOOKBOOK', 28, 250);
+  S2.t.needsUpdate = true;
 }
 function enterShop(door) {
   const sd = SHOP_DATA[door.shop.n]; if (!sd) return false;
@@ -589,12 +677,13 @@ function enterShop(door) {
     curShop = sd; curShopDoor = door; zone = 'shop'; dressShop(sd);
     me.g.position.set(SHOP_DOOR.x, 0, SHOP_DOOR.z - .6); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard();
     track('visit', '');
-    toast(sd.sample ? '입점하면 이렇게 보여요. 상품 액자를 눌러 보세요' : `${sd.brand}에 오신 걸 환영해요`, 3000);
+    const T = SHOP_TIERS[sd.tier] || SHOP_TIERS.standard;
+    toast(sd.sample ? `${T.label} 입점 예시예요. 상품을 눌러 보세요` : `${sd.brand}에 오신 걸 환영해요`, 3000);
   });
   return true;
 }
 function leaveShop() {
-  fadeTo(async () => { restoreShopWalls(); resetMove(); zone = 'plaza'; const d = curShopDoor; curShop = null; if (d) me.g.position.set(d.x, 0, d.z); camYaw = 0; refreshCard(); });
+  fadeTo(async () => { restoreShopWalls(); resetMove(); if (SU.npc) { dropPerson(SU.npc); SU.npc = null; } zone = 'plaza'; const d = curShopDoor; curShop = null; if (d) me.g.position.set(d.x, 0, d.z); camYaw = 0; refreshCard(); });
 }
 function restoreShopWalls() { SU.walls.forEach(w => w.scale.y = 1); }
 function cutShopWalls() {
@@ -990,6 +1079,7 @@ function itemSeats(o) {
 function seatsHere() {
   if (zone === 'room') return ROOM_SEATS.map(([x, z, ry, h]) => ({ x: ROOM.x + x, z: ROOM.z + z, ry, h })).concat(...roomItems.map(itemSeats));
   if (zone === 'plaza') return plazaSeats;
+  if (zone === 'shop') return SU.seats;
   const out = []; BENCHES.forEach(([x, z]) => [-.45, .45].forEach(o => out.push({ x: x + o, z: z + .05, ry: 0, h: .55 })));
   const p = me.g.position; itemObjs.forEach(o => { if (Math.abs(o.x - p.x) < 4 && Math.abs(o.z - p.z) < 4) out.push(...itemSeats(o)); });
   return out;
@@ -1011,6 +1101,7 @@ function nearTarget() {
   if (!me.riding) { const seat = seatsHere().map(s => ({ s, d: Math.hypot(p.x - s.x, p.z - s.z) })).filter(c => c.d < 1.3).sort((a, b) => a.d - b.d)[0]; if (seat) return { k: 'sit', s: seat.s, label: '앉기' }; }
   if (zone === 'shop') {
     if (Math.hypot(p.x - SHOP_DOOR.x, p.z - SHOP_DOOR.z) < 1.5) return { k: 'leaveShop', label: '거리로 나가기' };
+    if (SU.photo && Math.hypot(p.x - SU.photo.x, p.z - SU.photo.z) < 1.8) return { k: 'photo', label: '포토존에서 찰칵' };
     const b = SU.boards.map(b => ({ b, d: Math.hypot(p.x - b.x, p.z - b.z) })).filter(c => c.d < 1.5).sort((a, c) => a.d - c.d)[0];
     return b ? { k: 'prod', b: b.b, label: `${b.b.p.name} 보기` } : null;
   }
@@ -1044,6 +1135,7 @@ actBtn.onclick = () => {
   else if (t.k === 'toPlaza') goPlaza();
   else if (t.k === 'toVillage') leavePlaza();
   else if (t.k === 'leaveShop') leaveShop();
+  else if (t.k === 'photo') { me.g.rotation.y = -Math.PI / 2; doEmote(me, 'heart'); emoteSeq++; myEmote = 'heart'; pushMe(true); const f = $('fade'); f.style.background = '#fff'; f.classList.add('on'); setTimeout(() => { f.classList.remove('on'); setTimeout(() => f.style.background = '', 400); }, 120); toast(`찰칵! ${curShop.brand} 포토존에서 사진을 찍었어요`); track('photo', ''); }
   else if (t.k === 'prod') openProduct(curShop, t.b.p);
   else if (t.k === 'shop' && enterShop(t.s)) {}
   else if (t.k === 'shop') { $('shopTitle').textContent = t.s.shop.n; $('shopText').textContent = ((t.s.shop.t ? t.s.shop.t + ' ' : '') + (TIER_TEXT[t.s.shop.tier] || '')).trim(); $('shopNote').hidden = t.s.shop.tier === 'place' && t.s.shop.n !== '거리 안내소'; openSheet('sheetShop'); }
@@ -1058,7 +1150,7 @@ function goRoom(rec) {
     refreshCard();
   });
 }
-function leaveRoomNow() { if (zone === 'shop') { restoreShopWalls(); curShop = null; zone = 'plaza'; } if (zone === 'room') { inRoom = null; roomItems.forEach(dropItemObj); roomItems = []; restoreWalls(); zone = 'village'; } }
+function leaveRoomNow() { if (zone === 'shop') { restoreShopWalls(); if (SU.npc) { dropPerson(SU.npc); SU.npc = null; } curShop = null; zone = 'plaza'; } if (zone === 'room') { inRoom = null; roomItems.forEach(dropItemObj); roomItems = []; restoreWalls(); zone = 'village'; } }
 function mainRec() { return mainHouse ? houses.get(mainHouse) : null; }
 function goHouse(rec, msg) {
   const wasPlaza = zone === 'plaza'; leaveRoomNow(); zone = 'village'; resetMove();
@@ -1408,7 +1500,7 @@ $('mapC').addEventListener('click', e => {
 /* ---------- 위 카드 ---------- */
 function refreshCard() {
   $('bikeBtn').hidden = zone === 'room' || zone === 'shop';
-  if (zone === 'shop' && curShop) { $('bPlazaT').textContent = '거리로'; $('cardTitle').textContent = curShop.brand; $('cardLine').textContent = curShop.sample ? '입점 예시 매장' : curShop.name; $('cardSize').hidden = true; resize(); return; }
+  if (zone === 'shop' && curShop) { $('bPlazaT').textContent = '거리로'; $('cardTitle').textContent = curShop.brand; $('cardLine').textContent = (SHOP_TIERS[curShop.tier] || SHOP_TIERS.standard).label + (curShop.sample ? ' · 입점 예시' : ''); $('cardSize').hidden = true; resize(); return; }
   $('bPlazaT').textContent = zone === 'plaza' ? '마을로' : '거리';
   const r = mainRec();
   $('bHomeT').textContent = !myHouses.size ? '집 짓기' : zone === 'room' ? '마당으로' : '우리 집';
@@ -1621,7 +1713,7 @@ function frame(now) {
     camLook.set(p.x, zone === 'plaza' ? 2.6 : 1, p.z); camera.lookAt(camLook);
     sun.position.set(p.x - 12, 22, p.z + 10); sun.target.position.set(p.x, 0, p.z);
     if (zone === 'room') cutWalls();
-    if (zone === 'shop') cutShopWalls();
+    if (zone === 'shop') { cutShopWalls(); drawShopScreen(dt); if (SU.hero) SU.hero.rotation.y += dt * .6; if (SU.npc) { animPerson(SU.npc, dt, false); placeLabel(SU.npc.el, SU.npc.g.position.x, 2.05, SU.npc.g.position.z); } SU.anim.forEach(a => a.position.y = 3.6 + Math.sin(T * 2) * .08); }
     const fogFar = zone === 'plaza' ? 190 : 105; if (scene.fog.far !== fogFar) { scene.fog.far = fogFar; scene.fog.near = zone === 'plaza' ? 70 : 40; }
     placeLabel(me.el, p.x, p.y + 2.05, p.z);
     for (const v of peers.values()) { if (v.p.g.visible) placeLabel(v.p.el, v.p.g.position.x, v.p.g.position.y + 2.05, v.p.g.position.z, 40); else v.p.el.style.display = 'none'; }

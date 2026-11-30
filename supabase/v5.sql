@@ -35,3 +35,8 @@ create or replace view public.bv_shop_report with (security_invoker = true) as
 select shop, product, kind, count(*) as n, count(distinct uid) as people, min(created_at) as first_at, max(created_at) as last_at
 from public.bv_shop_events group by shop, product, kind;
 grant select on public.bv_shop_report to authenticated;
+
+-- v5.1: 포토존 사진 찍기도 집계
+alter table public.bv_shop_events drop constraint if exists bv_shop_events_kind_check;
+alter table public.bv_shop_events add constraint bv_shop_events_kind_check check (kind in ('visit','view','store','share','decor','coupon','photo'));
+-- bv_track도 같은 목록으로 갱신했어요 (photo 추가)
