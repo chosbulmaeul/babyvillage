@@ -135,6 +135,17 @@
   <p class="fine">입점 문의는 광장 안내소로 남겨 주세요.</p>
 </div>
 
+<div id="photoView" hidden>
+  <div class="pv">
+    <img id="pvImg" alt="액자 사진" hidden>
+    <p id="pvEmpty" hidden></p>
+    <p id="pvCap"></p>
+    <input id="pvCapIn" maxlength="40" placeholder="사진 설명 (예: 16주 초음파)" hidden>
+    <div class="row"><button class="primary" type="button" id="pvPick" hidden>사진 넣기</button><button class="ghost" type="button" id="pvRemove" hidden>사진 내리기</button></div>
+    <button class="ghost" type="button" id="pvClose">닫기</button>
+    <input type="file" id="pvFile" accept="image/jpeg,image/png,image/webp" hidden>
+  </div>
+</div>
 <div id="toast" role="status"></div>
 <div id="fade"></div>
 <div class="screen" id="err" hidden><p>이 기기에서는 3D 화면을 보여줄 수 없어요. 크롬이나 사파리 최신 버전으로 열어 주세요.</p></div>

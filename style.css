@@ -12,9 +12,9 @@ button{font-family:inherit;color:inherit}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #7a5ac8;outline-offset:2px}
 
 .top{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));pointer-events:none}
-.card{pointer-events:auto;text-align:left;border:0;cursor:pointer;background:rgba(255,248,238,.94);border-radius:18px;padding:10px 14px;box-shadow:0 6px 18px rgba(58,47,69,.15);max-width:min(72vw,320px)}
-.card h1{margin:0;font:400 19px/1.2 var(--font-display)}
-.card p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.card{pointer-events:auto;text-align:left;border:0;cursor:pointer;background:rgba(255,248,238,.9);border-radius:14px;padding:6px 11px;box-shadow:0 3px 10px rgba(58,47,69,.12);max-width:min(58vw,260px);display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}
+.card h1{margin:0;font:400 15px/1.2 var(--font-display);white-space:nowrap}
+.card p{margin:0;font-size:12px;color:var(--muted);white-space:nowrap}
 .card p b{color:var(--accent);font-family:var(--font-display);font-weight:400}
 .card .size{color:#4a7a5a}
 .pill{pointer-events:auto;white-space:nowrap;flex:none;border:0;border-radius:999px;background:rgba(255,248,238,.94);font:14px var(--font-body);padding:9px 14px;cursor:pointer;box-shadow:0 4px 12px rgba(58,47,69,.15)}
@@ -39,7 +39,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 #say button{border:0;border-radius:14px;background:var(--night);color:var(--paper);font:14px var(--font-body);padding:0 12px;cursor:pointer}
 @media (max-width:560px){
   #say{left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:auto;top:calc(var(--hudH,92px) + env(safe-area-inset-top,0px))}
-  #say input{height:40px}
+  #say input{height:34px;font-size:15px;background:rgba(255,248,238,.82)}
+  #say button{padding:0 10px}
 }
 .emo{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(150px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px}
 .emo button{border:0;border-radius:999px;background:rgba(255,248,238,.97);font:14px var(--font-body);padding:9px 14px;cursor:pointer;box-shadow:0 4px 12px rgba(58,47,69,.15)}
@@ -117,3 +118,11 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 #placeBtns{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
 #placeBtns button{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:9px 12px;font:14px var(--font-body);cursor:pointer;min-width:44px}
 #placeBtns button.go{background:var(--night);color:var(--paper);border-color:var(--night);font-family:var(--font-display);font-size:15px}
+
+#photoView{position:fixed;inset:0;z-index:9;background:rgba(30,26,40,.82);display:grid;place-items:center;padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));touch-action:auto}
+#photoView .pv{width:100%;max-width:440px;background:var(--paper);border-radius:22px;padding:14px;display:grid;gap:10px;max-height:100%;overflow:auto}
+#pvImg{width:100%;max-height:62vh;object-fit:contain;border-radius:12px;background:#efe6d8}
+#pvEmpty{margin:0;padding:34px 10px;text-align:center;color:var(--muted);background:#f6eee2;border-radius:12px;border:2px dashed var(--line)}
+#pvCap{margin:0;text-align:center;font:400 17px var(--font-display)}
+#pvCap:empty{display:none}
+#pvCapIn{border:1.5px solid var(--line);border-radius:12px;padding:10px;font:15px var(--font-body);background:#fff;color:var(--ink)}
