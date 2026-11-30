@@ -221,3 +221,11 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 #bpass .stamps span.new{animation:stampIn .5s cubic-bezier(.3,1.6,.5,1)}
 @keyframes stampIn{from{transform:scale(2.2) rotate(10deg);opacity:0}}
 #bpass .stamps em{grid-column:1/-1;font-style:normal;font-size:13px;color:#8a8494}
+
+/* 비행 */
+#flyHud{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 64px);transform:translateX(-50%);z-index:40;width:min(440px,calc(100% - 32px));display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;font-family:"Jua","Gowun Dodum",sans-serif}
+#flyHud #flyCap{margin:0;background:rgba(30,42,74,.78);color:#fff;border-radius:14px;padding:8px 14px;font-size:15px;text-align:center;line-height:1.4;min-height:1.4em}
+#flyHud #flyCap:empty{display:none}
+#flyHud .fbar{width:70%;height:5px;border-radius:9px;background:rgba(255,255,255,.45);overflow:hidden}
+#flyHud .fbar i{display:block;height:100%;width:0;background:#ffe14d}
+#flyHud button{pointer-events:auto;border:0;border-radius:999px;background:#fbf8f2;color:#2f4a8a;padding:7px 16px;font:inherit;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,.18)}
