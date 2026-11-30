@@ -308,3 +308,19 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 .bpop .wi .row{display:flex;gap:6px;flex-wrap:wrap}
 .bpop .wi .row button{border:1px solid #e6dccb;background:#fbf8f2;border-radius:999px;padding:6px 12px;font:13px "Jua",sans-serif;cursor:pointer}
 @media (max-width:560px){#sayLog{left:max(12px,env(safe-area-inset-left,0px));right:auto;max-width:78vw;bottom:auto;top:calc(var(--hudH,92px) + env(safe-area-inset-top,0px) + 50px);max-height:24vh}}
+
+.lrow{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.lrow button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 12px;font:14px var(--font-body);cursor:pointer;color:var(--ink)}
+.bpop .news{display:flex;flex-direction:column;gap:8px;text-align:center;font-family:"Gowun Dodum",sans-serif}
+.bpop .news .nw.big{font-size:60px;line-height:1.1}
+.bpop .news .nt{font:22px "Jua",sans-serif}
+.bpop .news p{margin:0;font-size:15px;line-height:1.6;color:#4a4558}
+.bpop .news small{color:#8a6e3a;background:#fff6dc;border-radius:12px;padding:8px 10px;font-size:14px}
+.bpop .news .nf{background:#fff;border:1px solid #eee3d2;border-radius:14px;padding:10px;display:grid;gap:8px}
+.bpop .news .nf b{font:15px "Jua",sans-serif}
+.bpop .news .nfr{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.bpop .news .nfr button{border:1.5px solid #e6dccb;background:#fbf8f2;border-radius:999px;padding:8px 12px;font:14px "Jua",sans-serif;cursor:pointer}
+.bpop .news .fine{font-size:12px;color:#9a8f9e}
+.bpop .news .nb{display:flex;gap:8px}
+.bpop .news .nb button{flex:1}
+.bpop .ghost2{border:1.5px solid #d8b25a;background:#fff;border-radius:999px;padding:12px;font:15px "Jua",sans-serif;cursor:pointer;color:#2b2a3a}

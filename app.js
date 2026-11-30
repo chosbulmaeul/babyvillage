@@ -1827,7 +1827,8 @@ function makeHouseMesh(h) {
 }
 function signFor(h) {
   const wi = weekInfo(h.due), fam = myHouses.has(h.id);
-  const sub = h.is_demo ? `예시 · ${wi.w}주` : fam ? ddayText(h.due) : wi.left < 0 ? '곧 만나요' : `${wi.w}주`;
+  const bi = h.born_on && typeof bornInfo === 'function' ? bornInfo(h) : null;
+  const sub = bi ? (fam ? `D+${bi.days}` : '태어났어요 🎉') : h.is_demo ? `예시 · ${wi.w}주` : fam ? ddayText(h.due) : wi.left < 0 ? '곧 만나요' : `${wi.w}주`;
   return textTex([h.nick + '네', sub], 520, 220, fam ? '#f8e7bd' : '#fbf3e6', '#5a3e4e', 64);
 }
 function addHouse(h) {
@@ -1970,8 +1971,8 @@ function dressRoom(rec) {
   gr.addColorStop(0, `hsl(${230 - p * 30},${40 + p * 20}%,${28 + p * 40}%)`); gr.addColorStop(1, `hsl(${20 + p * 15},75%,${55 + p * 15}%)`);
   g.fillStyle = gr; g.fillRect(0, 0, 128, 160); g.fillStyle = '#f0c75a'; g.beginPath(); g.arc(70, 150 - p * 110, 18, 0, 7); g.fill(); RU.winT.needsUpdate = true;
   const c = RU.calC.getContext('2d'); c.fillStyle = '#fbf6ee'; c.fillRect(0, 0, 200, 220); c.fillStyle = '#e2826b'; c.fillRect(0, 0, 200, 56);
-  c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '30px "Jua", sans-serif'; c.fillText(`${h.nick} 만나는 날`, 100, 40);
-  c.fillStyle = '#3a2f45'; c.font = '62px "Jua", sans-serif'; c.fillText(ddayText(h.due), 100, 135); c.font = '26px "Jua", sans-serif'; c.fillStyle = '#7a6e80'; c.fillText(left >= 0 ? `${w}주 · ${sizeOf(w)}만큼` : '곧 만나요', 100, 190); RU.calT.needsUpdate = true;
+  c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '30px "Jua", sans-serif'; const bi = bornInfo(h); c.fillText(bi ? `${h.nick} 태어난 지` : `${h.nick} 만나는 날`, 100, 40);
+  c.fillStyle = '#3a2f45'; c.font = '62px "Jua", sans-serif'; c.fillText(bi ? `D+${bi.days}` : ddayText(h.due), 100, 135); c.font = '26px "Jua", sans-serif'; c.fillStyle = '#7a6e80'; c.fillText(bi ? (bi.next ? `${bi.next[1]}까지 ${bi.next[0] - bi.days}일` : '사랑해') : left >= 0 ? `${w}주 · ${sizeOf(w)}만큼` : '곧 만나요', 100, 190); RU.calT.needsUpdate = true;
   RU.frames.forEach(f => { f.pic.material.map = f.defTex; f.pic.material.needsUpdate = true; f.photo = null; });
   loadPhotos(rec); memBuild(rec);
 }
@@ -3302,7 +3303,7 @@ async function memBuild(rec) {
   let li = 0; ph.forEach((s, i) => { slides.push(s); if (i % 2 === 1 && li < lt.length) slides.push(lt[li++]); });
   while (li < lt.length && li < 4) slides.push(lt[li++]);
   if (!ph.length) slides.push({ type: 'empty', text: '아직 사진이 없어요', sub: '앨범에 초음파 사진이나 만삭 사진을 올리면 여기에 흘러나와요' });
-  slides.push({ type: 'end', sub: `${h.nick}야, 우리 곧 만나`, text: wi.left > 0 ? `D-${wi.left}` : wi.left === 0 ? 'D-day' : '보고 싶어', foot: '사랑해' });
+  { const bi = bornInfo(h); slides.push(bi ? { type: 'end', sub: `${h.nick}야, 만나서 반가워`, text: `D+${bi.days}`, foot: '태어나 줘서 고마워' } : { type: 'end', sub: `${h.nick}야, 우리 곧 만나`, text: wi.left > 0 ? `D-${wi.left}` : wi.left === 0 ? 'D-day' : '보고 싶어', foot: '사랑해' }); }
   MEM.slides = slides;
 }
 // 오르골 자장가 (직접 지은 멜로디, 3/4박자)
@@ -4290,7 +4291,71 @@ function showTour(force) {
   draw();
 }
 $('tourAgain').onclick = () => { closeSheets(); showTour(true); };
+$('newsAgain').onclick = () => { closeSheets(); if (!mainRec() || !myHouses.has(mainRec().data.id)) { toast('우리 아기 집이 있으면 소식을 받아요'); return; } dailyNews(true); };
+$('installBtn').onclick = () => { closeSheets(); installApp(); };
 setInterval(() => { if (zone === 'village' && myHouses && myHouses.size && $('memView').hidden && !document.querySelector('.bpop') && !document.querySelector('.sheet:not([hidden])')) { try { if (localStorage.getItem('bv_tour') === '1') return; } catch { return; } showTour(); } }, 3000);
+/* ---------- 다시 올 이유: 주수별 아기 소식 · 가족이 남긴 새 소식 · 태어난 뒤 이어지기 · 앱처럼 설치 ---------- */
+// 주수별 이야기 (일반적인 정보예요. 아기마다 조금씩 달라요)
+const FRUIT_E = { 블루베리: '🫐', 라즈베리: '🍇', 체리: '🍒', 딸기: '🍓', 무화과: '🟣', 라임: '🍈', 레몬: '🍋', 복숭아: '🍑', 사과: '🍎', 아보카도: '🥑', 배: '🍐', 파프리카: '🫑', 망고: '🥭', 바나나: '🍌', 당근: '🥕', 파파야: '🧡', 자몽: '🍊', 옥수수: '🌽', 콜리플라워: '🥦', 양상추: '🥬', 브로콜리: '🥦', 가지: '🍆', 단호박: '🎃', 양배추: '🥬', 코코넛: '🥥', 배추: '🥬', 파인애플: '🍍', 멜론: '🍈', '허니듀 멜론': '🍈', '로메인 상추': '🥬', 근대: '🥬', 호박: '🎃', 수박: '🍉' };
+const WEEK_DEV = {
+  4: '작은 씨앗처럼 자리를 잡았어요. 엄마 몸이 아기를 맞을 준비를 시작해요.', 5: '심장이 될 부분이 생기기 시작해요.', 6: '작은 심장이 콩닥콩닥 뛰기 시작해요.', 7: '팔과 다리가 될 작은 싹이 돋아나요.',
+  8: '손가락과 발가락 모양이 조금씩 생겨요.', 9: '꼬리가 사라지고 점점 아기다운 모습이 돼요.', 10: '중요한 기관들이 거의 다 자리를 잡았어요.', 11: '손을 폈다 오므렸다 할 수 있어요.',
+  12: '손톱이 자라기 시작하고 딸꾹질도 해요.', 13: '지문이 생기기 시작해요. 세상에 하나뿐인 손가락이에요.', 14: '표정을 짓는 근육이 움직이기 시작해요.', 15: '빛을 조금씩 느낄 수 있어요.',
+  16: '머리를 가누고 몸을 쭉 펴는 연습을 해요.', 17: '몸에 지방이 조금씩 붙기 시작해요.', 18: '귀가 자리를 잡아 소리를 듣기 시작해요. 말을 걸어 주세요.', 19: '몸을 보호하는 하얀 막(태지)이 생겨요.',
+  20: '임신 기간의 절반을 지났어요! 태동을 느끼는 엄마도 많아요.', 21: '양수를 꿀꺽꿀꺽 삼키며 맛을 느껴요.', 22: '눈썹과 머리카락이 자라요.', 23: '엄마 목소리와 심장 소리를 기억하기 시작해요.',
+  24: '폐가 숨 쉴 준비를 시작해요.', 25: '손을 쥐고 펴며 놀아요. 잠자는 시간과 깨는 시간이 생겨요.', 26: '눈을 뜨기 시작해요.', 27: '자고 깨는 리듬이 조금 더 뚜렷해져요.',
+  28: '꿈을 꾸는 것처럼 눈이 빠르게 움직이는 잠을 자요.', 29: '근육과 폐가 쑥쑥 자라요.', 30: '머리카락이 더 자라고 빛에 반응해요.', 31: '고개를 이쪽저쪽 돌릴 수 있어요.',
+  32: '발톱까지 다 생겼어요. 연습하듯 숨쉬기 움직임을 해요.', 33: '뼈가 단단해지고 있어요. 머리뼈는 태어날 때를 위해 말랑해요.', 34: '면역력을 엄마에게서 조금씩 받아요.', 35: '자리가 좁아져서 큰 움직임보다 꼼지락거려요.',
+  36: '세상에 나올 자세를 준비해요.', 37: '언제 만나도 이상하지 않은 만삭이 됐어요.', 38: '세상에 나올 준비를 마무리하고 있어요.', 39: '곧 만나요! 하루하루가 소중해요.', 40: '예정일이에요. 곧 품에 안을 수 있어요.'
+};
+const FAM_TIPS = ['아빠 목소리로 동화 한 편 읽어 주기', '엄마 어깨 5분 주물러 주기', '아기에게 오늘 있었던 일 이야기해 주기', '추억 극장에 이번 주 사진 한 장 올리기', '가족 대화방에 응원 한마디 남기기', '좋아하는 노래 같이 듣기', '소원 분수에 소원 하나 빌기', '아기 이름 후보에 하트 눌러 주기'];
+const MONTH_DEV = ['', '엄마 아빠 얼굴을 가까이서 바라봐요. 많이 안아 주세요.', '눈을 맞추고 방긋 웃기 시작해요.', '고개를 조금씩 가누고 옹알이를 해요.', '손을 뻗어 물건을 잡으려 해요.', '뒤집기를 시도해요.', '이유식을 시작하는 아기가 많아요.',
+  '혼자 앉으려고 해요.', '기어 다니며 세상을 탐험해요.', '잡고 일어서려 해요.', '"엄마", "아빠" 비슷한 소리를 내요.', '가구를 잡고 걸음을 옮겨요.', '첫 돌이에요! 한 걸음 한 걸음 세상으로 나아가요.'];
+function bornInfo(h) { if (!h.born_on) return null; const b = new Date(h.born_on + 'T00:00:00'), days = Math.floor((today0() - b) / DAY) + 1; const months = Math.max(0, Math.floor((days - 1) / 30.4)); const next = [[100, '백일'], [200, '200일'], [365, '첫 돌']].find(([n]) => n >= days); return { days, months, next }; }
+function weekLine(h) { const wi = weekInfo(h.due); if (wi.w < 4 || wi.left < -14) return null; const w = Math.min(40, wi.w), fr = w >= 7 ? sizeOf(w) : (w <= 5 ? '참깨' : '렌틸콩'); return { w, d: wi.d, fruit: fr, e: FRUIT_E[fr] || '🌱', dev: WEEK_DEV[w] || WEEK_DEV[Math.max(4, Math.min(40, w))], tip: FAM_TIPS[w % FAM_TIPS.length] }; }
+async function familyNews(id, since) {
+  if (!sb || !myUid || !since) return null;
+  const q = (t, extra) => { let x = sb.from(t).select('id', { count: 'exact', head: true }).eq('house_id', id).gt('created_at', since); return extra ? extra(x) : x; };
+  const [a, l, w, c] = await Promise.all([q('bv_album', x => x.neq('owner', myUid)), q('bv_letters'), q('bv_wishes', x => x.neq('owner', myUid)), q('bv_famchat', x => x.neq('uid', myUid))].map(p => p.then(r => r.count || 0).catch(() => 0)));
+  return { a, l, w, c, n: a + l + w + c };
+}
+let newsShown = '';
+async function dailyNews(force) {
+  if (!force) { let tourOk = true; try { tourOk = localStorage.getItem('bv_tour') === '1'; } catch { } if (!tourOk || document.querySelector('.bpop') || !$('memView').hidden || zone === 'fly') { setTimeout(dailyNews, 5000); return; } }
+  const r = mainRec(); if (!r || !myHouses.has(r.data.id) || !sb || !myUid) return; const h = r.data, id = h.id;
+  const today = kstDay(); if (!force && newsShown === id + today) return;
+  let st = {}; try { st = JSON.parse(localStorage.getItem('bv_news_' + id) || '{}') || {}; } catch { }
+  const bi = bornInfo(h), wl = bi ? null : weekLine(h);
+  const weekNew = wl && st.w !== wl.w, monthNew = bi && st.m !== bi.months, mile = bi && [100, 200, 365].includes(bi.days) && st.mile !== bi.days;
+  const fam = await familyNews(id, st.last);
+  if (!force && !weekNew && !monthNew && !mile && !(fam && fam.n)) { st.last = new Date().toISOString(); try { localStorage.setItem('bv_news_' + id, JSON.stringify(st)); } catch { } return; }
+  newsShown = id + today;
+  let top = '';
+  if (bi) { top = mile ? `<div class="nw big">🎉</div><b class="nt">오늘은 ${clean(h.nick)}의 ${bi.days === 100 ? '백일' : bi.days === 365 ? '첫 돌' : '200일'}이에요!</b><p>태어나 줘서 고마워. 가족 모두 축하해 주세요.</p>`
+      : `<div class="nw big">👶</div><b class="nt">${clean(h.nick)} 태어난 지 ${bi.days}일째</b><p>${MONTH_DEV[Math.min(12, Math.max(1, bi.months + 1))]}</p>${bi.next ? `<small>${bi.next[1]}까지 ${bi.next[0] - bi.days}일 남았어요</small>` : ''}`; }
+  else if (wl) top = `<div class="nw big">${wl.e}</div><b class="nt">${wl.w}주 ${clean(h.nick)}${josa(h.nick, '는', '는')} ${wl.fruit}만 해요</b><p>${wl.dev}</p><small>💡 이번 주 가족 할 일 · ${wl.tip}</small>`;
+  const famHtml = fam && fam.n ? `<div class="nf"><b>지난번 이후 가족이 남긴 것</b><div class="nfr">${fam.a ? `<button type="button" data-n="album">📷 사진 ${fam.a}</button>` : ''}${fam.l ? `<button type="button" data-n="mail">💌 편지 ${fam.l}</button>` : ''}${fam.w ? `<button type="button" data-n="wish">✨ 소원 ${fam.w}</button>` : ''}${fam.c ? `<button type="button" data-n="chat">💬 대화 ${fam.c}</button>` : ''}</div></div>` : '';
+  const ov = popup('news', `<header><b>🌟 ${clean(h.nick)}네 오늘의 소식</b><button type="button" data-x>닫기</button></header><div class="news">${top}${famHtml}<p class="fine">${bi ? '' : '주수별 이야기는 일반적인 정보예요. 아기마다 조금씩 달라요.'}</p><div class="nb">${(wl || bi) ? '<button type="button" class="ghost2" id="newsShare">📢 가족 대화방에 알리기</button>' : ''}<button type="button" class="go2" id="newsOk">좋아요</button></div></div>`);
+  const done = () => { st.last = new Date().toISOString(); if (wl) st.w = wl.w; if (bi) { st.m = bi.months; if (mile) st.mile = bi.days; } try { localStorage.setItem('bv_news_' + id, JSON.stringify(st)); } catch { } ov.remove(); };
+  ov.querySelector('#newsOk').onclick = done; ov.querySelector('[data-x]').onclick = done;
+  ov.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { done(); const k = b.dataset.n; if (k === 'chat') openFam(id); else if (k === 'album') { goRoomAnd(id, () => openAlbum()); } else if (k === 'mail') { goRoomAnd(id, () => $('bMail') && $('bMail').click()); } else if (k === 'wish') toast('광장 가운데 별 분수에서 가족의 소원을 볼 수 있어요', 3200); });
+  const sh = ov.querySelector('#newsShare'); if (sh) sh.onclick = async () => {
+    const body = bi ? `📢 ${h.nick} 태어난 지 ${bi.days}일째예요! ${MONTH_DEV[Math.min(12, Math.max(1, bi.months + 1))]}` : `📢 ${wl.w}주 소식: ${h.nick}${josa(h.nick, '는', '는')} 이제 ${wl.fruit}만 해요 ${wl.e} ${wl.dev}`;
+    try { const { error } = await sb.from('bv_famchat').insert({ house_id: id, body: body.slice(0, 300) }); if (error) throw error; toast('가족 대화방에 알렸어요 💬'); sh.disabled = true; sh.textContent = '알렸어요 ✓'; } catch (er) { toast(errText(er, '알리지 못했어요')); }
+  };
+}
+function goRoomAnd(id, fn) { const r = houses.get(id); if (!r) return; if (inRoom === r) { fn(); return; } goRoom(r); setTimeout(fn, 1400); }
+// 홈 화면에 추가 (앱처럼)
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+function installApp() {
+  if (window.matchMedia && matchMedia('(display-mode: standalone)').matches) { toast('이미 앱으로 쓰고 있어요 😊'); return; }
+  if (installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; }); return; }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), kakao = /KAKAOTALK/i.test(navigator.userAgent);
+  popup('install', `<header><b>📲 홈 화면에 아기별 마을 추가하기</b><button type="button" data-x>닫기</button></header><div class="news"><p>앱처럼 아이콘을 눌러 바로 들어올 수 있어요.</p>${kakao ? '<p><b>카톡 안에서 열었다면</b> 오른쪽 아래(또는 위) <b>⋯ → 다른 브라우저로 열기</b>를 먼저 눌러 주세요.</p>' : ''}${ios ? '<p><b>아이폰 사파리</b>: 아래쪽 <b>공유 버튼(□↑)</b> → <b>홈 화면에 추가</b></p>' : '<p><b>안드로이드 크롬·삼성 인터넷</b>: 오른쪽 위 <b>⋮</b> 또는 아래 <b>≡</b> → <b>홈 화면에 추가</b> (또는 <b>앱 설치</b>)</p>'}</div>`);
+}
+
 /* ---------- 마을 안내 지도: 눌러서 바로 이동 ---------- */
 let mapTf = null, mapPlace = 0;
 function drawMap() {
@@ -4422,10 +4487,12 @@ function refreshCard() {
   const h = r.data, wi = weekInfo(h.due), info = myHouses.get(h.id);
   $('cardTitle').textContent = zone === 'room' && inRoom ? `${inRoom.data.nick} 방` : `${h.nick}네`;
   $('cardLine').innerHTML = '';
-  $('cardLine').append(wi.left >= 0 ? `${wi.w}주 ${wi.d}일 · ` : '');
-  const b = document.createElement('b'); b.textContent = wi.left >= 0 ? ddayText(h.due) : '곧 만나요'; $('cardLine').append(b);
+  const bi = bornInfo(h);
+  if (bi) { $('cardLine').append(`태어난 지 `); const b0 = document.createElement('b'); b0.textContent = `${bi.days}일`; $('cardLine').append(b0); if (bi.next) $('cardLine').append(` · ${bi.next[1]}까지 ${bi.next[0] - bi.days}일`); }
+  else { $('cardLine').append(wi.left >= 0 ? `${wi.w}주 ${wi.d}일 · ` : '');
+  const b = document.createElement('b'); b.textContent = wi.left >= 0 ? ddayText(h.due) : '곧 만나요'; $('cardLine').append(b); }
   if (info && info.is_mom) $('cardLine').append(h.closed ? ' · 닫힌 집' : ' · 초대 ›');
-  const sz = wi.left >= 0 && wi.w >= 7 ? sizeOf(wi.w) : null;
+  const sz = !bi && wi.left >= 0 && wi.w >= 7 ? sizeOf(wi.w) : null;
   $('cardSize').hidden = true; if (sz) $('cardSize').textContent = `이번 주 ${h.nick}${josa(h.nick, '는', '는')} ${sz}만큼 컸어요`;
   resize();
 }
@@ -4911,7 +4978,7 @@ async function enterWorld(houseId, first) {
   if (rec) { me.g.position.set(rec.pos.x + .8, 0, rec.pos.z + D / 2 + (first ? 5 : 8.6)); me.g.rotation.y = Math.PI; }
   else { me.g.position.set(0, 0, 33); me.g.rotation.y = Math.PI; }
   camYaw = 0; camSnap = true; showScreen(null); refreshCard();
-  joinChannel('bv-' + village); subWhispers(); talkInit();
+  joinChannel('bv-' + village); subWhispers(); talkInit(); setTimeout(dailyNews, 3000);
   if (!rec) setTimeout(() => toast('바닥을 톡 누르면 걸어가요. 화면을 끌면 돌아가요', 3600), 500);
   else if (first) setTimeout(() => toast('화면을 손가락으로 끌면 돌려 볼 수 있어요', 3000), 4200);
 }

@@ -11,6 +11,10 @@
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#8fb9cc">
 <link rel="icon" href="img/icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="아기별 마을">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -124,10 +128,11 @@
   <p class="fine">마을에서 집이 보이지 않고 초대 링크도 멈춰요. 언제든 다시 열 수 있어요.</p>
 </div>
 <div class="sheet" id="sheetLanes" hidden>
-  <header><h2 id="lanesTitle">마을 안내</h2><button class="x" type="button" id="tourAgain">처음 안내</button><button class="x" type="button" data-close>닫기</button></header>
+  <header><h2 id="lanesTitle">마을 안내</h2><button class="x" type="button" data-close>닫기</button></header>
   <p class="sub">지도에서 가고 싶은 곳을 누르면 바로 가요. 마을에서는 장소를 누르면 크게 보여요.</p>
   <canvas id="mapC" width="680" height="680" aria-label="지도"></canvas>
   <button class="primary" type="button" id="goPlazaMap">아기별 거리로 가기</button>
+  <div class="lrow"><button type="button" id="newsAgain">🌟 오늘의 소식</button><button type="button" id="installBtn">📲 앱처럼 설치</button><button type="button" id="tourAgain">처음 안내</button></div>
   <div id="laneBox"><p class="sub">같은 해에 태어날 아기들이 한 마을에 살아요. 가고 싶은 곳을 눌러요.</p><div class="lanes" id="laneList"></div><p class="sub" style="margin-top:6px">집 찾기 · 이름을 누르면 바로 가요</p><div class="hlist" id="houseList"></div></div>
 </div>
 <div class="sheet" id="sheetMom" hidden>
