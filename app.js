@@ -103,9 +103,27 @@ const solids = [];
 const BENCHES = [[-6.8, 30.5], [6.8, 30.5], [-9.5, 17]];
 
 const treeParts = { trunk: new THREE.CylinderGeometry(.18, .26, 1.6, 6), leaf: [new THREE.IcosahedronGeometry(1.25, 0), new THREE.IcosahedronGeometry(.85, 0), new THREE.IcosahedronGeometry(.9, 0)] };
+/* ---------- 3D 모델 (KayKit, CC0 · Kay Lousberg): 기본 도형을 먼저 보여주고, 모델이 오면 바꿔 끼워요 ---------- */
+const KK = { cache: {}, loader: null };
+function kkLoad(name) {
+  if (!THREE.GLTFLoader) return Promise.reject(); if (!KK.loader) KK.loader = new THREE.GLTFLoader();
+  return KK.cache[name] || (KK.cache[name] = new Promise((ok, no) => KK.loader.load(`models/kk/${name}.gltf`, gl => { gl.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; const m = o.material; if (m && m.map) { m.map.encoding = THREE.LinearEncoding; m.map.needsUpdate = true; } if (m) { m.metalness = 0; m.roughness = Math.max(.7, m.roughness || .7); } } }); ok(gl.scene); }, undefined, no)));
+}
+// spec: [모델 이름, 가로 크기(m), 돌리기(라디안), 기준: 'w'(가로)·'h'(높이)]
+function kkSwap(g, spec) {
+  const [name, size, ry = 0, by = 'w'] = spec;
+  kkLoad(name).then(src => {
+    const o = src.clone(true); o.rotation.y = ry; const box = new THREE.Box3().setFromObject(o), sz = box.getSize(new THREE.Vector3());
+    const k = by === 'h' ? size / (sz.y || 1) : size / (Math.max(sz.x, sz.z) || 1); o.scale.setScalar(k);
+    const b2 = new THREE.Box3().setFromObject(o), c = b2.getCenter(new THREE.Vector3()); o.position.set(-c.x, -b2.min.y, -c.z);
+    const keep = g.children.filter(ch => ch.userData && ch.userData.keep); g.clear(); keep.forEach(ch => g.add(ch)); g.add(o);
+  }).catch(() => { });
+}
+const KK_ITEMS = { shelf: ['shelf_B_large_decorated', 1.25], rug: ['rug_oval_A', 2.2], lampf: ['lamp_standing', 1.75, 0, 'h'], drawer: ['cabinet_medium_decorated', 1.05], plant: ['cactus_medium_A', 1.0, 0, 'h'],
+  armchair: ['armchair_pillows', 1.1], couch2: ['couch', 2.0], tablelow: ['table_low', 1.2], lamptable: ['lamp_table', .6, 0, 'h'], books: ['book_set', .6], framest: ['pictureframe_standing_A', .5, 0, 'h'], striperug: ['rug_rectangle_stripes_A', 2.4], pillow: ['pillow_A', .6] };
 function tree(x, z, k, c, parent = scene, solid = true) { const g = new THREE.Group(); mesh(treeParts.trunk, M('#8a6044'), 0, .8, 0, g); [[0, 2.1, 0], [.6, 1.7, .2], [-.55, 1.8, -.1]].forEach(([a, b, d], i) => mesh(treeParts.leaf[i], M(c), a, b, d, g)); g.scale.setScalar(k); g.position.set(x, 0, z); parent.add(shadows(g)); if (solid) solids.push({ x, z, r: 1 * k }); return g; }
 const TC = ['#5f9a5a', '#78ad60', '#e09aa8', '#69a57a'];
-function bench(x, z, ry = 0, parent = scene) { const g = new THREE.Group(); mesh(new THREE.BoxGeometry(2, .12, .6), M('#b07e57'), 0, .55, 0, g); mesh(new THREE.BoxGeometry(2, .5, .1), M('#b07e57'), 0, .85, -.25, g); [-.8, .8].forEach(lx => mesh(new THREE.BoxGeometry(.1, .55, .5), M('#6a4e3e'), lx, .27, 0, g)); g.position.set(x, 0, z); g.rotation.y = ry; parent.add(shadows(g)); return g; }
+function bench(x, z, ry = 0, parent = scene) { const g = new THREE.Group(); mesh(new THREE.BoxGeometry(2, .12, .6), M('#b07e57'), 0, .55, 0, g); mesh(new THREE.BoxGeometry(2, .5, .1), M('#b07e57'), 0, .85, -.25, g); [-.8, .8].forEach(lx => mesh(new THREE.BoxGeometry(.1, .55, .5), M('#6a4e3e'), lx, .27, 0, g)); g.position.set(x, 0, z); g.rotation.y = ry; parent.add(shadows(g)); kkSwap(g, ['bench', 2.1, Math.PI]); return g; }
 
 function pine(x, z, k, c, parent = scene) { const g = new THREE.Group(); mesh(treeParts.trunk, M('#7a5038'), 0, .8, 0, g); [[1.5, 2.2, 1.6], [1.15, 1.8, 2.6], [.75, 1.4, 3.5]].forEach(([r, h, y]) => mesh(new THREE.ConeGeometry(r, h, 7), M(c), 0, y, 0, g)); g.scale.setScalar(k); g.position.set(x, 0, z); parent.add(shadows(g)); solids.push({ x, z, r: .9 * k }); return g; }
 function landmark(pi, x, z) {
@@ -1921,7 +1939,7 @@ function ultrasoundTex() {
   ['#f0c75a', '#e8907c', '#8cc4af', '#b3a0e0', '#86a0de'].forEach((c, i) => { const a = i / 5 * Math.PI * 2; mesh(new THREE.CylinderGeometry(.005, .005, .4, 3), M('#b08a6c'), Math.cos(a) * .45, -.2, Math.sin(a) * .45, spin); mesh(i % 2 ? new THREE.SphereGeometry(.11, 8, 6) : new THREE.OctahedronGeometry(.13, 0), S(c), Math.cos(a) * .45, -.45, Math.sin(a) * .45, spin); });
   room.add(mobile); RU.mobile = mobile; RU.spin = spin;
   const lampf = new THREE.Group(); mesh(new THREE.CylinderGeometry(.22, .25, .5, 12), M('#f1e9de'), 0, .25, 0, lampf); mesh(new THREE.SphereGeometry(.26, 16, 12), S('#fff3c8', { emissive: '#f6c770', emissiveIntensity: .9 }), 0, .72, 0, lampf);
-  lampf.position.set(-5.5, 0, -6.3); room.add(lampf);
+  lampf.position.set(-5.5, 0, -6.3); room.add(lampf); kkSwap(lampf, ['lamp_standing', 1.8, 0, 'h']);
   // 기저귀 갈이대 (오른쪽 뒤)
   const ch = new THREE.Group(); mesh(new THREE.BoxGeometry(1.5, .95, .7), M('#f1e9de'), 0, .48, 0, ch); mesh(new THREE.BoxGeometry(1.4, .12, .62), M('#b3cdbd'), 0, 1.02, 0, ch);
   [-.4, -.15, .1].forEach(x => mesh(new THREE.BoxGeometry(.2, .14, .3), M('#f6efe4'), x, 1.15, -.1, ch));
@@ -1939,7 +1957,7 @@ function ultrasoundTex() {
   [-1.5, 1.5].forEach(x => mesh(new THREE.BoxGeometry(.3, .62, 1.05), M(sc2), x, .45, 0, sofa));
   [-.7, .7].forEach(x => mesh(new THREE.BoxGeometry(1.25, .14, .85), M('#efd9cc'), x, .58, -.05, sofa));
   mesh(new THREE.BoxGeometry(.45, .42, .14), M('#f0c75a'), -.95, .82, .2, sofa); mesh(new THREE.BoxGeometry(.45, .42, .14), M('#a9c9e8'), .95, .82, .2, sofa);
-  sofa.position.set(0, 0, 2.4); room.add(sofa); RU.boxes.push({ x: 0, z: 2.4, hx: 1.65, hz: .6 });
+  sofa.position.set(0, 0, 2.4); room.add(sofa); kkSwap(sofa, ['couch_pillows', 3.2, Math.PI]); RU.boxes.push({ x: 0, z: 2.4, hx: 1.65, hz: .6 });
   const rk = itemMesh('rocking'); rk.scale.setScalar(1.25); rk.position.set(4.6, 0, 2.2); rk.rotation.y = Math.PI * .88; room.add(rk); RU.boxes.push({ x: 4.6, z: 2.2, hx: .45, hz: .45 });
   mesh(new THREE.BoxGeometry(.5, .15, .45), M('#e8a7b6'), 4.6, .66, 2.2, room).rotation.y = Math.PI * .88;
   // 구름 러그, 큰 곰인형, 기린 키재기, 신발, 블록, 쿠션
@@ -3612,6 +3630,7 @@ const ITEMS = {
   plant: { n: '화분', cat: 'home', c: '#6aa866' }, shelf: { n: '책장', cat: 'home', c: '#a77b5a' }, toybox: { n: '장난감 상자', cat: 'home', c: '#e8907c' },
   rug: { n: '동그란 러그', cat: 'home', c: '#b3a0e0' }, lampf: { n: '스탠드', cat: 'home', c: '#f0d58a' }, rocking: { n: '흔들의자', cat: 'home', c: '#c79a6e' },
   babychair: { n: '아기 의자', cat: 'home', c: '#8cc4af' }, drawer: { n: '서랍장', cat: 'home', c: '#e3d4c0' },
+  armchair: { n: '안락의자', cat: 'home', c: '#e8c88a' }, couch2: { n: '2인 소파', cat: 'home', c: '#8fa6dc' }, tablelow: { n: '낮은 테이블', cat: 'home', c: '#c9946c' }, lamptable: { n: '탁상 스탠드', cat: 'home', c: '#f0d58a' }, books: { n: '책 더미', cat: 'home', c: '#86a0de' }, framest: { n: '세워 두는 액자', cat: 'home', c: '#d8b25a' }, striperug: { n: '줄무늬 러그', cat: 'home', c: '#e8907c' }, pillow: { n: '쿠션', cat: 'home', c: '#f3c7cf' },
   starlamp: { n: '별빛 무드등', cat: 'starhome', c: '#f0c75a', cost: 3 }, starbear: { n: '별 곰인형', cat: 'starhome', c: '#c9b8f2', cost: 4 }, moonmobile: { n: '달 모빌', cat: 'starhome', c: '#fff3c8', cost: 5 },
   b_lantern: { n: '발리 등불', cat: 'beach', c: '#ffb347', cost: 2, d: '라탄으로 엮은 따뜻한 등' }, b_dream: { n: '드림캐처', cat: 'beach', c: '#c9b8f2', cost: 2, d: '좋은 꿈만 걸러 줘요' },
   b_surf: { n: '서핑보드', cat: 'beach', c: '#7fe8ff', cost: 3, d: '벽에 세워 두는 무지개 보드' }, b_palm: { n: '미니 야자수', cat: 'beach', c: '#4f9a5a', cost: 3, d: '화분에 심은 작은 야자수' },
@@ -3619,7 +3638,8 @@ const ITEMS = {
   b_shelllamp: { n: '조개 무드등', cat: 'beach', c: '#ffd2dc', cost: 4, d: '은은하게 빛나는 소라 등' }, b_hammock: { n: '해먹', cat: 'beach', c: '#ff8a5a', cost: 6, d: '흔들흔들 낮잠 자리' }
 };
 const isGift = k => ITEMS[k] && ITEMS[k].cat === 'gift';
-function itemMesh(key, row) {
+function itemMesh(key, row) { const g = itemMesh0(key, row); if (KK_ITEMS[key]) kkSwap(g, KK_ITEMS[key]); return g; }
+function itemMesh0(key, row) {
   if (key === 'brand') { const pi = row && productIndex[row.name]; const g0 = onesieMesh(pi ? pi.p : { color: '#f6efe4', pat: 'dot' }); g0.userData.brand = pi; return g0; }
   const g = new THREE.Group();
   const star = (r1, r2, d) => { const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? r2 : r1, a = i / 10 * Math.PI * 2 - Math.PI / 2; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); } return new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelSize: .05, bevelThickness: .05 }); };
