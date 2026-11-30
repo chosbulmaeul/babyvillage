@@ -5512,6 +5512,14 @@ function ambFrame(dt) {
     placeLabel(p.el, p.g.position.x, 2.05, p.g.position.z, 22);
   });
 }
+// 그림자 지도를 텍셀 단위로만 옮겨요: 걸을 때 그림자 테두리가 지글거리지 않게
+const SUN_DIR = new THREE.Vector3(-12, 22, 10).normalize(), SUN_X = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN_DIR).normalize(), SUN_Y = new THREE.Vector3().crossVectors(SUN_DIR, SUN_X), _sv = new THREE.Vector3();
+function sunFollow(x, z) {
+  const sc = sun.shadow.camera, tx = (sc.right - sc.left) / sun.shadow.mapSize.x;
+  _sv.set(x, 0, z); const u = Math.round(_sv.dot(SUN_X) / tx) * tx, v = Math.round(_sv.dot(SUN_Y) / tx) * tx, w = _sv.dot(SUN_DIR);
+  _sv.copy(SUN_X).multiplyScalar(u).addScaledVector(SUN_Y, v).addScaledVector(SUN_DIR, w);
+  sun.target.position.copy(_sv); sun.position.copy(_sv).addScaledVector(SUN_DIR, Math.hypot(12, 22, 10));
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
@@ -5563,7 +5571,7 @@ function frame(now) {
     if (zone === 'hroom' || zone === 'hotel') { if (zone === 'hroom') camPos.y += HR.y; if (HT.mode === 'lobby' && zone === 'hotel') { } }
     let lookDir = null;
     if (zone === 'hroom' && HR.look) { if (Math.hypot(p.x - HR.look.x, p.z - HR.look.z) > .3) hroomLook(false); else { const pitch = Math.max(-1.45, Math.min(.9, (1 - camTilt) * 1.15)), dx0 = -Math.sin(camYaw) * Math.cos(pitch), dy0 = Math.sin(pitch), dz0 = -Math.cos(camYaw) * Math.cos(pitch); camPos.set(p.x, HR.y + 1.55, HR.cz + HR.Dd + .15); lookDir = [camPos.x + dx0 * 20, camPos.y + dy0 * 20, camPos.z + dz0 * 20]; } }
-    if (zone === 'plaza' && !ROOF.on) { for (let t = 1; t > .25; t -= .08) { const cx = p.x + (camPos.x - p.x) * t, cz = p.z + (camPos.z - p.z) * t; if (streetWalkable(cx - PLAZA.x, cz - PLAZA.z) && (camPos.y > 5 || !plazaSolids.some(q => Math.abs(cx - q.x) < q.r + .5 && Math.abs(cz - q.z) < q.r + .5))) { camPos.x = cx; camPos.z = cz; break; } if (t <= .33) { camPos.x = p.x + (camPos.x - p.x) * .18; camPos.z = p.z + (camPos.z - p.z) * .18; camPos.y = Math.max(camPos.y, 11); } } }
+    if (zone === 'plaza' && !ROOF.on) { for (let t = 1; t > .25; t -= .04) { const cx = p.x + (camPos.x - p.x) * t, cz = p.z + (camPos.z - p.z) * t; if (streetWalkable(cx - PLAZA.x, cz - PLAZA.z) && (camPos.y > 5 || !plazaSolids.some(q => Math.abs(cx - q.x) < q.r + .5 && Math.abs(cz - q.z) < q.r + .5))) { camPos.x = cx; camPos.z = cz; break; } if (t <= .33) { camPos.x = p.x + (camPos.x - p.x) * .18; camPos.z = p.z + (camPos.z - p.z) * .18; camPos.y = Math.max(camPos.y, 11); } } }
     if (zone === 'air') { const inA = (x, z) => { const lx = x - AIR.x, lz = z - AIR.z; return AIR_AREAS.some(r => airInRect(lx, lz, r)) || AIR_DOORS.some(d => Math.abs(lx - d) < 3 && lz > 42 && lz < 48); }; const pin = inA(p.x, p.z) && (p.z - AIR.z) < 45; if (pin) for (let t = 1; t > .2; t -= .08) { const cx = p.x + (camPos.x - p.x) * t, cz = p.z + (camPos.z - p.z) * t; if (inA(cx, cz) && (cz - AIR.z) < 43.6 && (cz - AIR.z) > -63) { camPos.x = cx; camPos.z = cz; break; } } }
     let rideLook = null;
     if (me.ride && (zone === 'plaza' || zone === 'zoo' || zone === 'beach')) {
@@ -5574,9 +5582,9 @@ function frame(now) {
       if (me.ride.type === 'train' && me.ride.tr.float) { const tr0 = me.ride.tr, ox = hx - tr0.ox - (tr0.cx || 0), oz = hz - tr0.oz - (tr0.cz || 0), ol = Math.hypot(ox, oz) || 1; camPos.x -= ox / ol * 4.5; camPos.z -= oz / ol * 4.5; camPos.y += 2.2; rideLook = null; rideLook = [camPos.x + dx0 * 20, camPos.y + dy0 * 20, camPos.z + dz0 * 20]; } rideLook = [hx + dx0 * 20, hy + dy0 * 20, hz + dz0 * 20];
     }
     if (zone === 'fly') { const rl = flyCamera(); if (rl) rideLook = rl; }
-    if (camSnap) { camera.position.copy(camPos); camSnap = false; } else camera.position.lerp(camPos, .12);
+    if (camSnap) { camera.position.copy(camPos); camSnap = false; } else camera.position.lerp(camPos, 1 - Math.exp(-dt * 7.7));   // 프레임 간격과 상관없이 같은 속도로 따라와요 (대각선 이동 떨림 방지)
     if (zone === 'room') camLook.set(p.x * .6 + ROOM.x * .4, 2.2, p.z - 2.5); else camLook.set(p.x, (zone === 'plaza' || zone === 'air' || zone === 'beach' ? 2.6 : 1) + (zone === 'room' || zone === 'shop' || zone === 'cafe' ? 0 : Math.max(0, .55 - camTilt) / 1.45 * (zone === 'aqua' ? 11 : 26)), p.z); if (ROOF.on) camLook.y += ROOF.y; else if (zone === 'hroom') camLook.y += HR.y; if (rideLook) camLook.set(...rideLook); if (lookDir) camLook.set(...lookDir); camera.lookAt(camLook); if (zone === 'hotel' || zone === 'hroom') hotelCut();
-    sun.position.set(p.x - 12, 22, p.z + 10); sun.target.position.set(p.x, 0, p.z); { const lite = zone === 'hotel' || zone === 'hroom' || zone === 'aqua'; renderer.shadowMap.autoUpdate = !lite; if (lite && (++shadowTick % 20 === 0 || camSnap)) renderer.shadowMap.needsUpdate = true; }
+    sunFollow(p.x, p.z); { const lite = zone === 'hotel' || zone === 'hroom' || zone === 'aqua'; renderer.shadowMap.autoUpdate = !lite; if (lite && (++shadowTick % 20 === 0 || camSnap)) renderer.shadowMap.needsUpdate = true; }
     if (zone === 'room') { if (!RDOG.g) buildRoomDog(); roomDogFrame(dt); roomBabyFrame(dt); weekBookFrame(dt); } else { if (RDOG.el) RDOG.el.style.display = 'none'; if (RBABY.el) RBABY.el.style.display = 'none'; }
     if (zone === 'room') { cutWalls(); MEM.acc += dt; if (MEM.acc > ($('memView').hidden ? 1 / 15 : 1 / 30)) { memDraw(MEM.acc); MEM.acc = 0; } }
     if (zone === 'zoo') { zooFrame(dt); trainFrame(dt, 'zoo'); }
