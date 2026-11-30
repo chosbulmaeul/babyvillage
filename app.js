@@ -3818,7 +3818,51 @@ function stepMove(p, dx, dz, sp, dt) {
 let target = null, swinging = null, swingT = 0;
 function stopSwing() { if (swinging) { swinging.swing.rotation.x = 0; swinging = null; me.sitH = 0; } }
 // 앉을 수 있는 곳: 벤치, 소파, 식탁 의자, 흔들의자, 정원 벤치
-const ROOM_SEATS = [[-.7, 2.35, Math.PI, .6], [.7, 2.35, Math.PI, .6], [4.6, 2.2, Math.PI * .88 + Math.PI, .64], [-3.2, 2.6, Math.PI, .36]];
+/* ---------- 우리 집 강아지: 방 안을 돌아다니고, 다가가면 쓰다듬을 수 있어요 ---------- */
+const RDOG = { g: null, x: 2, z: 0, tx: 2, tz: 0, wait: 2, walk: 0, jump: 0, sit: 0, follow: 0 };
+function buildRoomDog() {
+  const g = new THREE.Group(), W = '#fbf6ee', E = '#e9c9a8', K = '#2b2a33';
+  const ball = (r, c, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = mesh(new THREE.SphereGeometry(r, 16, 12), M(c), x, y, z, g); m.scale.set(sx, sy, sz); return m; };
+  ball(.26, W, 0, .34, 0, 1, .9, 1.35);                       // 몸
+  const head = new THREE.Group(); head.position.set(0, .62, .3); g.add(head);
+  const hb = mesh(new THREE.SphereGeometry(.22, 18, 14), M(W), 0, 0, 0, head);
+  mesh(new THREE.SphereGeometry(.1, 12, 10), M(W), 0, -.06, .17, head).scale.set(1.1, .8, .9);   // 주둥이
+  mesh(new THREE.SphereGeometry(.035, 8, 6), M(K), 0, -.03, .26, head);                           // 코
+  [-1, 1].forEach(sd => { mesh(new THREE.SphereGeometry(.035, 8, 6), M(K), sd * .085, .04, .18, head); mesh(new THREE.SphereGeometry(.012, 6, 4), M('#ffffff'), sd * .085 + .01, .055, .21, head);
+    const ear = mesh(new THREE.SphereGeometry(.1, 12, 10), M(E), sd * .19, .02, -.02, head); ear.scale.set(.55, 1.15, .8); ear.rotation.z = sd * .35;
+    mesh(new THREE.SphereGeometry(.035, 8, 6), M('#f6b8c0'), sd * .13, -.06, .15, head).scale.set(1, .6, .5); });                                   // 볼터치
+  const tongue = mesh(new THREE.SphereGeometry(.035, 8, 6), M('#f08a96'), 0, -.12, .2, head); tongue.scale.set(1, .5, 1.3);
+  const bow = mesh(new THREE.TorusGeometry(.13, .025, 6, 16), M('#e8907c'), 0, -.16, -.02, head); bow.rotation.x = Math.PI / 2 - .3;
+  const legs = [[-.12, .17], [.12, .17], [-.12, -.2], [.12, -.2]].map(([x, z]) => { const l = mesh(new THREE.CylinderGeometry(.055, .06, .2, 8), M(W), x, .1, z, g); return l; });
+  const tail = new THREE.Group(); tail.position.set(0, .45, -.32); g.add(tail); mesh(new THREE.SphereGeometry(.07, 10, 8), M(W), 0, .06, -.04, tail).scale.set(1, 1.6, 1);
+  g.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  g.scale.setScalar(1.25); room.add(g); RDOG.g = g; RDOG.head = head; RDOG.tail = tail; RDOG.legs = legs; RDOG.tongue = tongue; g.position.set(RDOG.x, 0, RDOG.z);
+  const el = document.createElement('div'); el.className = 'nm'; el.innerHTML = '<u></u><i class="fam">멍멍이</i>'; $('labels').appendChild(el); el.style.display = 'none'; RDOG.el = el;
+}
+function dogBark() { const ac = getAC(); if (!ac) return; const t = ac.currentTime + .02; [0, .22].forEach(d => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(620, t + d); o.frequency.exponentialRampToValueAtTime(260, t + d + .12); g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.16, t + d + .01); g.gain.exponentialRampToValueAtTime(.001, t + d + .15); o.connect(g); g.connect(ac.destination); o.start(t + d); o.stop(t + d + .17); }); }
+function petDog() { RDOG.jump = 1; RDOG.sit = 0; RDOG.wait = 2.5; dogBark(); hearts({ x: ROOM.x + RDOG.x, z: ROOM.z + RDOG.z }, 6); const u = RDOG.el.querySelector('u'); u.textContent = ['멍멍! 🐾', '꼬리 살랑살랑 💛', '헥헥 좋아요!', '아기 언제 와요? 🍼'][Math.floor(Math.random() * 4)]; clearTimeout(RDOG.bt); RDOG.bt = setTimeout(() => { u.textContent = ''; }, 2500); doEmote(me, 'heart'); }
+function dogNear(p) { if (!RDOG.g) return null; const d = Math.hypot(p.x - (ROOM.x + RDOG.x), p.z - (ROOM.z + RDOG.z)); return d < 1.4 ? { k: 'bAct', label: '🐶 강아지 쓰다듬기', fn: petDog } : null; }
+function roomDogFrame(dt) {
+  const D0 = RDOG; if (!D0.g) return; const g = D0.g;
+  const free = (x, z) => Math.abs(x) < RW - .9 && Math.abs(z) < RD - .9 && !blocked(ROOM.x + x, ROOM.z + z);
+  const mp = me.g.position, mx = mp.x - ROOM.x, mz = mp.z - ROOM.z, dm = Math.hypot(mx - D0.x, mz - D0.z);
+  D0.follow -= dt; if (D0.follow <= 0 && dm > 3.5 && Math.random() < dt * .08) { D0.tx = mx + (Math.random() - .5); D0.tz = mz + 1; D0.follow = 8; D0.wait = 0; }
+  let moving = false;
+  if (D0.wait > 0) D0.wait -= dt;
+  else { const dx = D0.tx - D0.x, dz = D0.tz - D0.z, d = Math.hypot(dx, dz);
+    if (d < .25 || (D0.follow > 0 && dm < 1.2)) { D0.wait = 2 + Math.random() * 4; D0.sit = Math.random() < .5 ? 1 : 0; for (let k = 0; k < 20; k++) { const x = (Math.random() * 2 - 1) * (RW - 1.5), z = (Math.random() * 2 - 1) * (RD - 1.5); if (free(x, z)) { D0.tx = x; D0.tz = z; break; } } }
+    else { const sp = 1.4 * dt, nx = D0.x + dx / d * sp, nz = D0.z + dz / d * sp; if (free(nx, nz)) { D0.x = nx; D0.z = nz; moving = true; D0.sit = 0; } else { D0.wait = .5; D0.tx = D0.x + (Math.random() - .5) * 3; D0.tz = D0.z + (Math.random() - .5) * 3; } g.rotation.y = Math.atan2(dx, dz); } }
+  if (!moving && D0.wait > 0 && dm < 2.2) g.rotation.y += (Math.atan2(mx - D0.x, mz - D0.z) - g.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI > 0 ? dt * 2 : -dt * 2;
+  D0.walk += dt * (moving ? 12 : 0); const t = performance.now() / 1000;
+  D0.legs.forEach((l, i) => { l.rotation.x = moving ? Math.sin(D0.walk + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * .6 : 0; });
+  D0.tail.rotation.z = Math.sin(t * (dm < 2.5 ? 16 : 6)) * .6; D0.tongue.visible = dm < 3 || moving;
+  if (D0.jump > 0) D0.jump = Math.max(0, D0.jump - dt * 1.6);
+  const hop = D0.jump > 0 ? Math.abs(Math.sin(D0.jump * Math.PI * 3)) * .35 : 0;
+  g.position.set(D0.x, hop + (moving ? Math.abs(Math.sin(D0.walk)) * .03 : 0), D0.z);
+  g.rotation.x = D0.sit && !moving ? -.25 : 0; D0.head.rotation.z = Math.sin(t * 1.3) * .12;
+  RDOG.el.style.display = ''; placeLabel(RDOG.el, ROOM.x + D0.x, 1.05, ROOM.z + D0.z, 26);
+}
+const ROOM_SEATS = [[-.7, 2.35, Math.PI, .6], [.7, 2.35, Math.PI, .6], [4.6, 2.2, Math.PI * .88, .64], [-3.2, 2.6, Math.PI, .36]];
 function itemSeats(o) {
   const r = o.row.rot || 0, out = [];
   const add = (lx, lz, h) => out.push({ x: o.x + Math.cos(r) * lx + Math.sin(r) * lz, z: o.z - Math.sin(r) * lx + Math.cos(r) * lz, ry: r, h });
@@ -3889,6 +3933,7 @@ function nearTarget() {
   }
   if (zone === 'room') {
     if (Math.hypot(p.x - ROOM_DOOR.x, p.z - ROOM_DOOR.z) < 1.4) return { k: 'out', label: '마당으로 나가기' };
+    { const dn = !me.seat && dogNear(p); if (dn) return dn; }
     if (RU.crib.visible && Math.hypot(p.x - (ROOM.x - 7.2), p.z - (ROOM.z - 4.6)) < 1.4) return { k: 'crib', label: '아기 침대 들여다보기' };
     if (Math.hypot(p.x - MEM.spot.x, p.z - MEM.spot.z) < 3.2) return { k: 'mem', label: '추억 극장 크게 보기' };
     return null;
@@ -5141,6 +5186,7 @@ function frame(now) {
     if (camSnap) { camera.position.copy(camPos); camSnap = false; } else camera.position.lerp(camPos, .12);
     if (zone === 'room') camLook.set(p.x * .6 + ROOM.x * .4, 2.2, p.z - 2.5); else camLook.set(p.x, (zone === 'plaza' || zone === 'air' || zone === 'beach' ? 2.6 : 1) + (zone === 'room' || zone === 'shop' || zone === 'cafe' ? 0 : Math.max(0, .55 - camTilt) / 1.45 * (zone === 'aqua' ? 11 : 26)), p.z); if (ROOF.on) camLook.y += ROOF.y; else if (zone === 'hroom') camLook.y += HR.y; if (rideLook) camLook.set(...rideLook); if (lookDir) camLook.set(...lookDir); camera.lookAt(camLook); if (zone === 'hotel' || zone === 'hroom') hotelCut();
     sun.position.set(p.x - 12, 22, p.z + 10); sun.target.position.set(p.x, 0, p.z); { const lite = zone === 'hotel' || zone === 'hroom' || zone === 'aqua'; renderer.shadowMap.autoUpdate = !lite; if (lite && (++shadowTick % 20 === 0 || camSnap)) renderer.shadowMap.needsUpdate = true; }
+    if (zone === 'room') { if (!RDOG.g) buildRoomDog(); roomDogFrame(dt); } else if (RDOG.el) RDOG.el.style.display = 'none';
     if (zone === 'room') { cutWalls(); MEM.acc += dt; if (MEM.acc > ($('memView').hidden ? 1 / 15 : 1 / 30)) { memDraw(MEM.acc); MEM.acc = 0; } }
     if (zone === 'zoo') { zooFrame(dt); trainFrame(dt, 'zoo'); }
     if (zone === 'air') airFrame(dt);
