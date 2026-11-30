@@ -852,7 +852,7 @@ function drawSlide(g, s, p, a) {
 function memDraw(dt) {
   const g = MEM.c.getContext('2d'), W = 960, H = 540, S2 = MEM.slides; if (!S2.length) return;
   if (MEM.playing) MEM.t += dt;
-  if (music.mode === 'song' && song.el && song.el.duration > 0) SLIDE = Math.min(10, Math.max(5, song.el.duration / S2.length));
+  if (music.mode === 'song' && thT.el && thT.el.duration > 0) { SLIDE = Math.min(10, Math.max(5, thT.el.duration / S2.length)); if (music.on && !thT.el.paused) MEM.t = thT.el.currentTime; }
   const total = S2.length * SLIDE, t = MEM.t % total, i = Math.floor(t / SLIDE), p = (t % SLIDE) / SLIDE;
   g.fillStyle = '#1e1a28'; g.fillRect(0, 0, W, H);
   drawSlide(g, S2[i], p, 1);
@@ -900,25 +900,36 @@ const LULLABY = {
     [[76, 2], [79, 1]], [[74, 2], [79, 1]], [[81, 1], [79, 1], [76, 1]], [[79, 2], [71, 1]], [[81, 1], [84, 1], [81, 1]], [[79, 1], [77, 1], [74, 1]], [[76, 3]], [[72, 3]]]
 };
 const music = { ctx: null, on: false, timer: 0, next: 0, bar: 0, out: null, mode: 'song' };
-// 배경음악: Gemini로 만든 '엄마 아빠 곧 만나요' — 사이트 전체에 흐르고, 첫 터치 때부터 재생 (브라우저 자동재생 규칙)
-const SONGS = [{ src: 'audio/song1.mp3', title: '엄마 아빠 곧 만나요' }];
-const song = { el: null, fade: 0 };
-const bgm = { want: true, playing: false };
+// 음악 두 곡 (Gemini로 만든 곡) — 사이트 배경음악은 첫 터치 때부터 (브라우저 자동재생 규칙), 극장 음악은 추억 극장을 열 때만
+const SONGS = { bgm: { src: 'audio/song1.mp3', title: '엄마 아빠 곧 만나요' }, theater: { src: 'audio/theater1.mp3', title: '곧 만나요 우리' } };
+const bgm = { want: true };
 try { bgm.want = localStorage.getItem('bv_bgm') !== 'off'; } catch {}
-function songEl() {
-  if (!song.el) {
-    const a = new Audio(); a.preload = 'none'; a.loop = true; a.src = SONGS[0].src; song.el = a; song.level = 0;
-    // 아이폰은 audio.volume을 무시해서, 가능하면 WebAudio 볼륨으로 조절해요
-    try { const C = window.AudioContext || window.webkitAudioContext; song.ctx = new C(); song.gain = song.ctx.createGain(); song.gain.gain.value = 0; song.ctx.createMediaElementSource(a).connect(song.gain); song.gain.connect(song.ctx.destination); } catch { song.gain = null; a.volume = 0; }
-  }
-  if (song.ctx && song.ctx.state !== 'running') song.ctx.resume().catch(() => {});
-  return song.el;
+let audioCtx = null;
+function makeTrack(src) {
+  const t = { el: null, gain: null, level: 0, fade: 0, on: false };
+  t.load = () => {
+    if (!t.el) {
+      const a = new Audio(); a.preload = 'none'; a.loop = true; a.src = src; t.el = a;
+      // 아이폰은 audio.volume을 무시해서, 가능하면 WebAudio 볼륨으로 조절해요
+      try { const C = window.AudioContext || window.webkitAudioContext; audioCtx = audioCtx || new C(); t.gain = audioCtx.createGain(); t.gain.gain.value = 0; audioCtx.createMediaElementSource(a).connect(t.gain); t.gain.connect(audioCtx.destination); } catch { t.gain = null; a.volume = 0; }
+    }
+    if (audioCtx && audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
+    return t.el;
+  };
+  t.set = v => { t.level = v; if (t.gain) t.gain.gain.value = v; else t.el.volume = v; };
+  t.fadeTo = (to, sec, done) => {
+    if (!t.el) return; clearInterval(t.fade); const from = t.level, t0 = performance.now();
+    t.fade = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / (sec * 1000)); t.set(from + (to - from) * k); if (k >= 1) { clearInterval(t.fade); done && done(); } }, 40);
+  };
+  t.play = (vol, fromStart) => {
+    const a = t.load(); if (fromStart) a.currentTime = 0;
+    if (t.on && !a.paused) { t.fadeTo(vol, 1); return; }
+    t.on = true; a.play().then(() => t.fadeTo(vol, 1.5)).catch(() => { t.on = false; });
+  };
+  t.pause = (sec = .6) => { if (!t.el || !t.on) return; t.on = false; t.fadeTo(0, sec, () => { if (!t.on) t.el.pause(); }); };
+  return t;
 }
-function songSet(v) { song.level = v; if (song.gain) song.gain.gain.value = v; else song.el.volume = v; }
-function songFade(to, sec, done) {
-  if (!song.el) return; clearInterval(song.fade); const from = song.level, t0 = performance.now();
-  song.fade = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / (sec * 1000)); songSet(from + (to - from) * k); if (k >= 1) { clearInterval(song.fade); done && done(); } }, 40);
-}
+const bgmT = makeTrack(SONGS.bgm.src), thT = makeTrack(SONGS.theater.src);
 function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
 function boxNote(ctx, out, m, t, len, vol) {
   [[1, 'sine', 1], [2, 'sine', .25], [3.01, 'triangle', .08]].forEach(([mul, type, v]) => {
@@ -928,27 +939,25 @@ function boxNote(ctx, out, m, t, len, vol) {
   });
 }
 function padChord(ctx, out, notes, t, len) { notes.forEach(m => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = hz(m); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.035, t + .8); g.gain.linearRampToValueAtTime(0, t + len); o.connect(g); g.connect(out); o.start(t); o.stop(t + len + .05); }); }
-function bgmVol() { return $('memView').hidden ? .4 : .9; }
-function bgmPlay() {
-  if (!bgm.want || document.hidden || (music.on && music.mode === 'box')) return;
-  const a = songEl(); if (!a.paused && bgm.playing) { songFade(bgmVol(), 1); return; }
-  bgm.playing = true; a.play().then(() => songFade(bgmVol(), 1.5)).catch(() => { bgm.playing = false; });
-}
-function bgmPause(sec = .6) { if (!song.el || !bgm.playing) return; bgm.playing = false; songFade(0, sec, () => { if (!bgm.playing) song.el.pause(); }); }
+function theaterOpen() { return !$('memView').hidden; }
+function bgmPlay() { if (bgm.want && !document.hidden && !theaterOpen()) bgmT.play(.4); }
+function bgmPause(sec) { bgmT.pause(sec); }
 function soundLabel() { const b = $('bSound'); b.setAttribute('aria-pressed', String(bgm.want)); b.setAttribute('aria-label', bgm.want ? '배경음악 끄기' : '배경음악 켜기'); }
-$('bSound').onclick = e => { e.stopPropagation(); bgm.want = !bgm.want; try { localStorage.setItem('bv_bgm', bgm.want ? 'on' : 'off'); } catch {} soundLabel(); if (bgm.want) bgmPlay(); else bgmPause(); if (!$('memView').hidden) { music.on = bgm.want && music.mode === 'song'; musicLabel(); } };
+$('bSound').onclick = e => { e.stopPropagation(); bgm.want = !bgm.want; try { localStorage.setItem('bv_bgm', bgm.want ? 'on' : 'off'); } catch {} soundLabel(); if (bgm.want) bgmPlay(); else bgmPause(); };
 soundLabel();
-['pointerdown', 'keydown', 'touchend'].forEach(ev => addEventListener(ev, () => { if (bgm.want && !bgm.playing && $('memView').hidden) bgmPlay(); }, { capture: true, passive: true }));
-document.addEventListener('visibilitychange', () => { if (document.hidden) bgmPause(.2); else if ($('memView').hidden || music.mode === 'song') bgmPlay(); });
+['pointerdown', 'keydown', 'touchend'].forEach(ev => addEventListener(ev, () => { if (bgm.want && !bgmT.on && !theaterOpen()) bgmPlay(); }, { capture: true, passive: true }));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { bgmPause(.2); if (music.mode === 'song' && music.on) thT.pause(.2); }
+  else if (!theaterOpen()) bgmPlay(); else if (music.on && music.mode === 'song') thT.play(.9);
+});
 function musicLabel() {
   $('memMusic').textContent = music.on ? '음악 끄기' : '음악 켜기';
-  $('memTrack').textContent = music.mode === 'song' ? '♪ ' + SONGS[0].title : '♪ 오르골 자장가';
+  $('memTrack').textContent = music.mode === 'song' ? '♪ ' + SONGS.theater.title : '♪ 오르골 자장가';
 }
 function musicStart(fromStart) {
   if (music.on) return;
   if (music.mode === 'song') {
-    music.on = true; if (!bgm.want) { bgm.want = true; try { localStorage.setItem('bv_bgm', 'on'); } catch {} soundLabel(); }
-    bgmPlay(); musicLabel(); return;
+    music.on = true; thT.play(.9, fromStart); musicLabel(); return;
   }
   try {
     if (!music.ctx) {
@@ -975,15 +984,15 @@ function musicStart(fromStart) {
 }
 function musicStop() {
   if (!music.on) return;
-  if (music.mode === 'song') { music.on = false; bgmPause(); musicLabel(); return; }
+  if (music.mode === 'song') { music.on = false; thT.pause(); musicLabel(); return; }
   clearInterval(music.timer); music.on = false; if (music.out) { const g = music.out.gain, t = music.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + .6); setTimeout(() => { if (!music.on) g.value = .55; }, 900); } musicLabel(); }
 function openMemory() {
   if (!inRoom) return;
   $('memBox').prepend(MEM.c); MEM.t = 0; MEM.playing = true; $('memPlay').textContent = '일시정지';
-  $('memView').hidden = false; musicStart(true);
+  $('memView').hidden = false; bgmPause(.8); musicStart(true);
   $('memTitle').textContent = `${inRoom.data.nick}${josa(inRoom.data.nick, '를', '를')} 기다린 날들`;
 }
-function closeMemory() { $('memView').hidden = true; if (music.mode === 'box') musicStop(); music.on = false; bgmPlay(); }
+function closeMemory() { $('memView').hidden = true; musicStop(); music.on = false; bgmPlay(); }
 $('memClose').onclick = closeMemory;
 $('memPlay').onclick = () => { MEM.playing = !MEM.playing; $('memPlay').textContent = MEM.playing ? '일시정지' : '다시 재생'; if (MEM.playing) musicStart(); else musicStop(); };
 $('memMusic').onclick = () => { if (music.on) musicStop(); else musicStart(); };
