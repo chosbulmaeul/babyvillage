@@ -823,7 +823,7 @@ for (let i = 0; i < 60; i++) MEM.sparks.push({ x: Math.random(), y: Math.random(
   const glow = new THREE.PointLight('#c8d4ff', .35, 9, 2); glow.position.set(0, 2.8, 1.5); bw.add(glow);
   MEM.screen = scr; MEM.spot = { x: ROOM.x, z: ROOM.z - RD + 3 };
 }
-const SLIDE = 6, FADE = 1.2;
+let SLIDE = 6; const FADE = 1.2;
 function wrapText(g, text, x, y, maxW, lh) {
   const words = String(text).split(''), lines = []; let line = '';
   for (const ch of words) { if (ch === '\n') { lines.push(line); line = ''; continue; } const t = line + ch; if (g.measureText(t).width > maxW && line) { lines.push(line); line = ch; } else line = t; }
@@ -852,6 +852,7 @@ function drawSlide(g, s, p, a) {
 function memDraw(dt) {
   const g = MEM.c.getContext('2d'), W = 960, H = 540, S2 = MEM.slides; if (!S2.length) return;
   if (MEM.playing) MEM.t += dt;
+  if (music.on && music.mode === 'song' && song.el && !song.el.paused) { MEM.t = song.el.currentTime; if (song.el.duration > 0) SLIDE = Math.min(10, Math.max(5, song.el.duration / S2.length)); }
   const total = S2.length * SLIDE, t = MEM.t % total, i = Math.floor(t / SLIDE), p = (t % SLIDE) / SLIDE;
   g.fillStyle = '#1e1a28'; g.fillRect(0, 0, W, H);
   drawSlide(g, S2[i], p, 1);
@@ -898,7 +899,18 @@ const LULLABY = {
   melody: [[[76, 2], [79, 1]], [[74, 2], [71, 1]], [[72, 1], [76, 1], [81, 1]], [[79, 3]], [[81, 2], [77, 1]], [[76, 2], [72, 1]], [[74, 1], [76, 1], [77, 1]], [[74, 3]],
     [[76, 2], [79, 1]], [[74, 2], [79, 1]], [[81, 1], [79, 1], [76, 1]], [[79, 2], [71, 1]], [[81, 1], [84, 1], [81, 1]], [[79, 1], [77, 1], [74, 1]], [[76, 3]], [[72, 3]]]
 };
-const music = { ctx: null, on: false, timer: 0, next: 0, bar: 0, out: null };
+const music = { ctx: null, on: false, timer: 0, next: 0, bar: 0, out: null, mode: 'song' };
+// 노래: Gemini로 만든 '엄마 아빠 곧 만나요' (극장 열 때만 불러와요)
+const SONGS = [{ src: 'audio/song1.mp3', title: '엄마 아빠 곧 만나요' }];
+const song = { el: null, fade: 0 };
+function songEl() {
+  if (!song.el) { const a = new Audio(); a.preload = 'none'; a.loop = true; a.src = SONGS[0].src; a.volume = 0; song.el = a; }
+  return song.el;
+}
+function songFade(to, sec, done) {
+  const a = song.el; if (!a) return; clearInterval(song.fade); const from = a.volume, t0 = performance.now();
+  song.fade = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / (sec * 1000)); a.volume = from + (to - from) * k; if (k >= 1) { clearInterval(song.fade); done && done(); } }, 40);
+}
 function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
 function boxNote(ctx, out, m, t, len, vol) {
   [[1, 'sine', 1], [2, 'sine', .25], [3.01, 'triangle', .08]].forEach(([mul, type, v]) => {
@@ -908,8 +920,17 @@ function boxNote(ctx, out, m, t, len, vol) {
   });
 }
 function padChord(ctx, out, notes, t, len) { notes.forEach(m => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = hz(m); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.035, t + .8); g.gain.linearRampToValueAtTime(0, t + len); o.connect(g); g.connect(out); o.start(t); o.stop(t + len + .05); }); }
-function musicStart() {
+function musicLabel() {
+  $('memMusic').textContent = music.on ? '음악 끄기' : '음악 켜기';
+  $('memTrack').textContent = music.mode === 'song' ? '♪ ' + SONGS[0].title : '♪ 오르골 자장가';
+}
+function musicStart(fromStart) {
   if (music.on) return;
+  if (music.mode === 'song') {
+    const a = songEl(); music.on = true; if (fromStart) a.currentTime = 0;
+    a.play().then(() => songFade(.9, 1.2)).catch(() => { music.on = false; musicLabel(); });
+    musicLabel(); return;
+  }
   try {
     if (!music.ctx) {
       music.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -931,19 +952,23 @@ function musicStart() {
       }
     }, 100);
   } catch { music.on = false; }
-  $('memMusic').textContent = music.on ? '음악 끄기' : '음악 켜기';
+  musicLabel();
 }
-function musicStop() { if (!music.on) return; clearInterval(music.timer); music.on = false; if (music.out) { const g = music.out.gain, t = music.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + .6); setTimeout(() => { if (!music.on) g.value = .55; }, 900); } $('memMusic').textContent = '음악 켜기'; }
+function musicStop() {
+  if (!music.on) return;
+  if (music.mode === 'song') { music.on = false; songFade(0, .6, () => song.el.pause()); musicLabel(); return; }
+  clearInterval(music.timer); music.on = false; if (music.out) { const g = music.out.gain, t = music.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + .6); setTimeout(() => { if (!music.on) g.value = .55; }, 900); } musicLabel(); }
 function openMemory() {
   if (!inRoom) return;
   $('memBox').prepend(MEM.c); MEM.t = 0; MEM.playing = true; $('memPlay').textContent = '일시정지';
-  $('memView').hidden = false; musicStart();
+  $('memView').hidden = false; musicStart(true);
   $('memTitle').textContent = `${inRoom.data.nick}${josa(inRoom.data.nick, '를', '를')} 기다린 날들`;
 }
 function closeMemory() { $('memView').hidden = true; musicStop(); }
 $('memClose').onclick = closeMemory;
 $('memPlay').onclick = () => { MEM.playing = !MEM.playing; $('memPlay').textContent = MEM.playing ? '일시정지' : '다시 재생'; if (MEM.playing) musicStart(); else musicStop(); };
 $('memMusic').onclick = () => { if (music.on) musicStop(); else musicStart(); };
+$('memTrack').onclick = () => { const was = music.on; musicStop(); music.mode = music.mode === 'song' ? 'box' : 'song'; if (music.mode === 'box') SLIDE = 6; MEM.t = 0; if (was || MEM.playing) setTimeout(() => musicStart(true), 650); musicLabel(); };
 $('memAlbum').onclick = () => { closeMemory(); openAlbum(); };
 // 앨범
 async function openAlbum() {
