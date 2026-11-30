@@ -2801,12 +2801,12 @@ const HOTEL_FLOORS = [5, 10, 15, 20, 25, 30, 35];
   { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 512; const x = cv.getContext('2d'); x.fillStyle = '#25304e'; x.fillRect(0, 0, 256, 512); for (let r = 0; r < 32; r++) for (let c = 0; c < 8; c++) { const lit = Math.random() < .55; x.fillStyle = lit ? ['#ffe9b0', '#fff3d6', '#ffd89a'][(r + c) % 3] : '#3a4a6e'; x.fillRect(c * 32 + 4, r * 16 + 3, 24, 10); }
     const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2.5);
     const mat = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: .75, roughness: .3, metalness: .2, ...nf });
-    const H = HOTEL.floors * HOTEL.fh - HOTEL.base; B(0, HOTEL.base + H / 2, 0, HOTEL.W, H, HOTEL.D, mat);
-    [-1, 1].forEach(sx => [-1, 1].forEach(sz => B(sx * HOTEL.W / 2, HOTEL.base + H / 2, sz * HOTEL.D / 2, .5, H, .5, neonMat('#e8c66a'))));
-    for (let y = HOTEL.base + 16; y < HOTEL.base + H; y += 16) B(0, y, HOTEL.D / 2 + .05, HOTEL.W + .2, .25, .2, gold);
-    const top = HOTEL.floors * HOTEL.fh; B(0, top + 1.5, 0, HOTEL.W - 4, 3, HOTEL.D - 4, new THREE.MeshStandardMaterial({ color: '#2b2a33', ...nf })); B(0, top + 6, 0, 10, 6, 8, gold);
+    const H = HOTEL.floors * HOTEL.fh - HOTEL.base; HOTEL.shell = [B(0, HOTEL.base + H / 2, 0, HOTEL.W, H, HOTEL.D, mat)];
+    [-1, 1].forEach(sx => [-1, 1].forEach(sz => HOTEL.shell.push(B(sx * HOTEL.W / 2, HOTEL.base + H / 2, sz * HOTEL.D / 2, .5, H, .5, neonMat('#e8c66a')))));
+    for (let y = HOTEL.base + 16; y < HOTEL.base + H; y += 16) HOTEL.shell.push(B(0, y, HOTEL.D / 2 + .05, HOTEL.W + .2, .25, .2, gold));
+    const top = HOTEL.floors * HOTEL.fh; HOTEL.shell.push(B(0, top + 1.5, 0, HOTEL.W - 4, 3, HOTEL.D - 4, new THREE.MeshStandardMaterial({ color: '#2b2a33', ...nf })), B(0, top + 6, 0, 10, 6, 8, gold));
     TC2(g, 0, top + 18, 0, .3, .8, 18, '#d8b25a', 8).material = gold; mesh(new THREE.SphereGeometry(.7, 10, 8), neonMat('#ff3b5c'), 0, top + 27.5, 0, g); HOTEL.beacon = g.children[g.children.length - 1];
-    { const s = signMesh(['BABYSTAR'], 6, 1, '#2b2a33', '#ffe9a8'); s.scale.setScalar(3); s.position.set(0, top + 1.5, HOTEL.D / 2 - 1.95); s.material.fog = false; g.add(s); }
+    { const s = signMesh(['BABYSTAR'], 6, 1, '#2b2a33', '#ffe9a8'); s.scale.setScalar(3); s.position.set(0, top + 1.5, HOTEL.D / 2 - 1.95); s.material.fog = false; g.add(s); HOTEL.shell.push(s); }
   }
   g.traverse(o => { if (o.isMesh) { o.castShadow = false; } });
   plazaMarks.push({ n: '아기별 그랜드 호텔', x: HOTEL.lx, z: -118, kind: 'fun' });
@@ -2819,12 +2819,11 @@ function buildHotelIn() {
   // ── 로비 (x -16~16, z -11~11, 높이 8)
   const L = new THREE.Group(); g.add(L); HT.lobby = L;
   { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'); for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++) { x.fillStyle = (r + c) % 2 ? '#efe9e0' : '#d9cfc2'; x.fillRect(c * 64, r * 64, 64, 64); } x.strokeStyle = '#c9b48a'; x.lineWidth = 2; x.strokeRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(16, 11); const f = mesh(new THREE.PlaneGeometry(32, 22), new THREE.MeshStandardMaterial({ map: t, roughness: .25, metalness: .05 }), 0, .01, 0, L); f.rotation.x = -Math.PI / 2; }
-  const wm = M('#f1ebe2'); [[0, -11, 32, .3], [-16, 0, .3, 22], [16, 0, .3, 22]].forEach(([x, z, w, d]) => mesh(new THREE.BoxGeometry(w, 8, d), wm, x, 4, z, L));
+  const wm = M('#f1ebe2'); HT.cut = []; [[0, -11, 32, .3, 0, -1], [-16, 0, .3, 22, -1, 0], [16, 0, .3, 22, 1, 0]].forEach(([x, z, w, d, nx, nz]) => HT.cut.push({ m: mesh(new THREE.BoxGeometry(w, 8, d), wm, x, 4, z, L), x: HI.x + x, z: HI.z + z, nx, nz, hall: 0 }));
   [-12, -4, 4, 12].forEach(x => { mesh(new THREE.BoxGeometry(6.6, .3, .3), gold, x, 7.6, 10.9, L); mesh(new THREE.BoxGeometry(.3, 7.6, .3), gold, x - 4, 3.8, 10.9, L); });
   mesh(new THREE.PlaneGeometry(28, 6), new THREE.MeshStandardMaterial({ color: '#f6dc9e', emissive: '#d9a65a', emissiveIntensity: .4, transparent: true, opacity: .55 }), 0, 3.2, 11, L).rotation.y = Math.PI;
   [[-8, -5], [8, -5], [-8, 5], [8, 5]].forEach(([x, z]) => { mesh(new THREE.CylinderGeometry(.5, .5, 8, 16), M('#f6f1ea'), x, 4, z, L); mesh(new THREE.CylinderGeometry(.62, .62, .3, 16), gold, x, .15, z, L); mesh(new THREE.CylinderGeometry(.62, .62, .3, 16), gold, x, 7.85, z, L); HT.boxes.push(['l', x, z, .6, .6]); });
   { const ch = new THREE.Group(); [2.6, 1.9, 1.2].forEach((r, i) => { mesh(new THREE.TorusGeometry(r, .06, 6, 48), gold, 0, -i * .6, 0, ch).rotation.x = Math.PI / 2; for (let k = 0; k < 14 + i * 3; k++) { const a = k / (14 + i * 3) * 6.283; mesh(new THREE.SphereGeometry(.12, 8, 6), neonMat('#fff3d0'), Math.cos(a) * r, -i * .6 - .2, Math.sin(a) * r, ch); } }); TC2(ch, 0, 1, 0, .04, .04, 2, '#d8b25a', 6); ch.position.set(0, 6.6, 1); L.add(ch); HT.chand = ch; const l = new THREE.PointLight('#fff1d8', 1.2, 30, 2); l.position.set(0, 5.5, 1); L.add(l); }
-  [[-10, 4], [10, 4], [0, -6]].forEach(([x, z]) => { const l = new THREE.PointLight('#fff0d8', .6, 18, 2); l.position.set(x, 6, z); L.add(l); });
   // 가운데 꽃 장식
   { mesh(new THREE.CylinderGeometry(1.6, 1.8, .9, 24), M('#f6f1ea'), 0, .45, 1, L); mesh(new THREE.CylinderGeometry(1.65, 1.65, .08, 24), gold, 0, .92, 1, L); for (let k = 0; k < 24; k++) { const a = Math.random() * 6.28, r = Math.random() * 1.2; mesh(new THREE.SphereGeometry(.22, 8, 6), M(['#ff8fc8', '#ffffff', '#f3c7cf', '#ffe9a8', '#c9b8f2'][k % 5]), Math.cos(a) * r, 1.15 + Math.random() * .6, 1 + Math.sin(a) * r, L); } HT.boxes.push(['l', 0, 1, 1.8, 1.8]); }
   // 프런트 데스크 (왼쪽)
@@ -2839,15 +2838,14 @@ function buildHotelIn() {
   { const s = signMesh(['🚪 아기별 거리로 나가기'], 3, .5, '#2f4a8a', '#ffffff'); s.position.set(0, 2.8, 10.6); s.rotation.y = Math.PI; L.add(s); }
   // 여행가방 카트
   { const c = new THREE.Group(); TB(c, 0, .2, 0, 1.2, .1, .8, '#d8b25a'); [-.55, .55].forEach(x => TB(c, x, 1, 0, .06, 1.6, .06, '#d8b25a')); TB(c, 0, 1.8, 0, 1.2, .06, .06, '#d8b25a'); [['#e2826b', .5], ['#7fb3d0', .9], ['#f0c75a', 1.25]].forEach(([col, y], i) => TB(c, (i - 1) * .25, y, 0, .5, .5, .3, col)); c.position.set(4, 0, 8.5); L.add(c); HT.boxes.push(['l', 4, 8.5, .7, .5]); }
+  HT.cut.push({ ms: L.children.filter(o => o.position.z > 10.4), x: HI.x, z: HI.z + 11, nx: 0, nz: 1 }, { ms: L.children.filter(o => o.position.z < -10.4), x: HI.x, z: HI.z - 11, nx: 0, nz: -1 });
   // ── 객실 복도 (x 100 ± 20, z ± 2.2, 높이 3)
   const C = new THREE.Group(); C.position.set(100, 0, 0); g.add(C); HT.hall = C; C.visible = false;
   { const f = mesh(new THREE.PlaneGeometry(44, 4.4), M('#7a3048'), 0, .01, 0, C); f.rotation.x = -Math.PI / 2; for (let x = -21; x <= 21; x += 3) { const d = mesh(new THREE.PlaneGeometry(1.2, 1.2), M('#d8b25a'), x, .02, 0, C); d.rotation.set(-Math.PI / 2, 0, Math.PI / 4); } }
-  [[0, -2.3, 44, .2], [0, 2.3, 44, .2], [22, 0, .2, 4.8]].forEach(([x, z, w, d]) => mesh(new THREE.BoxGeometry(w, 3.2, d), M('#efe4d4'), x, 1.6, z, C));
-  mesh(new THREE.BoxGeometry(44, .1, 4.8), M('#f6f1ea'), 0, 3.2, 0, C);
+  [[0, -2.3, 44, .2, 0, -1], [0, 2.3, 44, .2, 0, 1], [22, 0, .2, 4.8, 1, 0]].forEach(([x, z, w, d, nx, nz]) => HT.cut.push({ m: mesh(new THREE.BoxGeometry(w, 3.2, d), M('#efe4d4'), x, 1.6, z, C), x: HI.x + 100 + x, z: HI.z + z, nx, nz, hall: 1 }));
   HT.doors = [];
   [-15, -5, 5, 15].forEach((x, i) => [-1, 1].forEach(sd => { const d = new THREE.Group(); TB(d, 0, 1.2, 0, 1.3, 2.4, .08, '#6a4a2a'); TB(d, .45, 1.15, .06, .06, .2, .06, '#d8b25a'); const t = signMesh(['000'], .5, .22, '#d8b25a', '#2b2a33'); t.position.set(0, 2.6, .05); d.add(t); d.position.set(x, 0, sd * 2.18); d.rotation.y = sd > 0 ? Math.PI : 0; C.add(d); HT.doors.push({ x, z: sd * 1.4, i: i + (sd > 0 ? 4 : 0), sign: t }); mesh(new THREE.SphereGeometry(.12, 8, 6), neonMat('#fff1c8'), x + 1.3, 2.3, sd * 2.15, C); }));
   { const e = new THREE.Group(); TB(e, 0, 1.5, 0, 2.6, 3, .14, '#d8b25a').material = gold; [-1, 1].forEach(sd => TB(e, sd * .52, 1.3, .1, 1, 2.6, .06, '#dfe3ea')); e.position.set(-21.9, 0, 0); e.rotation.y = Math.PI / 2; C.add(e); }
-  [[-10, 0], [10, 0]].forEach(([x, z]) => { const l = new THREE.PointLight('#ffe2b8', .7, 16, 2); l.position.set(x, 2.8, z); C.add(l); });
   HT.hallSign = signMesh(['5층'], 1.6, .5, '#2b2a33', '#e8c66a'); HT.hallSign.position.set(-21.8, 3.6, 0); HT.hallSign.rotation.y = Math.PI / 2; C.add(HT.hallSign);
   g.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
 }
@@ -2895,10 +2893,10 @@ function hroomOn(f, doorI, lounge) {
   hroomOff(); const rx = lounge ? 0 : [-10.5, -3.5, 3.5, 10.5][doorI % 4], y = lounge ? hotelLoungeY() : HOTEL.base + (f - 4) * HOTEL.fh, W = lounge ? 15 : 5.2, Dd = lounge ? 6 : 5.4;
   const cx = PLAZA.x + HOTEL.lx + rx, cz = PLAZA.z + HOTEL.lz + HOTEL.D / 2 - Dd - .3;
   Object.assign(HR, { on: true, y, cx, cz, W, Dd, boxes: [], seats: [], lounge: !!lounge, no: lounge ? '스카이 라운지' : `${f}${String(doorI + 1).padStart(2, '0')}호`, f });
-  zone = 'hroom'; const g = new THREE.Group(); g.position.set(cx, y, cz); scene.add(g); HR.g = g;
+  zone = 'hroom'; (HOTEL.shell || []).forEach(o => o.visible = false); const g = new THREE.Group(); g.position.set(cx, y, cz); scene.add(g); HR.g = g;
   const B = (x, yy, z, w, h, d, c, solid) => { const o = TB(g, x, yy, z, w, h, d, c); if (solid) HR.boxes.push([x, z, w / 2, d / 2]); return o; };
   B(0, -.05, 0, W * 2, .1, Dd * 2, lounge ? '#2b2a33' : '#d8c8b0'); if (!lounge) mesh(new THREE.BoxGeometry(W * 1.4, .02, Dd * 1.2), M('#e8dcc8'), 0, .01, -.3, g);
-  const wall = lounge ? '#1e1a28' : '#f1ebe2'; B(0, 1.6, -Dd, W * 2, 3.2, .15, wall); B(-W, 1.6, 0, .15, 3.2, Dd * 2, wall); B(W, 1.6, 0, .15, 3.2, Dd * 2, wall); B(0, 3.2, 0, W * 2, .1, Dd * 2, lounge ? '#12141c' : '#f6f1ea');
+  const wall = lounge ? '#1e1a28' : '#f1ebe2'; HR.cut = [{ m: B(0, 1.6, -Dd, W * 2, 3.2, .15, wall), x: cx, z: cz - Dd, nx: 0, nz: -1 }, { m: B(-W, 1.6, 0, .15, 3.2, Dd * 2, wall), x: cx - W, z: cz, nx: -1, nz: 0 }, { m: B(W, 1.6, 0, .15, 3.2, Dd * 2, wall), x: cx + W, z: cz, nx: 1, nz: 0 }]; HR.look = false;
   // 통유리 창 (앞쪽 = 아기별 거리 쪽)
   mesh(new THREE.BoxGeometry(W * 2, 3.1, .05), new THREE.MeshStandardMaterial({ color: '#cfe8ff', transparent: true, opacity: .12, depthWrite: false, roughness: .05 }), 0, 1.6, Dd, g);
   for (let x = -W; x <= W + .01; x += lounge ? 3 : 2.6) B(x, 1.6, Dd, .08, 3.1, .08, '#c9ced6'); B(0, .08, Dd, W * 2, .16, .1, '#c9ced6'); B(0, 3.12, Dd, W * 2, .16, .1, '#c9ced6');
@@ -2917,7 +2915,6 @@ function hroomOn(f, doorI, lounge) {
     { const s = signMesh([`환영합니다 · ${HR.no}`, '아기별 그랜드 호텔'], 1.1, .4, '#fbf3e6', '#7a3048'); s.position.set(W - .5, .9, -.4); s.rotation.set(-Math.PI / 2, 0, Math.PI / 2); g.add(s); }
     B(W - .45, .45, 1.4, .7, .9, .6, '#3a3048', true); [0, 1, 2].forEach(k => TC2(g, W - .6 + k * .12, 1.02, 1.4, .04, .04, .16, ['#ffffff', '#7fe8ff', '#ffb347'][k], 6));
     mesh(new THREE.BoxGeometry(1.9, .55, .9), M('#ffffff'), W - 1.2, .28, -Dd + .6, g); mesh(new THREE.BoxGeometry(1.7, .05, .7), M('#9fd8ec'), W - 1.2, .5, -Dd + .6, g); mesh(new THREE.BoxGeometry(.04, 1.9, 1.2), new THREE.MeshStandardMaterial({ color: '#dff3ff', transparent: true, opacity: .3 }), W - 2.25, .95, -Dd + .6, g); HR.boxes.push([W - 1.2, -Dd + .6, 1, .5]);
-    [[-1.5, 2], [1.5, 2]].forEach(([x, z]) => { const l = new THREE.PointLight('#ffe8c8', .55, 7, 2); l.position.set(x, 2.8, z - 2); g.add(l); });
     B(-W + .12, 1.6, -Dd + .7, .02, 2.2, .9, '#6a4a2a'); HR.exit = [-W + .7, -Dd + .7];
   } else {
     // 스카이 라운지: 바 · 창가 테이블 · 피아노
@@ -2927,17 +2924,26 @@ function hroomOn(f, doorI, lounge) {
     { const pi = new THREE.Group(); TB(pi, 0, .9, 0, 1.6, .5, 1.2, '#1a1a22'); TB(pi, 0, .62, .55, 1.5, .06, .3, '#ffffff'); pi.position.set(-W + 2, 0, -1); g.add(pi); HR.boxes.push([-W + 2, -1, .9, .7]); }
     for (let k = 0; k < 20; k++) mesh(new THREE.SphereGeometry(.06, 6, 4), neonMat('#fff3c8'), -W + 1 + k * 1.5, 3.05, Dd - .5, g);
     { const s = signMesh(['🍸 SKY LOUNGE 40F'], 3, .6, '#12141c', '#e8c66a'); s.position.set(0, 2.5, -Dd + .1); g.add(s); }
-    [[-10, 0], [-3.5, 0], 3.5, [10, 0]].filter(Array.isArray).concat([[3.5, 0]]).forEach(([x, z]) => { const l = new THREE.PointLight('#ffd8a8', .95, 13, 2); l.position.set(x, 2.8, z); g.add(l); });
     HR.exit = [W - 1.2, -Dd + 1.2]; B(W - .12, 1.4, -Dd + 1.2, .02, 2.6, 1.4, '#d8b25a');
     HR.npc = []; [['바텐더', '1140', 0, -Dd + .4, 0, 0], [`${taeName()} 엄마`, '2220', -9.1, Dd - 1.6, Math.PI / 2, .55], [`${taeName()} 아빠`, '1300', -10.9, Dd - 1.6, -Math.PI / 2, .55], [`${taeName()} 엄마`, '3020', 5.1, Dd - 1.6, Math.PI / 2, .55], ['피아니스트', '0430', -W + 2, .2, Math.PI, .6]].forEach(([n, look, x, z, ry, sit]) => { const p = makePerson({ name: n, look, cls: 'fam' }); g.add(p.g); p.g.position.set(x, 0, z); p.g.rotation.y = ry; p.sitH = sit; HR.npc.push(p); });
   }
   shadows(g); g.traverse(o => { if (o.isMesh) o.castShadow = false; });
   const e = HR.exit; me.g.position.set(cx + e[0] + .8, 0, cz + e[1] + .6); me.g.rotation.y = 0; camYaw = Math.PI; camTilt = .9; camSnap = true; refreshCard(); pushMe(true);
 }
-function hroomOff() { if (!HR.on) return; (HR.npc || []).forEach(p => { if (p.g.parent) p.g.parent.remove(p.g); p.el.remove(); }); HR.npc = []; if (HR.g) scene.remove(HR.g); HR.g = null; HR.on = false; me.g.position.y = 0; }
+let shadowTick = 0;
+function hroomLook(on) {
+  if (!on) { if (HR.look) { HR.look = false; me.g.visible = true; camTilt = .9; camSnap = true; refreshCard(); } return; }
+  const p = me.g.position; HR.look = { x: p.x, z: p.z }; me.g.visible = false; camYaw = Math.PI; camTilt = 1.25; camSnap = true; refreshCard(); toast('화면을 끌면 위·아래·옆 어디든 둘러볼 수 있어요. 아래로 끌면 거리가 내려다보여요 ✨', 3200);
+}
+function hotelCut() {
+  const cx = camera.position.x, cz = camera.position.z;
+  const f = (c, on) => { const out = on && c.nx * (cx - c.x) + c.nz * (cz - c.z) > 0; if (c.m) c.m.visible = !out; if (c.ms) c.ms.forEach(o => o.visible = !out); };
+  if (zone === 'hroom') (HR.cut || []).forEach(c => f(c, !HR.look)); else (HT.cut || []).forEach(c => f(c, true));
+}
+function hroomOff() { if (!HR.on) return; hroomLook(false); (HOTEL.shell || []).forEach(o => o.visible = true); (HR.npc || []).forEach(p => { if (p.g.parent) p.g.parent.remove(p.g); p.el.remove(); }); HR.npc = []; if (HR.g) scene.remove(HR.g); HR.g = null; HR.on = false; me.g.position.y = 0; }
 function hroomWalkable(x, z) { const lx = x - HR.cx, lz = z - HR.cz; if (Math.abs(lx) > HR.W - .4 || Math.abs(lz) > HR.Dd - .4) return false; for (const b of HR.boxes) if (Math.abs(lx - b[0]) < b[2] + .25 && Math.abs(lz - b[1]) < b[3] + .25) return false; return true; }
 function hotelNear(p) {
-  if (zone === 'hroom') { const lx = p.x - HR.cx, lz = p.z - HR.cz; if (Math.hypot(lx - HR.exit[0], lz - HR.exit[1]) < 1.6) return HR.lounge ? { k: 'bAct', label: '🛗 엘리베이터 타기', fn: openHotelElev } : { k: 'bAct', label: '🚪 복도로 나가기', fn: () => { const f = HR.f; fadeTo(async () => { hroomOff(); resetMove(); zone = 'hotel'; hotelShow('hall', f); const d = HT.doors.find(q => q.no === HR.no.replace('호', '')) || HT.doors[0]; me.g.position.set(HI.x + 100 + d.x, 0, HI.z + d.z); camSnap = true; refreshCard(); pushMe(true); }); } }; if (lz > HR.Dd - 1.6) return { k: 'bAct', label: '🌃 창밖 바라보기', fn: () => { camYaw = Math.PI; camTilt = 1.5; zoom = 1; toast('아기별 거리가 한눈에 보여요 ✨', 2200); } }; return null; }
+  if (zone === 'hroom') { const lx = p.x - HR.cx, lz = p.z - HR.cz; if (Math.hypot(lx - HR.exit[0], lz - HR.exit[1]) < 1.6) return HR.lounge ? { k: 'bAct', label: '🛗 엘리베이터 타기', fn: openHotelElev } : { k: 'bAct', label: '🚪 복도로 나가기', fn: () => { const f = HR.f; fadeTo(async () => { hroomOff(); resetMove(); zone = 'hotel'; hotelShow('hall', f); const d = HT.doors.find(q => q.no === HR.no.replace('호', '')) || HT.doors[0]; me.g.position.set(HI.x + 100 + d.x, 0, HI.z + d.z); camSnap = true; refreshCard(); pushMe(true); }); } }; if (HR.look) return { k: 'bAct', label: '🔙 창밖 그만 보기', fn: () => hroomLook(false) }; if (lz > HR.Dd - 1.6) return { k: 'bAct', label: '🌃 창밖 바라보기', fn: () => hroomLook(true) }; return null; }
   const lx = p.x - HI.x, lz = p.z - HI.z;
   if (HT.mode === 'lobby') {
     if (lz > 9.2 && Math.abs(lx) < 3) return { k: 'bAct', label: '🚪 아기별 거리로 나가기', fn: leaveHotel };
@@ -3576,7 +3582,7 @@ canvas.addEventListener('pointermove', e => {
   if (tps.size === 2 && pd0) { const [a, b] = [...tps.values()]; zoom = Math.max(.6, Math.min(2.2, z0 * pd0 / Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])))); return; }
   if (drag && drag.id === e.pointerId) {
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
-    if (drag.moved) { camYaw -= (e.clientX - drag.lx) * .0075; camTilt = Math.max(zone === 'room' || zone === 'shop' || zone === 'cafe' ? .55 : -.9, Math.min(me && me.ride ? 2.6 : 1.6, camTilt + (e.clientY - drag.ly) * .0045)); }
+    if (drag.moved) { camYaw -= (e.clientX - drag.lx) * .0075; camTilt = Math.max(zone === 'room' || zone === 'shop' || zone === 'cafe' || ((zone === 'hotel' || zone === 'hroom') && !HR.look) ? .55 : -.9, Math.min(me && me.ride ? 2.6 : HR.look && zone === 'hroom' ? 2.3 : 1.6, camTilt + (e.clientY - drag.ly) * .0045)); }
     drag.lx = e.clientX; drag.ly = e.clientY;
   }
 });
@@ -4735,7 +4741,9 @@ function frame(now) {
     let hgt = street ? (3.4 * tilt) * far + 1.6 : (6 * tilt) * far + 1; hgt = hgt + (1.4 - hgt) * Math.min(1, up * 1.6);
     camPos.set(p.x + Math.sin(camYaw) * dist, hgt, p.z + Math.cos(camYaw) * dist);
     if (ROOF.on) camPos.y += ROOF.y;
-    if (zone === 'hotel' || zone === 'hroom') { const hall = HT.mode === 'hall', small = zone === 'hroom' || hall, bx = zone === 'hroom' ? HR.cx : HI.x + (hall ? 100 : 0), bz = zone === 'hroom' ? HR.cz : HI.z, hw = zone === 'hroom' ? HR.W - .3 : hall ? 21.5 : 15.6, hd = zone === 'hroom' ? HR.Dd - .3 : hall ? 2 : 10.7, ceil = small ? 2.8 : 7.4, dd = (zone === 'hroom' ? 4.4 : hall ? 5.5 : 7.5) * zoom, hh = small ? 1.1 + 1.3 * Math.max(.3, camTilt) : 1.5 + 4 * Math.max(.3, camTilt); camPos.set(p.x + Math.sin(camYaw) * dd, Math.min(ceil, hh), p.z + Math.cos(camYaw) * dd); camPos.x = Math.max(bx - hw, Math.min(bx + hw, camPos.x)); camPos.z = Math.max(bz - hd, Math.min(bz + hd, camPos.z)); camPos.y += zone === 'hroom' ? HR.y : 0; }
+    if (zone === 'hroom' || zone === 'hotel') { if (zone === 'hroom') camPos.y += HR.y; if (HT.mode === 'lobby' && zone === 'hotel') { } }
+    let lookDir = null;
+    if (zone === 'hroom' && HR.look) { if (Math.hypot(p.x - HR.look.x, p.z - HR.look.z) > .3) hroomLook(false); else { const pitch = Math.max(-1.45, Math.min(.9, (1 - camTilt) * 1.15)), dx0 = -Math.sin(camYaw) * Math.cos(pitch), dy0 = Math.sin(pitch), dz0 = -Math.cos(camYaw) * Math.cos(pitch); camPos.set(p.x, HR.y + 1.55, HR.cz + HR.Dd + .15); lookDir = [camPos.x + dx0 * 20, camPos.y + dy0 * 20, camPos.z + dz0 * 20]; } }
     if (zone === 'plaza' && !ROOF.on) { for (let t = 1; t > .25; t -= .08) { const cx = p.x + (camPos.x - p.x) * t, cz = p.z + (camPos.z - p.z) * t; if (streetWalkable(cx - PLAZA.x, cz - PLAZA.z) && (camPos.y > 5 || !plazaSolids.some(q => Math.abs(cx - q.x) < q.r + .5 && Math.abs(cz - q.z) < q.r + .5))) { camPos.x = cx; camPos.z = cz; break; } if (t <= .33) { camPos.x = p.x + (camPos.x - p.x) * .18; camPos.z = p.z + (camPos.z - p.z) * .18; camPos.y = Math.max(camPos.y, 11); } } }
     if (zone === 'air') { const inA = (x, z) => { const lx = x - AIR.x, lz = z - AIR.z; return AIR_AREAS.some(r => airInRect(lx, lz, r)) || AIR_DOORS.some(d => Math.abs(lx - d) < 3 && lz > 42 && lz < 48); }; const pin = inA(p.x, p.z) && (p.z - AIR.z) < 45; if (pin) for (let t = 1; t > .2; t -= .08) { const cx = p.x + (camPos.x - p.x) * t, cz = p.z + (camPos.z - p.z) * t; if (inA(cx, cz) && (cz - AIR.z) < 43.6 && (cz - AIR.z) > -63) { camPos.x = cx; camPos.z = cz; break; } } }
     let rideLook = null;
@@ -4748,8 +4756,8 @@ function frame(now) {
     }
     if (zone === 'fly') { const rl = flyCamera(); if (rl) rideLook = rl; }
     if (camSnap) { camera.position.copy(camPos); camSnap = false; } else camera.position.lerp(camPos, .12);
-    if (zone === 'room') camLook.set(p.x * .6 + ROOM.x * .4, 2.2, p.z - 2.5); else camLook.set(p.x, (zone === 'plaza' || zone === 'air' || zone === 'beach' ? 2.6 : 1) + (zone === 'room' || zone === 'shop' || zone === 'cafe' ? 0 : Math.max(0, .55 - camTilt) / 1.45 * 26), p.z); if (ROOF.on) camLook.y += ROOF.y; else if (zone === 'hroom') { const dx = p.x - camPos.x, dz = p.z - camPos.z, dl = Math.hypot(dx, dz) || 1; camLook.set(p.x + dx / dl * 5, HR.y + 1.4 - (camTilt - .7) * 4, p.z + dz / dl * 5); } else if (zone === 'hotel') camLook.y = 1.3 + Math.max(0, .55 - camTilt) * 6; if (rideLook) camLook.set(...rideLook); camera.lookAt(camLook);
-    sun.position.set(p.x - 12, 22, p.z + 10); sun.target.position.set(p.x, 0, p.z);
+    if (zone === 'room') camLook.set(p.x * .6 + ROOM.x * .4, 2.2, p.z - 2.5); else camLook.set(p.x, (zone === 'plaza' || zone === 'air' || zone === 'beach' ? 2.6 : 1) + (zone === 'room' || zone === 'shop' || zone === 'cafe' ? 0 : Math.max(0, .55 - camTilt) / 1.45 * 26), p.z); if (ROOF.on) camLook.y += ROOF.y; else if (zone === 'hroom') camLook.y += HR.y; if (rideLook) camLook.set(...rideLook); if (lookDir) camLook.set(...lookDir); camera.lookAt(camLook); if (zone === 'hotel' || zone === 'hroom') hotelCut();
+    sun.position.set(p.x - 12, 22, p.z + 10); sun.target.position.set(p.x, 0, p.z); { const lite = zone === 'hotel' || zone === 'hroom' || zone === 'aqua'; renderer.shadowMap.autoUpdate = !lite; if (lite && (++shadowTick % 20 === 0 || camSnap)) renderer.shadowMap.needsUpdate = true; }
     if (zone === 'room') { cutWalls(); MEM.acc += dt; if (MEM.acc > ($('memView').hidden ? 1 / 15 : 1 / 30)) { memDraw(MEM.acc); MEM.acc = 0; } }
     if (zone === 'zoo') { zooFrame(dt); trainFrame(dt, 'zoo'); }
     if (zone === 'air') airFrame(dt);
