@@ -116,15 +116,16 @@
   <div class="link" id="shareLink"></div>
   <div class="row"><button class="primary" type="button" id="copyLink">링크 복사</button><button class="ghost" type="button" id="nativeShare" hidden>보내기</button></div>
   <hr>
+  <button class="ghost small" type="button" id="bornBtn">🎉 아기가 태어났어요 알리기</button>
   <button class="ghost small" type="button" id="closeHouse">집 잠시 닫기</button>
   <p class="fine">마을에서 집이 보이지 않고 초대 링크도 멈춰요. 언제든 다시 열 수 있어요.</p>
 </div>
 <div class="sheet" id="sheetLanes" hidden>
   <header><h2 id="lanesTitle">마을 안내</h2><button class="x" type="button" data-close>닫기</button></header>
-  <p class="sub">지도에서 가고 싶은 곳을 누르면 바로 가요.</p>
+  <p class="sub">지도에서 가고 싶은 곳을 누르면 바로 가요. 왼쪽 장소 이름을 누르면 크게 보여요.</p>
   <canvas id="mapC" width="680" height="680" aria-label="지도"></canvas>
   <button class="primary" type="button" id="goPlazaMap">아기별 거리로 가기</button>
-  <div id="laneBox"><p class="sub">같은 해에 태어날 아기들이 한 마을에 살아요. 가고 싶은 곳을 눌러요.</p><div class="lanes" id="laneList"></div></div>
+  <div id="laneBox"><p class="sub">같은 해에 태어날 아기들이 한 마을에 살아요. 가고 싶은 곳을 눌러요.</p><div class="lanes" id="laneList"></div><p class="sub" style="margin-top:6px">집 찾기 · 이름을 누르면 바로 가요</p><div class="hlist" id="houseList"></div></div>
 </div>
 <div class="sheet" id="sheetMom" hidden>
   <header><h2 id="momTitle">엄마들 사랑방</h2><button class="x" type="button" data-close>닫기</button></header>
@@ -138,6 +139,24 @@
   <div class="chat" id="wList" aria-live="polite"></div>
   <form class="chatf" id="wForm" autocomplete="off"><input id="wIn" maxlength="120" placeholder="살짝 한마디" aria-label="귓속말 쓰기"><button>보내기</button></form>
 </div>
+<div class="sheet" id="sheetWish" hidden>
+  <header><h2>✨ 소원 분수</h2><button class="x" type="button" data-close>닫기</button></header>
+  <p class="sub" id="wishSub">별 동전을 던지며 아기에게 바라는 소원을 빌어요. 소원은 우리 가족만 보고, 아기방 추억 극장에도 흘러나와요.</p>
+  <div class="chat" id="wishList"></div>
+  <form class="chatf" id="wishForm" autocomplete="off"><input id="wishIn" maxlength="60" placeholder="건강하게만 와 주렴" aria-label="소원 쓰기"><button>동전 던지기</button></form>
+</div>
+<div class="sheet" id="sheetNames" hidden>
+  <header><h2>👶 아기 이름 투표소</h2><button class="x" type="button" data-close>닫기</button></header>
+  <p class="sub" id="namesSub">엄마가 이름 후보를 올리면 가족이 마음에 드는 이름에 하트를 눌러요.</p>
+  <div class="votes" id="nameList"></div>
+  <form class="chatf" id="nameForm" autocomplete="off"><input id="nameIn" maxlength="10" placeholder="이름 후보 (예: 하윤)" aria-label="이름 후보 쓰기"><button>후보 올리기</button></form>
+</div>
+<div class="sheet" id="sheetBooth" hidden>
+  <header><h2>📸 별빛 포토부스</h2><button class="x" type="button" data-close>닫기</button></header>
+  <p class="sub">근처에 있는 가족도 같이 찍혀요. 찍은 사진은 아기방 앨범에 넣을 수 있어요.</p>
+  <button class="primary" type="button" id="boothFour">네컷 사진 찍기</button>
+  <button class="ghost" type="button" id="boothWeek">주수 기념 사진 찍기</button>
+</div>
 <div class="sheet" id="sheetLook" hidden>
   <header><h2>내 모습 바꾸기</h2><button class="x" type="button" data-close>닫기</button></header>
   <div class="lookpick" data-for="edit"></div>
@@ -149,6 +168,10 @@
   <p class="fine" id="shopNote">입점 문의는 거리 안내소로 남겨 주세요.</p>
 </div>
 
+<div id="boothView" hidden>
+  <div class="bv"><img id="boothImg" alt="찍은 사진"><p class="fine" id="boothCap"></p>
+    <div class="mrow"><button type="button" id="boothAlbum">아기방 앨범에 넣기</button><a id="boothSave" download="아기별거리.jpg">사진 저장</a><button type="button" id="boothClose">닫기</button></div></div>
+</div>
 <div id="photoView" hidden>
   <div class="pv">
     <img id="pvImg" alt="액자 사진" hidden>

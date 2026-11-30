@@ -491,7 +491,7 @@ function facadeTex(col) {
   plazaMarks.push({ n: '카페 테라스', x: (T.x0 + T.x1) / 2, z: (T.z0 + T.z1) / 2, kind: 'terrace' });
   // 공원과 놀이터 (북동쪽)
   mesh(new THREE.BoxGeometry(L - 9, .05, L - 9), M('#86b96c'), (L + 8) / 2, .03, -(L + 8) / 2, g);
-  [[76, -20], [88, -34], [80, -58], [92, -76], [70, -88], [52, -90], [30, -84], [16, -74], [84, -90], [60, -72]].forEach(([x, z], k) => { tree(x, z, 1.2, TC[k % 4], g, false); plazaSolids.push({ x: PLAZA.x + x, z: PLAZA.z + z, r: 1.2 }); });
+  [[76, -16], [94, -20], [94, -62], [92, -84], [78, -96], [36, -95], [10, -94], [66, -66], [40, -62], [96, -40]].forEach(([x, z], k) => { tree(x, z, 1.2, TC[k % 4], g, false); plazaSolids.push({ x: PLAZA.x + x, z: PLAZA.z + z, r: 1.2 }); });
   const pathM = M('#dccdb3'); mesh(new THREE.TorusGeometry(18, 1.1, 4, 48), pathM, 39, .02, -39, g).rotation.x = Math.PI / 2;
   mesh(new THREE.BoxGeometry(2.2, .06, 12), pathM, 39, .04, -14, g); mesh(new THREE.BoxGeometry(12, .06, 2.2), pathM, 14, .04, -39, g);
   mesh(new THREE.CylinderGeometry(6, 6, .1, 32), S('#5fa6c9', { roughness: .15 }), 52, .06, -52, g); plazaSolids.push({ x: PLAZA.x + 52, z: PLAZA.z - 52, r: 6.3 });
@@ -513,7 +513,7 @@ function facadeTex(col) {
   plazaSolids.push({ x: PLAZA.x + 46, z: PLAZA.z - 40, r: .6 });
   // 공원 벤치 · 나무 · 돗자리
   [[39, -20.5, Math.PI], [56, -36, -Math.PI / 2], [22, -39, Math.PI / 2]].forEach(([x, z, ry]) => sideBench(x, z, ry));
-  [[16, -18], [20, -60], [60, -20], [64, -62], [26, -54], [58, -44], [34, -62], [50, -16], [14, -50], [66, -32]].forEach(([x, z], k) => { tree(x, z, 1.1, TC[k % 4], g, false); plazaSolids.push({ x: PLAZA.x + x, z: PLAZA.z + z, r: 1.1 }); });
+  [[21, -23], [20, -60], [60, -20], [64, -62], [26, -54], [58, -44], [34, -62], [50, -16], [14, -50], [66, -32]].forEach(([x, z], k) => { tree(x, z, 1.1, TC[k % 4], g, false); plazaSolids.push({ x: PLAZA.x + x, z: PLAZA.z + z, r: 1.1 }); });
   [[40, -48, '#e8a7b6'], [36, -36, '#a9c9e8']].forEach(([x, z, c]) => mesh(new THREE.BoxGeometry(2.6, .03, 2), M(c), x, .05, z, g));
   plazaMarks.push({ n: '놀이터 공원', x: 39, z: -39, kind: 'park' });
   // 남쪽 문 (마을로)
@@ -537,6 +537,257 @@ function facadeTex(col) {
   g.userData.balloons = []; for (let k = 0; k < 10; k++) { const bl = mesh(new THREE.SphereGeometry(.5, 12, 10), S(bulbC[k % 4].replace('ff', 'e8'), { roughness: .3 }), (Math.random() - .5) * 12, 8 + Math.random() * 6, (Math.random() - .5) * 120, g); bl.scale.set(1, 1.2, 1); g.userData.balloons.push(bl); }
 })();
 const PLAZA_GATE = { x: PLAZA.x, z: PLAZA.z + PLAZA.r - 4 };
+/* ---------- 아기별 거리 놀거리: 관람차 · 회전목마 · 야외 무대 · 포토 부스 · 이름 투표소 · 출산 축하 전광판 · 오늘의 별 · 가족 별자리 ---------- */
+const FUN = { wheel: null, caro: null, stage: null, booth: null, vote: null, board: null, stars: [], sky: null, fw: [] };
+const FW = { x: 80, z: -40, r: 12, hub: 14.5, n: 8, speed: Math.PI * 2 / 48 };
+const CARO = { x: 24, z: -76, r: 3.6, n: 8, speed: .55 };
+const STAGE = { x: 54, z: -88 };
+const BOOTH = { x: 15, z: -15, ry: -Math.PI / 4 };   // 분수 쪽을 봐요
+const VOTE = { x: 27, z: -11.5 };
+const BOARD = { x: 9.2, z: -60 };
+function glowSprite(c1, sz) { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, c1); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.scale.setScalar(sz); return sp; }
+(function buildFun() {
+  const g = plazaGroup, solid = (x, z, r) => plazaSolids.push({ x: PLAZA.x + x, z: PLAZA.z + z, r });
+  // 관람차: 거리에서 정면으로 보이게 바퀴 면이 서쪽(큰길)을 봐요
+  { const w = new THREE.Group(); w.position.set(FW.x, 0, FW.z); g.add(w);
+    [-1, 1].forEach(s => { [-1, 1].forEach(k => { const leg = mesh(new THREE.CylinderGeometry(.25, .35, FW.hub + 1, 8), M('#e8e2f0'), s * 1.6, FW.hub / 2, k * 5, w); leg.rotation.x = -k * .33; }); });
+    mesh(new THREE.CylinderGeometry(.6, .6, 3.6, 12), M('#b9a6dc'), 0, FW.hub, 0, w).rotation.z = Math.PI / 2;
+    const rim = new THREE.Group(); rim.position.set(0, FW.hub, 0); w.add(rim);
+    [-1.1, 1.1].forEach(x => { const t = mesh(new THREE.TorusGeometry(FW.r, .18, 8, 48), neonMat('#ff8fc8'), x, 0, 0, rim); t.rotation.y = Math.PI / 2; });
+    for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; [-1.1, 1.1].forEach(x => { const sp = mesh(new THREE.CylinderGeometry(.07, .07, FW.r, 6), neonMat(k % 2 ? '#7fe8ff' : '#ffe14d'), x, Math.sin(a) * FW.r / 2, Math.cos(a) * FW.r / 2, rim); sp.rotation.x = a - Math.PI / 2; }); }
+    const gons = [];
+    for (let k = 0; k < FW.n; k++) {
+      const gd = new THREE.Group(), c = ['#e8a7b6', '#8fa6dc', '#f0c75a', '#8cc4af'][k % 4];
+      mesh(new THREE.BoxGeometry(1.6, 1.4, 1.6), M(c), 0, -.9, 0, gd); mesh(new THREE.BoxGeometry(1.7, .18, 1.7), M('#fbf6ee'), 0, -.15, 0, gd);
+      mesh(new THREE.PlaneGeometry(1.2, .7), new THREE.MeshBasicMaterial({ color: '#fff2c8', toneMapped: false }), -.81, -.8, 0, gd).rotation.y = -Math.PI / 2;
+      mesh(new THREE.CylinderGeometry(.04, .04, .6, 4), M('#4a4450'), 0, .15, 0, gd);
+      g.add(gd); gons.push(gd);
+    }
+    mesh(new THREE.BoxGeometry(6, .5, 4), M('#d9cfe6'), -1, .25, 0, w);
+    const sg = signMesh(['별빛 관람차', '꼭대기에서 거리를 내려다봐요'], 5.4, 1.5, '#2b2a3a', '#fbf3e6'); sg.position.set(-4.4, 2.2, 0); sg.rotation.y = -Math.PI / 2; w.add(sg);
+    FUN.wheel = { rim, gons, a: 0 }; solid(FW.x, FW.z, 4); solid(FW.x, FW.z - 5, 1.2); solid(FW.x, FW.z + 5, 1.2);
+    plazaMarks.push({ n: '별빛 관람차', x: FW.x, z: FW.z, kind: 'fun' });
+  }
+  // 회전목마
+  { const c = new THREE.Group(); c.position.set(CARO.x, 0, CARO.z); g.add(c);
+    mesh(new THREE.CylinderGeometry(CARO.r + 1.3, CARO.r + 1.5, .5, 32), M('#f3e7d4'), 0, .25, 0, c);
+    const rot = new THREE.Group(); c.add(rot);
+    mesh(new THREE.CylinderGeometry(CARO.r + 1.1, CARO.r + 1.1, .12, 32), M('#e8a7b6'), 0, .56, 0, rot);
+    mesh(new THREE.CylinderGeometry(.45, .45, 5, 12), M('#f0c75a'), 0, 3, 0, rot);
+    const roof = mesh(new THREE.ConeGeometry(CARO.r + 1.8, 2.2, 16), M('#e2826b'), 0, 6.1, 0, rot);
+    for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; mesh(new THREE.SphereGeometry(.13, 8, 6), neonMat(['#ffe14d', '#ff8fc8', '#7fe8ff'][k % 3]), Math.cos(a) * (CARO.r + 1.75), 5, Math.sin(a) * (CARO.r + 1.75), rot); }
+    const horses = [];
+    for (let k = 0; k < CARO.n; k++) {
+      const a = k / CARO.n * Math.PI * 2, h = new THREE.Group(), col = ['#fbf6ee', '#f3c7cf', '#c8e0ff', '#f6dc9e'][k % 4];
+      const body = mesh(new THREE.BoxGeometry(.5, .5, 1.2), M(col), 0, 1.1, 0, h); mesh(new THREE.BoxGeometry(.38, .6, .36), M(col), 0, 1.55, .55, h); mesh(new THREE.BoxGeometry(.2, .5, .2), M('#e2826b'), 0, 1.6, .3, h);
+      [[-.18, -.4], [.18, -.4], [-.18, .4], [.18, .4]].forEach(([x, z]) => mesh(new THREE.BoxGeometry(.1, .5, .1), M(col), x, .7, z, h));
+      mesh(new THREE.CylinderGeometry(.04, .04, 5, 6), M('#f0c75a'), 0, 2.6, 0, h);
+      h.position.set(Math.cos(a) * CARO.r, 0, Math.sin(a) * CARO.r); h.rotation.y = -a; rot.add(h); horses.push({ h, a, body });
+    }
+    const sg = signMesh(['회전목마'], 2.6, .8, '#fbf3e6', '#5a3e4e'); sg.position.set(0, 4.3, CARO.r + 1.6); c.add(sg);
+    FUN.caro = { rot, horses, a: 0 }; solid(CARO.x, CARO.z, CARO.r + 1.5);
+    plazaMarks.push({ n: '회전목마', x: CARO.x, z: CARO.z, kind: 'fun' });
+  }
+  // 야외 무대
+  { const s = new THREE.Group(); s.position.set(STAGE.x, 0, STAGE.z); g.add(s);
+    mesh(new THREE.BoxGeometry(14, 1.2, 7), M('#5a4a6a'), 0, .6, 0, s); mesh(new THREE.BoxGeometry(14.6, 9, .5), M('#3a3048'), 0, 4.5, -3.6, s);
+    const arch = mesh(new THREE.TorusGeometry(7.4, .35, 8, 32, Math.PI), neonMat('#b77bff'), 0, 1.2, -3.2, s);
+    [-6.8, 6.8].forEach(x => mesh(new THREE.BoxGeometry(.6, 8, .6), M('#2b2a3a'), x, 4, -3.2, s));
+    const curtain = new THREE.MeshStandardMaterial({ color: '#c94a6a', roughness: .9 }); const cl = mesh(new THREE.BoxGeometry(6.6, 6.6, .2), curtain, -3.3, 4.5, -3.2, s), cr = mesh(new THREE.BoxGeometry(6.6, 6.6, .2), curtain, 3.3, 4.5, -3.2, s);
+    const scv = document.createElement('canvas'); scv.width = 512; scv.height = 160; const stex = new THREE.CanvasTexture(scv);
+    mesh(new THREE.PlaneGeometry(8, 2.5), new THREE.MeshBasicMaterial({ map: stex, toneMapped: false }), 0, 9.6, -3.3, s);
+    const spots = [-4, 0, 4].map((x, k) => { const sp = glowSprite(['rgba(255,140,200,.7)', 'rgba(140,220,255,.7)', 'rgba(255,230,120,.7)'][k], 5); sp.position.set(x, 3, -2.5); s.add(sp); return sp; });
+    const sl = new THREE.SpotLight('#ffd8f0', 0, 30, .5, .5); sl.position.set(0, 12, 8); sl.target.position.set(STAGE.x, 1, STAGE.z); g.add(sl, sl.target); sl.position.add(new THREE.Vector3(STAGE.x, 0, STAGE.z));
+    FUN.stage = { cl, cr, scv, stex, spots, sl, last: '' }; solid(STAGE.x, STAGE.z, 7.4); solid(STAGE.x - 5, STAGE.z, 2.5); solid(STAGE.x + 5, STAGE.z, 2.5);
+    plazaMarks.push({ n: '야외 무대', x: STAGE.x, z: STAGE.z, kind: 'fun' });
+  }
+  // 포토 부스 (네컷 · 주수 기념)
+  { const b = new THREE.Group(); b.position.set(BOOTH.x, 0, BOOTH.z); b.rotation.y = BOOTH.ry; g.add(b);
+    const bcv = document.createElement('canvas'); bcv.width = 512; bcv.height = 512; const btex = new THREE.CanvasTexture(bcv);
+    mesh(new THREE.BoxGeometry(4.6, 3.6, .2), M('#3a3048'), 0, 1.8, -1.6, b);
+    const back = mesh(new THREE.PlaneGeometry(4.2, 3.2), new THREE.MeshBasicMaterial({ map: btex, toneMapped: false }), 0, 1.8, -1.48, b);
+    [-2.3, 2.3].forEach(x => mesh(new THREE.BoxGeometry(.2, 3.6, 3.2), M('#e8a7b6'), x, 1.8, 0, b));
+    mesh(new THREE.BoxGeometry(4.8, .3, 3.4), M('#ff8fc8'), 0, 3.75, 0, b);
+    const sg = signMesh(['📸 별빛 포토부스', '네컷 · 주수 기념 사진'], 4.4, 1.2, '#fbf3e6', '#5a3e4e'); sg.position.set(0, 4.55, 1.2); b.add(sg);
+    mesh(new THREE.BoxGeometry(4.8, .1, .1), neonMat('#ffe14d'), 0, 3.95, 1.7, b);
+    FUN.booth = { b, bcv, btex }; boothBack('');
+    solid(BOOTH.x - Math.sin(BOOTH.ry) * 1.6, BOOTH.z - Math.cos(BOOTH.ry) * 1.6, 1.4);
+    plazaMarks.push({ n: '포토부스', x: BOOTH.x, z: BOOTH.z, kind: 'fun' });
+  }
+  // 아기 이름 투표소
+  { const v = new THREE.Group(); v.position.set(VOTE.x, 0, VOTE.z); g.add(v);
+    mesh(new THREE.BoxGeometry(4, 2.6, .25), M('#c99a6a'), 0, 2.1, 0, v); mesh(new THREE.BoxGeometry(3.6, 2.2, .06), M('#fbf3e6'), 0, 2.1, .15, v);
+    [-1.7, 1.7].forEach(x => mesh(new THREE.BoxGeometry(.18, 3.4, .18), M('#8a5e40'), x, 1.7, -.05, v));
+    const sg = signMesh(['👶 아기 이름 투표소', '가족이 하트로 골라요'], 3.4, 1.9, '#fff3c8', '#5a3e4e'); sg.position.set(0, 2.15, .2); v.add(sg);
+    for (let k = 0; k < 5; k++) mesh(new THREE.SphereGeometry(.12, 8, 6), neonMat('#ff8fc8'), -1.6 + k * .8, 3.55, .1, v);
+    solid(VOTE.x, VOTE.z, 2.1); plazaMarks.push({ n: '이름 투표소', x: VOTE.x, z: VOTE.z - 3, kind: 'fun' });
+  }
+  // 출산 축하 전광판: 큰길에서 보이게 서쪽을 봐요
+  { const t = new THREE.Group(); t.position.set(BOARD.x + 3, 0, BOARD.z); t.rotation.y = -Math.PI / 2; g.add(t);
+    [-4, 4].forEach(x => mesh(new THREE.BoxGeometry(.6, 8, .6), M('#3a3440'), x, 4, 0, t));
+    mesh(new THREE.BoxGeometry(13, 7.6, .5), M('#2b2a33'), 0, 10.5, 0, t);
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 576; const tex = new THREE.CanvasTexture(cv);
+    mesh(new THREE.PlaneGeometry(12.4, 7), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), 0, 10.5, .27, t);
+    mesh(new THREE.BoxGeometry(13.2, .14, .14), neonMat('#ffe14d'), 0, 14.4, .3, t); mesh(new THREE.BoxGeometry(13.2, .14, .14), neonMat('#ffe14d'), 0, 6.6, .3, t);
+    FUN.board = { cv, tex, i: 0, at: 0, list: [], cheers: {}, cur: null }; solid(BOARD.x + 3, BOARD.z - 4, .5); solid(BOARD.x + 3, BOARD.z + 4, .5);
+    plazaMarks.push({ n: '축하 전광판', x: BOARD.x + 3, z: BOARD.z, kind: 'fun' });
+  }
+  // 무대 앞 · 관람차 주변 길
+  mesh(new THREE.BoxGeometry(18, .06, 10), M('#dccdb3'), STAGE.x, .05, STAGE.z + 9, g);
+  mesh(new THREE.CylinderGeometry(7.5, 7.5, .06, 32), M('#dccdb3'), FW.x - 4, .05, FW.z, g);
+  mesh(new THREE.CylinderGeometry(CARO.r + 3.5, CARO.r + 3.5, .05, 32), M('#dccdb3'), CARO.x, .04, CARO.z, g);
+  // 가족 별자리 (북쪽 하늘)
+  { const sky = new THREE.Group(); sky.position.set(0, 120, -175); g.add(sky); FUN.sky = { g: sky, n: -1 }; }
+})();
+// 포토 부스 뒷배경 (주수 기념일 때 글씨를 바꿔요)
+function boothBack(text) {
+  const B = FUN.booth; if (!B) return; const x = B.bcv.getContext('2d');
+  const gr = x.createLinearGradient(0, 0, 512, 512); gr.addColorStop(0, '#2b2350'); gr.addColorStop(1, '#6a3a7a'); x.fillStyle = gr; x.fillRect(0, 0, 512, 512);
+  for (let k = 0; k < 40; k++) { x.fillStyle = ['#ffe9a8', '#ffc8e0', '#c8e8ff'][k % 3]; x.globalAlpha = .5 + (k % 5) * .1; x.beginPath(); x.arc((k * 97) % 512, (k * 53) % 512, 2 + k % 4, 0, 7); x.fill(); }
+  x.globalAlpha = 1; x.textAlign = 'center'; x.fillStyle = '#fff3c8';
+  if (text) { x.font = '92px "Jua", sans-serif'; x.fillText(text, 256, 140); x.font = '40px "Jua", sans-serif'; x.fillStyle = '#ffc8e0'; x.fillText('아기별 거리 사진관', 256, 200); }
+  else { x.font = '54px "Jua", sans-serif'; x.fillText('✨ 아기별 거리 ✨', 256, 110); }
+  B.btex.needsUpdate = true;
+}
+
+/* 놀이기구 타기: 앉은 자세로 좌석을 따라가요 */
+function rideSpot(r) {
+  if (r.type === 'wheel') { const gd = FUN.wheel.gons[r.k]; return { x: PLAZA.x + gd.position.x, y: gd.position.y - 1.55, z: PLAZA.z + gd.position.z, ry: -Math.PI / 2 }; }
+  const h = FUN.caro.horses[r.k], a = h.a + FUN.caro.a, bob = Math.sin(T * 2.2 + r.k) * .25;
+  return { x: PLAZA.x + CARO.x + Math.cos(a) * CARO.r, y: .6 + bob, z: PLAZA.z + CARO.z + Math.sin(a) * CARO.r, ry: -a };
+}
+function startRide(type) {
+  stopWalk(); standUp(); if (me.riding) toggleBike(false);
+  let k = 0;
+  if (type === 'wheel') { let best = 1e9; FUN.wheel.gons.forEach((gd, i) => { if (gd.position.y < best) { best = gd.position.y; k = i; } }); }
+  else { const p = me.g.position; let best = 1e9; FUN.caro.horses.forEach((h, i) => { const a = h.a + FUN.caro.a, d = Math.hypot(PLAZA.x + CARO.x + Math.cos(a) * CARO.r - p.x, PLAZA.z + CARO.z + Math.sin(a) * CARO.r - p.z); if (d < best) { best = d; k = i; } }); }
+  me.ride = { type, k, t: 0, from: { x: me.g.position.x, z: me.g.position.z } };
+  toast(type === 'wheel' ? '관람차를 탔어요. 한 바퀴 돌면 내려 줘요' : '회전목마를 탔어요! 내리려면 내리기를 눌러요', 2800);
+  if (type === 'wheel') camYaw = Math.PI / 2;
+}
+function endRide() {
+  if (!me.ride) return; const r = me.ride; me.ride = null; me.sitH = 0; me.g.position.y = 0;
+  const out = r.type === 'wheel' ? { x: PLAZA.x + FW.x - 6.5, z: PLAZA.z + FW.z } : { x: PLAZA.x + CARO.x, z: PLAZA.z + CARO.z + CARO.r + 3.2 };
+  me.g.position.set(out.x, 0, out.z); camSnap = true; pushMe(true);
+}
+function rideFrame(dt) {
+  const W2 = FUN.wheel, C2 = FUN.caro; if (!W2) return;
+  W2.a += dt * FW.speed; W2.rim.rotation.x = W2.a;
+  W2.gons.forEach((gd, k) => { const a = k / FW.n * Math.PI * 2 - W2.a; gd.position.set(FW.x, FW.hub + Math.sin(a) * FW.r, FW.z + Math.cos(a) * FW.r); });
+  C2.a += dt * CARO.speed; C2.rot.rotation.y = -C2.a; C2.horses.forEach((h, k) => { h.h.position.y = Math.sin(T * 2.2 + k) * .25; });
+  if (me && me.ride) {
+    const r = me.ride, s = rideSpot(r); r.t += dt;
+    me.g.position.set(s.x, 0, s.z); me.g.rotation.y = s.ry; me.sitH = s.y + .5;
+    if (r.type === 'wheel' && r.t > 45 && s.y < FW.hub - FW.r + .5) { endRide(); toast('관람차 한 바퀴 끝! 또 타러 와요'); }
+  }
+}
+
+/* 야외 무대: 매시 정각과 30분에 3분 동안 자장가 공연과 불꽃놀이 */
+function showState() { const d = new Date(), m = d.getMinutes(), on = m % 30 < 3; const nx = new Date(d); nx.setSeconds(0, 0); nx.setMinutes(m < 30 ? 30 : 60); return { on, next: `${nx.getHours() % 24}:${String(nx.getMinutes()).padStart(2, '0')}` }; }
+const fwGeo = new THREE.BufferGeometry(), FW_N = 1200, fwPos = new Float32Array(FW_N * 3), fwCol = new Float32Array(FW_N * 3), fwVel = new Float32Array(FW_N * 3), fwLife = new Float32Array(FW_N);
+fwGeo.setAttribute('position', new THREE.BufferAttribute(fwPos, 3)); fwGeo.setAttribute('color', new THREE.BufferAttribute(fwCol, 3));
+const fwPts = new THREE.Points(fwGeo, new THREE.PointsMaterial({ size: 1.4, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); fwPts.frustumCulled = false; plazaGroup.add(fwPts);
+let fwNext = 0, fwHead = 0;
+function burst(x, y, z) {
+  const c = new THREE.Color(['#ff8fc8', '#ffe14d', '#7fe8ff', '#b77bff', '#5dffa8', '#ffffff'][Math.floor(Math.random() * 6)]);
+  for (let k = 0; k < 90; k++) { const i = fwHead++ % FW_N, th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1), sp = 7 + Math.random() * 4;
+    fwPos[i * 3] = x; fwPos[i * 3 + 1] = y; fwPos[i * 3 + 2] = z; fwVel[i * 3] = Math.sin(ph) * Math.cos(th) * sp; fwVel[i * 3 + 1] = Math.cos(ph) * sp; fwVel[i * 3 + 2] = Math.sin(ph) * Math.sin(th) * sp; fwLife[i] = 1.8; fwCol[i * 3] = c.r; fwCol[i * 3 + 1] = c.g; fwCol[i * 3 + 2] = c.b; }
+}
+function stageFrame(dt) {
+  const S2 = FUN.stage; if (!S2) return; const st = showState();
+  const txt = st.on ? '🎶 지금 자장가 공연 중 · 불꽃놀이 🎆' : `다음 공연 ${st.next} · 자장가와 불꽃놀이`;
+  if (S2.last !== txt) { S2.last = txt; const x = S2.scv.getContext('2d'); x.fillStyle = '#1e1a28'; x.fillRect(0, 0, 512, 160); x.fillStyle = st.on ? '#ffe14d' : '#fbf3e6'; x.textAlign = 'center'; x.font = '40px "Jua", sans-serif'; x.fillText(st.on ? '아기별 거리 공연' : '야외 무대', 256, 62); x.font = '28px "Jua", sans-serif'; x.fillStyle = '#ffc8e0'; x.fillText(txt, 256, 118); S2.stex.needsUpdate = true; }
+  const open = st.on ? 1 : 0; S2.cl.position.x += ((open ? -6.4 : -3.3) - S2.cl.position.x) * .05; S2.cr.position.x += ((open ? 6.4 : 3.3) - S2.cr.position.x) * .05;
+  S2.spots.forEach((s, k) => { s.material.opacity = st.on ? .6 + .4 * Math.sin(T * 3 + k * 2) : .25; });
+  S2.sl.intensity = st.on ? 1.4 : 0;
+  if (st.on && T > fwNext) { fwNext = T + .6 + Math.random() * .7; { const c0 = me && zone === 'plaza' ? { x: me.g.position.x - PLAZA.x, z: me.g.position.z - PLAZA.z } : { x: 40, z: -50 }; const a = Math.random() * Math.PI * 2, d = 25 + Math.random() * 30; burst(c0.x + Math.cos(a) * d, 18 + Math.random() * 12, c0.z + Math.sin(a) * d); } }
+  let any = false;
+  for (let i = 0; i < FW_N; i++) { if (fwLife[i] <= 0) continue; any = true; fwLife[i] -= dt; fwVel[i * 3 + 1] -= 6 * dt; fwPos[i * 3] += fwVel[i * 3] * dt; fwPos[i * 3 + 1] += fwVel[i * 3 + 1] * dt; fwPos[i * 3 + 2] += fwVel[i * 3 + 2] * dt; if (fwLife[i] <= 0) fwPos[i * 3 + 1] = -999; fwVel[i * 3] *= .985; fwVel[i * 3 + 2] *= .985; }
+  if (any) { fwGeo.attributes.position.needsUpdate = true; fwPts.material.opacity = 1; }
+}
+
+/* 오늘의 별: 날짜로 정해지는 다섯 자리. 하루에 다섯 개까지 주워요 */
+const kstDay = () => { const d = new Date(Date.now() + 9 * 3600000); return d.toISOString().slice(0, 10); };
+function dayRand(seed) { let s = 0; for (const ch of seed) s = (s * 31 + ch.charCodeAt(0)) >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+let starDay = '', starPicked = new Set(), starBal = null;
+function layStars() {
+  const day = kstDay(); if (day === starDay && FUN.stars.length) return; starDay = day;
+  FUN.stars.forEach(s => plazaGroup.remove(s.m)); FUN.stars = [];
+  const rnd = dayRand(day); let tries = 0;
+  while (FUN.stars.length < 5 && tries++ < 400) {
+    const x = (rnd() * 2 - 1) * (PLAZA.r - 6), z = (rnd() * 2 - 1) * (PLAZA.r - 6);
+    if (!streetWalkable(x, z) || Math.hypot(x, z) < 9 || plazaSolids.some(q => Math.hypot(PLAZA.x + x - q.x, PLAZA.z + z - q.z) < q.r + 1.5)) continue;
+    const m = new THREE.Group(); const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? .22 : .5, a = i / 10 * Math.PI * 2 - Math.PI / 2; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+    mesh(new THREE.ExtrudeGeometry(sh, { depth: .14, bevelEnabled: false }), neonMat('#ffe14d'), 0, 0, -.07, m).rotation.z = Math.PI;
+    const gl = glowSprite('rgba(255,230,120,.8)', 2.6); m.add(gl); m.position.set(x, 1.1, z); plazaGroup.add(m);
+    FUN.stars.push({ m, idx: FUN.stars.length, x: PLAZA.x + x, z: PLAZA.z + z });
+  }
+  refreshStars();
+}
+async function refreshStars() {
+  if (!sb || !myUid) { FUN.stars.forEach(s => s.m.visible = true); return; }
+  const { data } = await sb.from('bv_stars').select('idx').eq('uid', myUid).eq('day', starDay); starPicked = new Set((data || []).map(r => r.idx));
+  FUN.stars.forEach(s => s.m.visible = !starPicked.has(s.idx));
+  const b = await sb.rpc('bv_star_balance'); if (!b.error) starBal = b.data;
+}
+let picking = false;
+async function starFrame() {
+  FUN.stars.forEach((s, k) => { if (s.m.visible) { s.m.rotation.y = T * 2 + k; s.m.position.y = 1.1 + Math.sin(T * 2 + k) * .15; } });
+  if (picking || !me || me.ride) return; const p = me.g.position;
+  const s = FUN.stars.find(s2 => s2.m.visible && Math.hypot(p.x - s2.x, p.z - s2.z) < 1.5); if (!s) return;
+  picking = true; s.m.visible = false; hearts(p, 4);
+  try { await ensureAuth(); const { data, error } = await sb.rpc('bv_pick_star', { p_idx: s.idx }); if (error) throw error; starBal = data; starPicked.add(s.idx); toast(`⭐ 별을 주웠어요! 모은 별 ${data}개 · 오늘 ${starPicked.size}/5`, 2600); }
+  catch { s.m.visible = true; toast('별을 줍지 못했어요. 잠시 후 다시 해 주세요'); }
+  picking = false;
+}
+
+/* 가족 별자리: 하트 모양 24개 별. 가족이 거리에 온 날마다 하나씩 켜져요 */
+const SKY_PTS = (() => { const out = []; for (let k = 0; k < 24; k++) { const t = k / 24 * Math.PI * 2; out.push([16 * Math.pow(Math.sin(t), 3) * 1.6, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * 1.6]); } return out; })();
+async function skyVisit() {
+  const r = mainRec(); if (!sb || !r || !myUid) { drawSky(0, ''); return; }
+  const { data, error } = await sb.rpc('bv_sky_visit', { p_house: r.data.id }); if (error) return;
+  drawSky(r.data.born_on ? SKY_PTS.length : data, r.data.nick);
+}
+function drawSky(n, nick) {
+  const S2 = FUN.sky; if (!S2 || S2.n === n) return; S2.n = n; while (S2.g.children.length) S2.g.remove(S2.g.children[0]);
+  if (!nick) return; const lit = Math.min(n, SKY_PTS.length);
+  SKY_PTS.forEach(([x, y], k) => { const on = k < lit, s = glowSprite(on ? 'rgba(255,240,170,1)' : 'rgba(180,190,255,.35)', on ? 7 : 3.5); s.position.set(x, y, 0); S2.g.add(s); });
+  if (lit > 1) { const pts = SKY_PTS.slice(0, lit).map(([x, y]) => new THREE.Vector3(x, y, 0)); if (lit === SKY_PTS.length) pts.push(pts[0].clone()); S2.g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: .6, fog: false }))); }
+  const lbl = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex([`${nick}네 별자리`, lit >= SKY_PTS.length ? '완성! 곧 만나요' : `${lit} / ${SKY_PTS.length} · 거리에 올 때마다 하나씩`], 640, 200, 'rgba(20,24,60,.55)', '#fff3c8', 80), fog: false, transparent: true, depthWrite: false }));
+  lbl.scale.set(48, 15, 1); lbl.position.set(0, -38, 0); S2.g.add(lbl);
+}
+
+/* 출산 축하 전광판 */
+async function loadBoard() {
+  if (!sb || !FUN.board) return;
+  const { data } = await sb.from('bv_houses').select('id,nick,village,born_on').not('born_on', 'is', null).eq('closed', false).order('born_on', { ascending: false }).limit(20);
+  FUN.board.list = data || []; FUN.board.i = 0; FUN.board.at = 0;
+  if (FUN.board.list.length && myUid) { const { data: ch } = await sb.from('bv_cheers').select('house_id').in('house_id', FUN.board.list.map(h => h.id)); const c = {}; (ch || []).forEach(r => c[r.house_id] = (c[r.house_id] || 0) + 1); FUN.board.cheers = c; }
+}
+function boardFrame(dt) {
+  const B = FUN.board; if (!B) return; B.at -= dt; if (B.at > 0) return; B.at = 6;
+  const x = B.cv.getContext('2d'), W = 1024, H = 576, L = B.list;
+  const gr = x.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#2b1f4a'); gr.addColorStop(1, '#5a2a5a'); x.fillStyle = gr; x.fillRect(0, 0, W, H);
+  for (let k = 0; k < 60; k++) { x.fillStyle = ['#ffe9a8', '#ffc8e0', '#c8e8ff'][k % 3]; x.globalAlpha = .4 + Math.random() * .5; x.beginPath(); x.arc(Math.random() * W, Math.random() * H, 2 + Math.random() * 3, 0, 7); x.fill(); } x.globalAlpha = 1;
+  x.textAlign = 'center';
+  if (!L.length) { B.cur = null; x.fillStyle = '#fff3c8'; x.font = '74px "Jua", sans-serif'; x.fillText('🌙 출산 소식 전광판', W / 2, 220); x.font = '40px "Jua", sans-serif'; x.fillStyle = '#ffc8e0'; x.fillText('아기가 태어나면 여기에서 모두 함께 축하해요', W / 2, 320); x.fillText(`${houses.size}명의 아기가 이 마을에서 기다리고 있어요`, W / 2, 390); B.tex.needsUpdate = true; return; }
+  const h = L[B.i++ % L.length]; B.cur = h; const d = new Date(h.born_on);
+  x.fillStyle = '#ffe14d'; x.font = '56px "Jua", sans-serif'; x.fillText('🎉 출산 소식 🎉', W / 2, 120);
+  x.fillStyle = '#ffffff'; x.font = '110px "Jua", sans-serif'; x.fillText(`${h.nick}${josa(h.nick, '이가', '가')} 태어났어요!`, W / 2, 270);
+  x.fillStyle = '#ffc8e0'; x.font = '42px "Jua", sans-serif'; x.fillText(`${h.village}년생 마을 · ${d.getMonth() + 1}월 ${d.getDate()}일`, W / 2, 360);
+  x.fillStyle = '#ff8fc8'; x.font = '50px "Jua", sans-serif'; x.fillText(`♥ 축하 하트 ${B.cheers[h.id] || 0}`, W / 2, 460);
+  x.fillStyle = '#c8e8ff'; x.font = '30px "Jua", sans-serif'; x.fillText('전광판 앞에서 축하 하트를 보내 주세요', W / 2, 530);
+  B.tex.needsUpdate = true;
+}
+async function sendCheer() {
+  const B = FUN.board, h = B && B.cur; if (!h) { toast('아직 출산 소식이 없어요. 소식이 오면 같이 축하해요'); return; }
+  hearts(me.g.position, 10); doEmote(me, 'heart');
+  try { await ensureAuth(); const { error } = await sb.from('bv_cheers').insert({ house_id: h.id }); if (error && error.code !== '23505') throw error; if (!error) B.cheers[h.id] = (B.cheers[h.id] || 0) + 1; B.at = 0; B.i = Math.max(0, B.i - 1); toast(error ? `${h.nick}에게 이미 하트를 보냈어요` : `${h.nick}에게 축하 하트를 보냈어요 ♥`); }
+  catch { toast('하트를 보내지 못했어요'); }
+}
+function plazaFunFrame(dt) { rideFrame(dt); if (zone !== 'plaza') return; stageFrame(dt); boardFrame(dt); starFrame(); }
+function enterPlazaFun() { layStars(); skyVisit(); loadBoard(); }
+
 
 /* ---------- 집 ---------- */
 const STYLES = { mushroom: { wall: '#f3e2d2', roof: '#e2826b' }, cloud: { wall: '#e3e6f2', roof: '#eef0f6' }, star: { wall: '#f3e8cc', roof: '#7482c8' }, forest: { wall: '#e0eedf', roof: '#5a8f64' } };
@@ -1142,6 +1393,7 @@ function drawSlide(g, s, p, a) {
     const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#2b2540'); grd.addColorStop(1, '#6a4a62'); g.fillStyle = grd; g.fillRect(0, 0, W, H);
     g.textAlign = 'center'; g.fillStyle = '#fbf3e6';
     if (s.type === 'title') { g.font = '30px "Gowun Dodum", sans-serif'; g.globalAlpha = a * .8; g.fillText(s.sub, W / 2, H * .38); g.globalAlpha = a; g.font = '68px "Jua", sans-serif'; g.fillText(s.text, W / 2, H * .54 + (1 - p) * 6); }
+    if (s.type === 'wish') { g.font = '24px "Jua", sans-serif'; g.fillStyle = '#9fd8ff'; g.fillText('✨ 별 분수에 빈 소원' + (s.week ? ` · ${s.week}주` : ''), W / 2, H * .22); g.fillStyle = '#fff6d8'; g.font = '40px "Gowun Dodum", sans-serif'; const n = wrapText(g, s.text, W / 2, H * .4, W * .72, 56); g.font = '28px "Jua", sans-serif'; g.fillStyle = '#f3c7cf'; g.fillText(s.from + '의 소원', W / 2, H * .4 + Math.min(6, n) * 56 + 30); }
     if (s.type === 'letter') { g.font = '22px "Jua", sans-serif'; g.fillStyle = '#f0c75a'; g.fillText(s.week ? `${s.week}주에 온 편지` : '가족이 남긴 편지', W / 2, H * .22); g.fillStyle = '#fbf3e6'; g.font = '36px "Gowun Dodum", sans-serif'; const n = wrapText(g, '“' + s.text + '”', W / 2, H * .38, W * .72, 52); g.font = '28px "Jua", sans-serif'; g.fillStyle = '#f3c7cf'; g.fillText('From. ' + s.from, W / 2, H * .38 + Math.min(6, n) * 52 + 30); }
     if (s.type === 'end') { g.font = '30px "Gowun Dodum", sans-serif'; g.fillText(s.sub, W / 2, H * .4); g.font = '74px "Jua", sans-serif'; g.fillStyle = '#f0c75a'; g.fillText(s.text, W / 2, H * .58); g.font = '28px "Gowun Dodum", sans-serif'; g.fillStyle = '#fbf3e6'; g.fillText(s.foot, W / 2, H * .74); }
     if (s.type === 'empty') { g.font = '40px "Jua", sans-serif'; g.fillText(s.text, W / 2, H * .46); g.font = '26px "Gowun Dodum", sans-serif'; g.fillText(s.sub, W / 2, H * .58); }
@@ -1171,11 +1423,13 @@ async function memBuild(rec) {
   MEM.slides = slides.concat([{ type: 'empty', text: '추억을 불러오는 중…', sub: '' }]);
   const photos = [], letters = [];
   if (sb && myUid) {
-    const [a, f, l] = await Promise.all([
+    const [a, f, l, wsh] = await Promise.all([
       sb.from('bv_album').select('path,caption,week,created_at').eq('house_id', h.id).order('created_at').limit(60),
       sb.from('bv_photos').select('path,caption,slot,created_at').eq('house_id', h.id).order('slot'),
-      sb.from('bv_letters').select('name,body,week,mom_only').eq('house_id', h.id).eq('mom_only', false).order('created_at').limit(12)
+      sb.from('bv_letters').select('name,body,week,mom_only').eq('house_id', h.id).eq('mom_only', false).order('created_at').limit(12),
+      sb.from('bv_wishes').select('name,body,week').eq('house_id', h.id).order('created_at').limit(12)
     ]);
+    (wsh.data || []).forEach(r => letters.push({ ...r, wish: true }));
     const seen = new Set();
     for (const r of [...(f.data || []), ...(a.data || [])]) { if (seen.has(r.path)) continue; seen.add(r.path); photos.push(r); }
     (l.data || []).forEach(r => { if (!/^\[선물 추천\]/.test(r.body)) letters.push(r); });
@@ -1184,7 +1438,7 @@ async function memBuild(rec) {
   const imgs = await Promise.all(photos.map(async r => { const u = await signedUrl(r.path); return u ? { r, img: await loadImg(u) } : null; }));
   if (MEM.rec !== rec) return;
   const ph = imgs.filter(x => x && x.img).map((x, i) => ({ type: 'photo', img: x.img, caption: x.r.caption || '', week: x.r.week, tilt: (i % 3) - 1, dir: i % 2 ? 1 : -1 }));
-  const lt = letters.map(r => ({ type: 'letter', text: clean(r.body).slice(0, 90), from: clean(r.name), week: r.week }));
+  const lt = letters.map(r => ({ type: r.wish ? 'wish' : 'letter', text: clean(r.body).slice(0, 90), from: clean(r.name), week: r.week }));
   // 사진 2장마다 편지 하나씩 섞기
   let li = 0; ph.forEach((s, i) => { slides.push(s); if (i % 2 === 1 && li < lt.length) slides.push(lt[li++]); });
   while (li < lt.length && li < 4) slides.push(lt[li++]);
@@ -1442,7 +1696,8 @@ const ITEMS = {
   bunny: { n: '토끼 조각', cat: 'garden', c: '#efe8de' }, parasol: { n: '파라솔', cat: 'garden', c: '#86a0de' },
   plant: { n: '화분', cat: 'home', c: '#6aa866' }, shelf: { n: '책장', cat: 'home', c: '#a77b5a' }, toybox: { n: '장난감 상자', cat: 'home', c: '#e8907c' },
   rug: { n: '동그란 러그', cat: 'home', c: '#b3a0e0' }, lampf: { n: '스탠드', cat: 'home', c: '#f0d58a' }, rocking: { n: '흔들의자', cat: 'home', c: '#c79a6e' },
-  babychair: { n: '아기 의자', cat: 'home', c: '#8cc4af' }, drawer: { n: '서랍장', cat: 'home', c: '#e3d4c0' }
+  babychair: { n: '아기 의자', cat: 'home', c: '#8cc4af' }, drawer: { n: '서랍장', cat: 'home', c: '#e3d4c0' },
+  starlamp: { n: '별빛 무드등', cat: 'starhome', c: '#f0c75a', cost: 3 }, starbear: { n: '별 곰인형', cat: 'starhome', c: '#c9b8f2', cost: 4 }, moonmobile: { n: '달 모빌', cat: 'starhome', c: '#fff3c8', cost: 5 }
 };
 const isGift = k => ITEMS[k] && ITEMS[k].cat === 'gift';
 function itemMesh(key, row) {
@@ -1473,6 +1728,9 @@ function itemMesh(key, row) {
     case 'rocking': { const sc = M('#c79a6e'); mesh(new THREE.BoxGeometry(.6, .07, .6), sc, 0, .45, 0, g); mesh(new THREE.BoxGeometry(.6, .7, .07), sc, 0, .82, -.27, g); [-.27, .27].forEach(x => { const r = mesh(new THREE.TorusGeometry(.5, .03, 6, 16, Math.PI * .5), sc, x, .5, 0, g); r.rotation.set(0, Math.PI / 2, Math.PI * .75); mesh(new THREE.BoxGeometry(.05, .4, .05), sc, x, .25, .2, g); mesh(new THREE.BoxGeometry(.05, .4, .05), sc, x, .25, -.2, g); }); } break;
     case 'babychair': mesh(new THREE.BoxGeometry(.5, .06, .5), M('#8cc4af'), 0, .9, 0, g); mesh(new THREE.BoxGeometry(.5, .5, .06), M('#8cc4af'), 0, 1.15, -.22, g); mesh(new THREE.BoxGeometry(.6, .05, .3), M('#f1e9de'), 0, 1.15, .3, g); [[-.25, -.25], [.25, -.25], [-.25, .25], [.25, .25]].forEach(([x, z]) => { const l = mesh(new THREE.CylinderGeometry(.03, .03, .95, 6), M('#e7d9c2'), x * 1.2, .45, z * 1.2, g); l.rotation.set(z * .3, 0, -x * .3); }); break;
     case 'drawer': mesh(new THREE.BoxGeometry(1, .9, .5), M('#e3d4c0'), 0, .45, 0, g); for (let r = 0; r < 3; r++) { mesh(new THREE.BoxGeometry(.9, .24, .02), M('#efe4d4'), 0, .16 + r * .28, .26, g); mesh(new THREE.SphereGeometry(.03, 6, 4), M('#b08a6c'), 0, .16 + r * .28, .28, g); } break;
+    case 'starlamp': { mesh(new THREE.CylinderGeometry(.22, .28, .16, 16), M('#efe4d4'), 0, .08, 0, g); const st = mesh(star(.36, .16, .16), S('#ffe48a', { emissive: '#f0c040', emissiveIntensity: 1 }), 0, .55, -.08, g); st.rotation.z = Math.PI; const l = new THREE.PointLight('#ffe2a0', .5, 4, 2); l.position.y = .6; g.add(l); break; }
+    case 'starbear': { [[0, .3, 0, .26], [0, .7, 0, .2], [-.14, .86, 0, .08], [.14, .86, 0, .08]].forEach(([x, y, z, r]) => mesh(new THREE.SphereGeometry(r, 10, 8), S('#c9b8f2'), x, y, z, g)); const st = mesh(star(.12, .05, .05), S('#ffe48a', { emissive: '#f0c040', emissiveIntensity: .8 }), 0, .32, .24, g); st.rotation.z = Math.PI; break; }
+    case 'moonmobile': { mesh(new THREE.CylinderGeometry(.04, .06, 1.8, 8), M('#c99a7a'), 0, .9, 0, g); mesh(new THREE.BoxGeometry(.9, .05, .05), M('#c99a7a'), .4, 1.8, 0, g); mesh(new THREE.TorusGeometry(.2, .07, 8, 20, Math.PI * 1.3), S('#fff3c8', { emissive: '#f6d890', emissiveIntensity: .5 }), .75, 1.45, 0, g); [[.55, 1.55], [.95, 1.6]].forEach(([x, y]) => { const st = mesh(star(.08, .035, .03), S('#ffe48a', { emissive: '#f0c040', emissiveIntensity: .8 }), x, y, 0, g); st.rotation.z = Math.PI; }); break; }
   }
   g.traverse(m => { if (m.isMesh) m.castShadow = true; }); return g;
 }
@@ -1635,6 +1893,7 @@ function standUp() {
 const actBtn = $('act');
 function nearTarget() {
   const p = me.g.position;
+  if (me.ride) return { k: 'unride', label: me.ride.type === 'wheel' ? '관람차에서 내리기' : '회전목마에서 내리기' };
   if (me.seat) return zone === 'cafe' ? { k: 'momchat', label: '이야기 나누기' } : { k: 'stand', label: '일어나기' };
   if (zone === 'cafe') {
     if (Math.hypot(p.x - CAFE_DOOR.x, p.z - CAFE_DOOR.z) < 1.5) return { k: 'leaveCafe', label: '사랑방에서 나가기' };
@@ -1657,6 +1916,14 @@ function nearTarget() {
   }
   if (zone === 'plaza') {
     if (Math.hypot(p.x - PLAZA_GATE.x, p.z - PLAZA_GATE.z) < 2) return { k: 'toVillage', label: '마을로 돌아가기' };
+    const lp = { x: p.x - PLAZA.x, z: p.z - PLAZA.z };
+    if (Math.hypot(lp.x, lp.z) < 6.8) return { k: 'wish', label: '✨ 소원 빌기' };
+    if (Math.hypot(lp.x - (FW.x - 5.5), lp.z - FW.z) < 3) return { k: 'wheel', label: '🎡 관람차 타기' };
+    if (Math.hypot(lp.x - CARO.x, lp.z - CARO.z) < CARO.r + 3.2) return { k: 'caro', label: '🎠 회전목마 타기' };
+    if (Math.hypot(lp.x - BOOTH.x, lp.z - BOOTH.z) < 2.6) return { k: 'booth', label: '📸 사진 찍기' };
+    if (Math.hypot(lp.x - VOTE.x, lp.z - (VOTE.z + 1.5)) < 2.8) return { k: 'names', label: '👶 이름 투표하기' };
+    if (Math.abs(lp.x - BOARD.x) < 5 && Math.abs(lp.z - BOARD.z) < 7) return { k: 'cheer', label: '💗 축하 하트 보내기' };
+    if (Math.hypot(lp.x - STAGE.x, lp.z - (STAGE.z + 8)) < 7) { const st = showState(); return { k: 'stageinfo', label: st.on ? '🎆 공연 보는 중' : `🎶 다음 공연 ${st.next}` }; }
     const s = shopDoors.find(d => Math.hypot(p.x - d.x, p.z - d.z) < 1.8); if (s) return { k: 'shop', s, label: s.shop.tier === 'vacant' ? '빈 가게 들여다보기' : SHOP_DATA[s.shop.n] ? `${s.shop.n} 들어가기 · 입점 예시` : `${s.shop.n} 들어가기` };
     return null;
   }
@@ -1686,13 +1953,21 @@ actBtn.onclick = () => {
   else if (t.k === 'prod') openProduct(curShop, t.b.p);
   else if (t.k === 'shop' && enterShop(t.s)) {}
   else if (t.k === 'mom') enterCafe();
+  else if (t.k === 'unride') endRide();
+  else if (t.k === 'wheel') startRide('wheel');
+  else if (t.k === 'caro') startRide('caro');
+  else if (t.k === 'wish') openWish();
+  else if (t.k === 'booth') openSheet('sheetBooth');
+  else if (t.k === 'names') openNames();
+  else if (t.k === 'cheer') sendCheer();
+  else if (t.k === 'stageinfo') toast(showState().on ? '지금 자장가 공연과 불꽃놀이가 한창이에요. 하늘을 올려다보세요!' : '공연은 매시 정각과 30분에 3분 동안 열려요');
   else if (t.k === 'momchat') openMom();
   else if (t.k === 'leaveCafe') leaveCafe();
   else if (t.k === 'order') orderDrink();
   else if (t.k === 'shop') { $('shopTitle').textContent = t.s.shop.n; $('shopText').textContent = ((t.s.shop.t ? t.s.shop.t + ' ' : '') + (TIER_TEXT[t.s.shop.tier] || '')).trim(); $('shopNote').hidden = t.s.shop.tier === 'place' && t.s.shop.n !== '거리 안내소'; openSheet('sheetShop'); }
 };
 function fadeTo(fn) { const f = $('fade'); f.classList.add('on'); setTimeout(async () => { await fn(); camSnap = true; f.classList.remove('on'); pushMe(true); }, 300); }
-function resetMove() { stopSwing(); me.seat = null; me.sitH = 0; stopWalk(); cancelPlace(); endEdit(); }
+function resetMove() { stopSwing(); me.seat = null; me.ride = null; me.sitH = 0; me.g.position.y = 0; stopWalk(); cancelPlace(); endEdit(); }
 function goRoom(rec) {
   fadeTo(async () => {
     const from = inRoom; inRoom = rec; resetMove();
@@ -1710,7 +1985,7 @@ function goHouse(rec, msg) {
   if (msg) toast(msg);
 }
 function goPlaza() {
-  fadeTo(async () => { leaveRoomNow(); zone = 'plaza'; resetMove(); me.g.position.set(PLAZA.x, 0, PLAZA.z + PLAZA.r - 14); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); joinChannel('bv-plaza'); toast(me.riding ? '아기별 거리예요. 자전거로 둘러보세요' : '아기별 거리예요. 카페, 공원, 가게들을 둘러보세요', 3200); });
+  fadeTo(async () => { leaveRoomNow(); zone = 'plaza'; resetMove(); me.g.position.set(PLAZA.x, 0, PLAZA.z + PLAZA.r - 14); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); joinChannel('bv-plaza'); enterPlazaFun(); toast('아기별 거리예요. 분수에 소원을 빌고, 공원의 관람차와 회전목마도 타 보세요. 반짝이는 별도 주워요!', 4200); });
 }
 function leavePlaza() {
   fadeTo(async () => { zone = 'village'; resetMove(); me.g.position.set(GATE.x, 0, GATE.z - 3); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); joinChannel('bv-' + village); });
@@ -1751,7 +2026,8 @@ $('bGift').onclick = () => {
 $('bDecor').onclick = () => {
   const spot = needSpot(); if (!spot) return;
   $('decorTitle').textContent = spot.room ? `${spot.rec.data.nick}네 집 안 꾸미기` : `${spot.rec.data.nick}네 정원 꾸미기`;
-  $('decorList').innerHTML = itemButtons(spot.room ? 'home' : 'garden');
+  $('decorList').innerHTML = itemButtons(spot.room ? 'home' : 'garden') + (spot.room ? `<p class="sub starnote" style="grid-column:1/-1;margin:6px 0 0">⭐ 별 소품 · 아기별 거리에서 주운 별로 놓아요 <b id="starBalTxt"></b></p>` + Object.entries(ITEMS).filter(([, v]) => v.cat === 'starhome').map(([k, v]) => `<button type="button" data-g="${k}"><i style="background:${v.c}"></i>${v.n} ⭐${v.cost}</button>`).join('') : '');
+  if (spot.room && sb && myUid) sb.rpc('bv_star_balance').then(({ data }) => { starBal = data; const el = $('starBalTxt'); if (el) el.textContent = `(지금 ${data || 0}개)`; });
   $('interiorBox').hidden = !spot.room;
   if (spot.room) {
     const h = spot.rec.data;
@@ -1806,8 +2082,8 @@ async function confirmPlace() {
   const arr = spot.room ? roomItems : spot.rec.items, obj = addItemObj(row, base); arr.push(obj);
   if (isGift(kind)) doEmote(me, 'heart');
   try {
-    const { data, error } = await sb.from('bv_gifts').insert({ house_id: spot.rec.data.id, kind, x: lx, z: lz, name, in_room: spot.room, rot }).select('id').single();
-    if (error) throw error; row.id = data.id;
+    if (ITEMS[kind].cost) { const { data, error } = await sb.rpc('bv_star_item', { p_house: spot.rec.data.id, p_kind: kind, p_x: lx, p_z: lz, p_rot: rot, p_in_room: spot.room, p_name: name }); if (error) throw error; row.id = data; starBal = (starBal || 0) - ITEMS[kind].cost; }
+    else { const { data, error } = await sb.from('bv_gifts').insert({ house_id: spot.rec.data.id, kind, x: lx, z: lz, name, in_room: spot.room, rot }).select('id').single(); if (error) throw error; row.id = data.id; }
     toast(`${ITEMS[kind].n}${josa(ITEMS[kind].n, '을', '를')} 놓았어요`); broadcast('gift', { h: spot.rec.data.id });
   } catch (err) { dropItemObj(obj); const i = arr.indexOf(obj); if (i >= 0) arr.splice(i, 1); toast(errText(err, '놓지 못했어요. 다시 해 주세요')); }
 }
@@ -1946,6 +2222,16 @@ $('houseCard').onclick = () => {
 async function openShare(rec) {
   $('shareLink').textContent = '링크를 만드는 중…'; openSheet('sheetShare');
   $('closeHouse').textContent = rec.data.closed ? '집 다시 열기' : '집 잠시 닫기'; $('closeHouse').dataset.sure = '';
+  $('bornBtn').textContent = rec.data.born_on ? '출산 소식 내리기' : '🎉 아기가 태어났어요 알리기'; $('bornBtn').dataset.sure = '';
+  $('bornBtn').onclick = async () => {
+    const b = $('bornBtn'), on = !rec.data.born_on;
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = on ? `${rec.data.nick} 출산 소식을 모든 마을 전광판에 알릴까요? 한 번 더 누르면 알려요` : '전광판에서 내릴까요? 한 번 더 누르면 내려요'; return; }
+    const day = kstDay(); const { error } = await sb.rpc('bv_born', { p_house: rec.data.id, p_on: on ? day : null });
+    if (error) { toast(errText(error, '알리지 못했어요')); b.dataset.sure = ''; return; }
+    rec.data.born_on = on ? day : null; closeSheets();
+    if (on) { hearts(me.g.position, 16); doEmote(me, 'jump'); toast(`축하해요! ${rec.data.nick} 소식이 아기별 거리 전광판에 떠요 🎉`, 4200); } else toast('출산 소식을 내렸어요');
+    if (FUN.board) loadBoard();
+  };
   const { data, error } = await sb.rpc('bv_invite', { h: rec.data.id });
   if (error || !data) { $('shareLink').textContent = '링크를 불러오지 못했어요'; return; }
   const url = location.origin + location.pathname + '#i-' + data;
@@ -1973,11 +2259,21 @@ $('bLanes').onclick = () => {
   const mine = new Set([...myHouses.keys()].map(id => houses.get(id)).filter(Boolean).map(r => (r.data.lane - 1) % 6 + 1));
   $('lanesTitle').textContent = zone === 'plaza' ? '아기별 거리 안내' : `${village}년생 마을 안내`; $('goPlazaMap').textContent = zone === 'plaza' ? '마을로 돌아가기' : '아기별 거리로 가기'; $('laneBox').hidden = zone === 'plaza';
   const box = $('laneList'); box.innerHTML = '';
+  mapPlace = 0;
   for (let l = 1; l <= 6; l++) {
     const P = PLACES[l - 1], b = document.createElement('button'); b.type = 'button'; if (mine.has(l)) b.className = 'mine';
     b.innerHTML = `${P.e} ${P.n}<span>${counts[l] ? '집 ' + counts[l] + '채' : '아직 조용해요'}</span>`;
     b.onclick = () => goPlace(l);
     box.appendChild(b);
+  }
+  // 장소별 집 목록: 이름을 누르면 그 집 마당 앞으로
+  const hb = $('houseList'); hb.innerHTML = '';
+  for (let l = 1; l <= 6; l++) {
+    const list = [...houses.values()].filter(r => (r.data.lane - 1) % 6 + 1 === l).sort((a, b) => myHouses.has(b.data.id) - myHouses.has(a.data.id) || a.data.nick.localeCompare(b.data.nick));
+    if (!list.length) continue;
+    const sec = document.createElement('div'); sec.className = 'hsec'; const h3 = document.createElement('b'); h3.textContent = PLACES[l - 1].e + ' ' + PLACES[l - 1].n; sec.appendChild(h3);
+    list.forEach(r => { const c = document.createElement('button'); c.type = 'button'; if (myHouses.has(r.data.id)) c.className = 'mine'; c.textContent = (myHouses.has(r.data.id) ? '★ ' : '') + r.data.nick + '네'; c.onclick = () => { closeSheets(); goHouse(r, `${r.data.nick}네 마당 앞이에요`); }; sec.appendChild(c); });
+    hb.appendChild(sec);
   }
   { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = '☕ 엄마들 사랑방<span>엄마들끼리 수다</span>'; b.onclick = () => goMomRoom(); box.appendChild(b); }
   openSheet('sheetLanes'); requestAnimationFrame(drawMap);
@@ -1994,7 +2290,7 @@ function toggleBike(on) {
 $('bikeBtn').onclick = () => toggleBike();
 
 /* ---------- 마을 안내 지도: 눌러서 바로 이동 ---------- */
-let mapTf = null;
+let mapTf = null, mapPlace = 0;
 function drawMap() {
   const c = $('mapC'), g = c.getContext('2d'), W = c.width, H = c.height; g.clearRect(0, 0, W, H);
   const font = (px, w = 400) => `${w} ${px}px "Jua", "Gowun Dodum", sans-serif`;
@@ -2014,23 +2310,32 @@ function drawMap() {
     });
     const [gx, gy] = P(0, PLAZA.r - 2); g.fillStyle = '#c9614a'; g.font = font(20, 700); g.fillText('마을로 가는 문', gx, gy - 6);
   } else {
-    let maxSlot = 2; for (const r of houses.values()) maxSlot = Math.max(maxSlot, r.data.slot);
-    const xr = LOT0 + (maxSlot + 1) * LOT + 4, z0 = rowZ(6) - 10, z1 = WZ1, k = Math.min(W / (xr * 2), H / (z1 - z0));
-    mapTf = { plaza: false, k, ox: W / 2, oz: z0, top: (H - (z1 - z0) * k) / 2 };
+    const zp = mapPlace;   // 0 = 마을 전체, 1~6 = 그 장소만 크게
+    const inPlace = r => (r.data.lane - 1) % 6 + 1 === zp;
+    let maxSlot = 2; for (const r of houses.values()) if (!zp || inPlace(r)) maxSlot = Math.max(maxSlot, r.data.slot);
+    const xr = LOT0 + (maxSlot + 1) * LOT + 4, z0 = zp ? rowZ(zp) - 9 : rowZ(6) - 10, z1 = zp ? rowZ(zp) + 17 : WZ1, k = Math.min(W / (xr * 2), H / (z1 - z0));
+    mapTf = { plaza: false, k, ox: W / 2, oz: z0, top: (H - (z1 - z0) * k) / 2, place: zp };
     const P = (x, z) => [W / 2 + x * k, mapTf.top + (z - z0) * k];
     g.fillStyle = '#86b471'; g.fillRect(0, 0, W, H);
     g.fillStyle = '#d8c6a4'; for (let l = 1; l <= 6; l++) { const [, y] = P(0, streetZ(l)); g.fillRect(0, y - 2.2 * k, W, 4.4 * k); }
     { const [x, y] = P(-3, z0); g.fillRect(x, y, 6 * k, H); }
-    { const [x, y] = P(POND.x, POND.z); g.fillStyle = '#7fb3d0'; g.beginPath(); g.arc(x, y, POND.r * k, 0, 7); g.fill(); }
-    g.textAlign = 'center'; g.font = font(24); g.fillStyle = '#2b2a3a';
-    g.textAlign = 'left'; for (let l = 1; l <= 6; l++) { const [, y] = P(0, rowZ(l) + 3); const t = PLACES[l - 1].e + ' ' + PLACES[l - 1].n; g.font = font(22, 700); const tw = g.measureText(t).width + 18; g.fillStyle = PLACES[l - 1].sign; g.fillRect(8, y - 16, tw, 32); g.fillStyle = '#2b2a3a'; g.fillText(t, 17, y + 7); } g.textAlign = 'center';
-    { const [x, y] = P(MOM.x, MOM.z); g.fillStyle = '#c9946c'; g.fillRect(x - 5 * k, y - 4 * k, 10 * k, 8 * k); g.fillStyle = '#2b2a3a'; g.font = font(22, 700); g.fillText('엄마들 사랑방', x, y - 4 * k - 8); }
-    { const [x, y] = P(GATE.x, GATE.z - 1); g.fillStyle = '#e2826b'; g.fillRect(x - 3 * k, y - 1 * k, 6 * k, 2 * k); g.fillStyle = '#2b2a3a'; g.font = font(24); g.fillText('아기별 거리 가는 길', x, y - 12); }
-    for (const r of houses.values()) {
-      const [x, y] = P(r.pos.x, r.pos.z), mine = myHouses.has(r.data.id), w = Math.max(22, 6 * k), h = Math.max(18, 5 * k);
+    if (!zp) {
+      { const [x, y] = P(POND.x, POND.z); g.fillStyle = '#7fb3d0'; g.beginPath(); g.arc(x, y, POND.r * k, 0, 7); g.fill(); }
+      g.textAlign = 'left'; for (let l = 1; l <= 6; l++) { const [, y] = P(0, streetZ(l)); const t = PLACES[l - 1].e + ' ' + PLACES[l - 1].n + ' ›'; g.font = font(22, 700); const tw = g.measureText(t).width + 18; g.fillStyle = PLACES[l - 1].sign; g.fillRect(8, y - 16, tw, 32); g.fillStyle = '#2b2a3a'; g.fillText(t, 17, y + 7); }
+      g.textAlign = 'center';
+      { const [x, y] = P(MOM.x, MOM.z); g.fillStyle = '#c9946c'; g.fillRect(x - 5 * k, y - 4 * k, 10 * k, 8 * k); g.fillStyle = '#2b2a3a'; g.font = font(20, 700); g.fillText('엄마들 사랑방', x, y - 4 * k - 8); }
+      { const [x, y] = P(GATE.x, GATE.z - 1); g.fillStyle = '#e2826b'; g.fillRect(x - 3 * k, y - 1 * k, 6 * k, 2 * k); g.fillStyle = '#2b2a3a'; g.font = font(20); g.fillText('아기별 거리 가는 길', x, y - 12); }
+    } else {
+      g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,.92)'; g.fillRect(8, 8, 172, 40); g.fillStyle = '#2b2a3a'; g.font = font(22, 700); g.fillText('‹ 마을 전체 지도', 18, 36);
+      g.textAlign = 'center'; const [, sy] = P(0, streetZ(zp)); const t = PLACES[zp - 1].e + ' ' + PLACES[zp - 1].n; g.font = font(28, 700); const tw = g.measureText(t).width + 26; g.fillStyle = PLACES[zp - 1].sign; g.fillRect(W / 2 - tw / 2, sy - 20, tw, 40); g.fillStyle = '#2b2a3a'; g.fillText(t, W / 2, sy + 9);
+    }
+    // 집: 전체 지도에서는 우리 가족 집만 이름을 쓰고, 나머지는 작은 집 모양만. 장소를 누르면 모두 이름이 보여요
+    const shown = [...houses.values()].filter(r => !zp || inPlace(r)), mineFirst = shown.sort((a, b) => myHouses.has(a.data.id) - myHouses.has(b.data.id));
+    for (const r of mineFirst) {
+      const [x, y] = P(r.pos.x, r.pos.z), mine = myHouses.has(r.data.id), w = Math.max(zp ? 30 : 12, 6 * k), h = Math.max(zp ? 24 : 10, 5 * k);
       g.fillStyle = mine ? '#f0c75a' : (STYLES[r.data.style] || STYLES.mushroom).roof; g.fillRect(x - w / 2, y - h / 2, w, h);
-      g.fillStyle = '#efe6d6'; g.fillRect(x - 5.7 * k, y + 2.5 * k, 11.4 * k, 7 * k * .12);
-      g.fillStyle = '#2b2a3a'; g.font = font(mine ? 26 : 20, mine ? 700 : 400); g.fillText((mine ? '★ ' : '') + r.data.nick + '네', x, y + h / 2 + 22);
+      if (mine) { g.strokeStyle = '#2b2a3a'; g.lineWidth = 3; g.strokeRect(x - w / 2, y - h / 2, w, h); }
+      if (zp || mine) { const t = (mine ? '★ ' : '') + r.data.nick + '네', up = zp && r.data.slot % 2 === 1, ly = up ? y - h / 2 - 32 : y + h / 2 + 4; g.font = font(zp ? 21 : 22, mine ? 700 : 400); const tw = g.measureText(t).width + 12; g.fillStyle = mine ? 'rgba(255,243,200,.95)' : 'rgba(255,255,255,.88)'; g.fillRect(x - tw / 2, ly, tw, 28); g.fillStyle = '#2b2a3a'; g.fillText(t, x, ly + 22); }
     }
   }
   // 나
@@ -2047,7 +2352,9 @@ $('mapC').addEventListener('click', e => {
     const x = PLAZA.x + (cx - mapTf.cx) / mapTf.k, z = PLAZA.z + (cy - mapTf.cy) / mapTf.k, f = freeNear(x, z); if (!f) return;
     resetMove(); me.g.position.set(f[0], 0, f[1]); camSnap = true; closeSheets(); pushMe(true); return;
   }
+  if (mapTf.place && cx < 190 && cy < 56) { mapPlace = 0; drawMap(); return; }
   const x = (cx - c.width / 2) / mapTf.k, z = mapTf.oz + (cy - mapTf.top) / mapTf.k;
+  if (!mapTf.place && cx < 230) { for (let l = 1; l <= 6; l++) if (Math.abs(z - streetZ(l)) < 5) { mapPlace = l; drawMap(); return; } }
   const near = [...houses.values()].map(r => ({ r, d: Math.hypot(r.pos.x - x, r.pos.z + 3 - z) })).sort((a, b) => a.d - b.d)[0];
   closeSheets();
   if (near && near.d < 8) { goHouse(near.r, `${near.r.data.nick}네 마당 앞이에요`); return; }
@@ -2104,7 +2411,7 @@ function joinChannel(name) {
       seen.add(k); let v = peers.get(k);
       const fam = s.h && myHouses.has(s.h);
       if (!v || v.k !== s.k || v.name !== s.n) { if (v) dropPerson(v.p); const p = makePerson({ name: String(s.n || '이웃').slice(0, 12), look: s.k, belly: !!s.b, cls: fam ? 'fam' : '' }); p.g.position.set(s.x, 0, s.z); v = { p, k: s.k, name: s.n, es: s.es, ss: s.ss }; peers.set(k, v); }
-      v.u = typeof s.u === 'string' ? s.u : ''; v.tx = s.x; v.tz = s.z; v.tr = s.r; v.rm = s.rm || ''; v.sw = s.sw || ''; v.p.sitH = typeof s.st === 'number' ? Math.min(1.2, s.st) : 0; if (!!s.bk !== v.p.riding) setRiding(v.p, !!s.bk);
+      v.u = typeof s.u === 'string' ? s.u : ''; v.tx = s.x; v.tz = s.z; v.tr = s.r; v.rm = s.rm || ''; v.sw = s.sw || ''; v.p.sitH = typeof s.st === 'number' ? Math.min(40, Math.max(0, s.st)) : 0; if (!!s.bk !== v.p.riding) setRiding(v.p, !!s.bk);
       if (s.es !== v.es) { v.es = s.es; if (['wave', 'jump', 'heart', 'dance'].includes(s.e)) doEmote(v.p, s.e); }
       if (s.ss !== v.ss) { v.ss = s.ss; if (typeof s.s === 'string' && s.s) say(v.p, s.s.slice(0, 40)); }
     }
@@ -2217,6 +2524,109 @@ $('momForm').onsubmit = async e => {
   } catch (er) { $('momIn').value = body; toast(errText(er, '보내지 못했어요. 잠시 후 다시 해주세요')); }
 };
 
+/* ---------- 소원 분수 ---------- */
+function myMemberRec() { const r = mainRec(); return r && myHouses.has(r.data.id) ? r : null; }
+async function openWish() {
+  openSheet('sheetWish'); const r = myMemberRec(), box = $('wishList'); $('wishForm').hidden = !r;
+  if (!r) { box.innerHTML = '<p class="empty">우리 아기 집이 있거나 가족으로 초대받으면 소원을 빌 수 있어요</p>'; return; }
+  $('wishSub').textContent = `${r.data.nick}에게 바라는 소원을 빌어요. 우리 가족만 보고, 아기방 추억 극장에도 흘러나와요.`;
+  box.innerHTML = '<p class="empty">불러오는 중…</p>';
+  const { data } = await sb.from('bv_wishes').select('name,body,created_at,owner').eq('house_id', r.data.id).order('created_at', { ascending: false }).limit(30);
+  box.innerHTML = (data || []).length ? '' : '<p class="empty">첫 번째 소원을 빌어 보세요</p>';
+  (data || []).reverse().forEach(w => chatRow(box, w.name, '✨ ' + w.body, w.owner === myUid, w.created_at)); box.scrollTop = box.scrollHeight;
+}
+$('wishForm').onsubmit = async e => {
+  e.preventDefault(); const r = myMemberRec(); const body = clean($('wishIn').value.trim()).slice(0, 60); if (!body || !r) return; $('wishIn').value = '';
+  const name = (myHouses.get(r.data.id) || {}).name || myName;
+  try {
+    const { error } = await sb.from('bv_wishes').insert({ house_id: r.data.id, name, body }); if (error) throw error;
+    chatRow($('wishList'), name, '✨ ' + body, true, Date.now()); coinToss(); toast('별 동전이 퐁당! 소원이 아기방 추억 극장에도 담겼어요', 3200);
+  } catch (er) { $('wishIn').value = body; toast(errText(er, '소원을 빌지 못했어요')); }
+};
+function coinToss() {
+  const p = me.g.position, c = mesh(new THREE.CylinderGeometry(.18, .18, .05, 16), neonMat('#ffe14d')); scene.add(c);
+  const t0 = performance.now(), from = { x: p.x, z: p.z }, to = { x: PLAZA.x, z: PLAZA.z };
+  doEmote(me, 'jump');
+  const step = () => { const k = Math.min(1, (performance.now() - t0) / 900); c.position.set(from.x + (to.x - from.x) * k, 1.6 + Math.sin(k * Math.PI) * 3, from.z + (to.z - from.z) * k); c.rotation.x += .4; if (k < 1) requestAnimationFrame(step); else { scene.remove(c); hearts({ x: PLAZA.x, z: PLAZA.z }, 12); } };
+  step();
+}
+
+/* ---------- 아기 이름 투표소 ---------- */
+async function openNames() {
+  openSheet('sheetNames'); const r = myMemberRec(), box = $('nameList');
+  const mom = r && (myHouses.get(r.data.id) || {}).is_mom; $('nameForm').hidden = !mom;
+  if (!r) { box.innerHTML = '<p class="empty">우리 아기 집이 있거나 가족으로 초대받으면 투표할 수 있어요</p>'; return; }
+  $('namesSub').textContent = mom ? `${r.data.nick}의 이름 후보를 올리면 가족이 하트로 투표해요. 후보는 12개까지예요.` : `엄마가 올린 ${r.data.nick}의 이름 후보예요. 마음에 드는 이름에 하트를 눌러요.`;
+  box.innerHTML = '<p class="empty">불러오는 중…</p>';
+  const { data: names } = await sb.from('bv_names').select('id,name').eq('house_id', r.data.id).order('created_at');
+  const ids = (names || []).map(n => n.id); let votes = [];
+  if (ids.length) { const { data } = await sb.from('bv_name_votes').select('name_id,uid').in('name_id', ids); votes = data || []; }
+  const total = Math.max(1, ...ids.map(id => votes.filter(v => v.name_id === id).length));
+  box.innerHTML = ids.length ? '' : `<p class="empty">${mom ? '첫 이름 후보를 올려 보세요' : '아직 엄마가 올린 후보가 없어요'}</p>`;
+  (names || []).forEach(n => {
+    const cnt = votes.filter(v => v.name_id === n.id).length, mine = votes.some(v => v.name_id === n.id && v.uid === myUid);
+    const row = document.createElement('div'); row.className = 'v';
+    const nb = document.createElement('b'); nb.textContent = n.name; row.appendChild(nb);
+    const bar = document.createElement('span'); bar.className = 'bar'; const fill = document.createElement('i'); fill.style.width = Math.round(cnt / total * 100) + '%'; bar.appendChild(fill); row.appendChild(bar);
+    const hb = document.createElement('button'); hb.type = 'button'; hb.setAttribute('aria-pressed', mine); hb.textContent = `♥ ${cnt}`;
+    hb.onclick = async () => { hb.disabled = true; const q = mine ? sb.from('bv_name_votes').delete().eq('name_id', n.id).eq('uid', myUid) : sb.from('bv_name_votes').insert({ name_id: n.id }); const { error } = await q; if (error) toast('투표하지 못했어요'); else if (!mine) hearts(me.g.position, 5); openNames(); };
+    row.appendChild(hb);
+    if (mom) { const x = document.createElement('button'); x.type = 'button'; x.className = 'x2'; x.textContent = '빼기'; x.onclick = async () => { await sb.from('bv_names').delete().eq('id', n.id); openNames(); }; row.appendChild(x); }
+    box.appendChild(row);
+  });
+}
+$('nameForm').onsubmit = async e => {
+  e.preventDefault(); const r = myMemberRec(); const name = clean($('nameIn').value.trim()).slice(0, 10); if (!name || !r) return; $('nameIn').value = '';
+  const { error } = await sb.from('bv_names').insert({ house_id: r.data.id, name }); if (error) { toast(errText(error, '후보를 올리지 못했어요 (12개까지예요)')); return; } openNames();
+};
+
+/* ---------- 포토 부스: 화면과 따로 찍어서 네컷으로 붙여요 ---------- */
+let boothBusy = false, boothShot = null;
+function boothCapture(w, h) {
+  const fx = Math.sin(BOOTH.ry), fz = Math.cos(BOOTH.ry), ox = PLAZA.x + BOOTH.x, oz = PLAZA.z + BOOTH.z;
+  const cam = new THREE.PerspectiveCamera(42, w / h, .1, 400); cam.position.set(ox + fx * 4.4, 1.7, oz + fz * 4.4); cam.lookAt(ox - fx * .3, 1.15, oz - fz * .3);
+  const rt = new THREE.WebGLRenderTarget(w, h); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null);
+  const px = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(rt, 0, 0, w, h, px); rt.dispose();
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), img = g.createImageData(w, h);
+  for (let y = 0; y < h; y++) img.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+  g.putImageData(img, 0, 0); return c;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function boothShoot(mode) {
+  if (boothBusy) return; boothBusy = true; closeSheets(); resetMove();
+  const r = mainRec(), wk = r ? weekInfo(r.data.due).w : 0, fx = Math.sin(BOOTH.ry), fz = Math.cos(BOOTH.ry);
+  me.g.position.set(PLAZA.x + BOOTH.x + fx * .2, 0, PLAZA.z + BOOTH.z + fz * .2); me.g.rotation.y = BOOTH.ry; pushMe(true);
+  if (mode === 'week') boothBack(r ? `${wk}주 기념` : '아기별 거리');
+  const shots = [], poses = mode === 'week' ? ['heart'] : ['wave', 'heart', 'jump', 'dance'];
+  for (let i = 0; i < poses.length; i++) { toast(`${poses.length > 1 ? i + 1 + '/4 ' : ''}하나, 둘, 셋… 찰칵!`, 1200); await sleep(900); doEmote(me, poses[i]); await sleep(poses[i] === 'jump' ? 260 : 520); shots.push(boothCapture(mode === 'week' ? 800 : 600, mode === 'week' ? 600 : 800)); $('fade').classList.add('on'); await sleep(90); $('fade').classList.remove('on'); }
+  boothBack('');
+  const d = new Date(), date = `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`, out = document.createElement('canvas'), g = out.getContext('2d');
+  let cap;
+  if (mode === 'week') {
+    out.width = 1000; out.height = 860; g.fillStyle = '#fbf6ee'; g.fillRect(0, 0, 1000, 860); g.drawImage(shots[0], 50, 50, 900, 675);
+    g.fillStyle = '#5a3e4e'; g.textAlign = 'center'; g.font = '46px "Jua", sans-serif'; cap = r ? `${r.data.nick} ${wk}주 기념` : '아기별 거리 기념'; g.fillText(cap, 500, 790); g.font = '24px "Jua", sans-serif'; g.fillStyle = '#9a8a8a'; g.fillText(date + ' · 아기별 거리 사진관', 500, 830);
+  } else {
+    out.width = 1240; out.height = 1800; g.fillStyle = '#2b2350'; g.fillRect(0, 0, 1240, 1800);
+    shots.forEach((c, i) => g.drawImage(c, 40 + (i % 2) * 600, 40 + Math.floor(i / 2) * 800, 560, 746));
+    g.fillStyle = '#fff3c8'; g.textAlign = 'center'; g.font = '60px "Jua", sans-serif'; cap = r ? `${r.data.nick}네 가족 네컷` : '아기별 거리 네컷'; g.fillText('✨ ' + cap + ' ✨', 620, 1690); g.font = '30px "Jua", sans-serif'; g.fillStyle = '#ffc8e0'; g.fillText(date + ' · 아기별 거리 포토부스', 620, 1750);
+  }
+  const url = out.toDataURL('image/jpeg', .9); boothShot = { url, cap, canvas: out };
+  $('boothImg').src = url; $('boothSave').href = url; $('boothCap').textContent = cap; $('boothAlbum').hidden = !myMemberRec(); $('boothAlbum').disabled = false; $('boothAlbum').textContent = '아기방 앨범에 넣기';
+  $('boothView').hidden = false; boothBusy = false;
+}
+$('boothFour').onclick = () => boothShoot('four');
+$('boothWeek').onclick = () => boothShoot('week');
+$('boothClose').onclick = () => { $('boothView').hidden = true; };
+$('boothAlbum').onclick = async () => {
+  const r = myMemberRec(); if (!r || !boothShot) return; const b = $('boothAlbum'); b.disabled = true; b.textContent = '넣는 중…';
+  try {
+    const blob = await new Promise(ok => boothShot.canvas.toBlob(ok, 'image/jpeg', .88)), path = `${r.data.id}/album-${Date.now()}.jpg`;
+    const up = await sb.storage.from('bv-photos').upload(path, blob, { contentType: 'image/jpeg' }); if (up.error) throw up.error;
+    const { error } = await sb.from('bv_album').insert({ house_id: r.data.id, path, caption: boothShot.cap.slice(0, 40) }); if (error) { await sb.storage.from('bv-photos').remove([path]); throw error; }
+    b.textContent = '앨범에 넣었어요 ✓'; toast('아기방 추억 극장에서도 볼 수 있어요');
+  } catch (er) { b.disabled = false; b.textContent = '아기방 앨범에 넣기'; toast(errText(er, '넣지 못했어요')); }
+};
+
 /* ---------- 데이터 ---------- */
 async function loadMine() {
   myHouses.clear(); mainHouse = null;
@@ -2231,7 +2641,7 @@ async function loadMine() {
 }
 async function loadVillage() {
   if (!sb) return;
-  const { data, error } = await sb.from('bv_houses').select('id,nick,due,village,lane,slot,style,is_demo,closed,wall,floor').eq('village', village).order('lane').order('slot').limit(1000);
+  const { data, error } = await sb.from('bv_houses').select('id,nick,due,village,lane,slot,style,is_demo,closed,wall,floor,born_on').eq('village', village).order('lane').order('slot').limit(1000);
   if (error) { toast('마을을 불러오지 못했어요. 새로고침해 주세요'); return; }
   const ids = new Set(data.map(h => h.id));
   for (const id of [...houses.keys()]) if (!ids.has(id)) removeHouse(id);
@@ -2350,13 +2760,14 @@ function frame(now) {
     const cy = Math.cos(camYaw), sy = Math.sin(camYaw);
     let dx = ix * cy + iz * sy, dz = -ix * sy + iz * cy;
     const manual = Math.hypot(dx, dz) > .1;
-    if (manual) { stopWalk(); stopSwing(); standUp(); }
+    if (manual) { stopWalk(); stopSwing(); standUp(); if (me.ride) endRide(); }
     else if (walkTo) {
       dx = walkTo.x - me.g.position.x; dz = walkTo.z - me.g.position.z; const d = Math.hypot(dx, dz);
       if (d < .35) { stopWalk(); dx = dz = 0; }
       else { walkT += dt; if (d < walkBest - .25) { walkBest = d; walkT = 0; } if (walkT > .7) { stopWalk(); dx = dz = 0; } }
     }
-    const moving = !swinging && !me.seat && Math.hypot(dx, dz) > .1 && stepMove(me, dx, dz, me.riding ? 12 : 5.5, dt);
+    if (zone === 'plaza') plazaFunFrame(dt);
+    const moving = !swinging && !me.seat && !me.ride && Math.hypot(dx, dz) > .1 && stepMove(me, dx, dz, me.riding ? 12 : 5.5, dt);
     if (walkTo && !moving) stopWalk();
     animPerson(me, dt, moving);
     if (swinging) { swingT += dt; const a = Math.sin(swingT * 2.6) * .55; swinging.swing.rotation.x = a; me.g.position.x = swinging.pos.x + 3.1; me.g.position.z = swinging.pos.z + D / 2 + 3.6 + Math.sin(a) * 1.45; me.g.rotation.y = 0; }
@@ -2381,8 +2792,13 @@ function frame(now) {
     let hgt = street ? (3.4 * tilt) * far + 1.6 : (6 * tilt) * far + 1; hgt = hgt + (1.4 - hgt) * Math.min(1, up * 1.6);
     camPos.set(p.x + Math.sin(camYaw) * dist, hgt, p.z + Math.cos(camYaw) * dist);
     if (zone === 'plaza') { for (let t = 1; t > .25; t -= .08) { const cx = p.x + (camPos.x - p.x) * t, cz = p.z + (camPos.z - p.z) * t; if (streetWalkable(cx - PLAZA.x, cz - PLAZA.z) && (camPos.y > 5 || !plazaSolids.some(q => Math.abs(cx - q.x) < q.r + .5 && Math.abs(cz - q.z) < q.r + .5))) { camPos.x = cx; camPos.z = cz; break; } if (t <= .33) { camPos.x = p.x + (camPos.x - p.x) * .18; camPos.z = p.z + (camPos.z - p.z) * .18; camPos.y = Math.max(camPos.y, 11); } } }
+    let rideLook = null;
+    if (me.ride && zone === 'plaza') {
+      if (me.ride.type === 'wheel') { const yaw = camYaw; camPos.set(p.x + Math.sin(yaw) * 7.5, p.y + 2.6, p.z + Math.cos(yaw) * 7.5); rideLook = [p.x - Math.sin(yaw) * 10, p.y - 1.5, p.z - Math.cos(yaw) * 10]; }
+      else { const cx0 = PLAZA.x + CARO.x, cz0 = PLAZA.z + CARO.z, dx0 = p.x - cx0, dz0 = p.z - cz0, dl = Math.hypot(dx0, dz0) || 1; camPos.set(cx0 + dx0 / dl * (CARO.r + 8), 3.4, cz0 + dz0 / dl * (CARO.r + 8)); rideLook = [p.x, 1.5, p.z]; }
+    }
     if (camSnap) { camera.position.copy(camPos); camSnap = false; } else camera.position.lerp(camPos, .12);
-    if (zone === 'room') camLook.set(p.x * .6 + ROOM.x * .4, 2.2, p.z - 2.5); else camLook.set(p.x, (zone === 'plaza' ? 2.6 : 1) + (zone === 'room' || zone === 'shop' || zone === 'cafe' ? 0 : Math.max(0, .55 - camTilt) / 1.45 * 26), p.z); camera.lookAt(camLook);
+    if (zone === 'room') camLook.set(p.x * .6 + ROOM.x * .4, 2.2, p.z - 2.5); else camLook.set(p.x, (zone === 'plaza' ? 2.6 : 1) + (zone === 'room' || zone === 'shop' || zone === 'cafe' ? 0 : Math.max(0, .55 - camTilt) / 1.45 * 26), p.z); if (rideLook) camLook.set(...rideLook); camera.lookAt(camLook);
     sun.position.set(p.x - 12, 22, p.z + 10); sun.target.position.set(p.x, 0, p.z);
     if (zone === 'room') { cutWalls(); MEM.acc += dt; if (MEM.acc > ($('memView').hidden ? 1 / 15 : 1 / 30)) { memDraw(MEM.acc); MEM.acc = 0; } }
     if (zone === 'cafe') { cutWallsOf(CU.walls, CAFE); if (CU.npc) { animPerson(CU.npc, dt, false); placeLabel(CU.npc.el, CU.npc.g.position.x, 2.05, CU.npc.g.position.z); CU.chatT -= dt; if (CU.chatT < 0) { CU.chatT = 22 + Math.random() * 14; say(CU.npc, CAFE_LINES[Math.floor(Math.random() * CAFE_LINES.length)], 4200); } } }
