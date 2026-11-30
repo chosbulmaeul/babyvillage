@@ -229,3 +229,18 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 #flyHud .fbar{width:70%;height:5px;border-radius:9px;background:rgba(255,255,255,.45);overflow:hidden}
 #flyHud .fbar i{display:block;height:100%;width:0;background:#ffe14d}
 #flyHud button{pointer-events:auto;border:0;border-radius:999px;background:#fbf8f2;color:#2f4a8a;padding:7px 16px;font:inherit;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+#joinRole{margin:4px 0 10px}
+#joinRole button span{font-size:11px;color:#8a8494}
+#dadBox{margin-top:12px}
+#dadBox .ghost{width:100%;border:1.5px dashed var(--line);background:#fff;border-radius:14px;padding:10px;font:14px var(--font-body);cursor:pointer}
+#recOv{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:rgba(20,18,30,.6);padding:16px}
+#recOv .rb{width:min(420px,100%);background:#fbf8f2;border-radius:18px;padding:18px;font-family:"Jua","Gowun Dodum",sans-serif;color:#2b2a3a;display:flex;flex-direction:column;gap:10px;text-align:center}
+#recOv .rb b{font-size:18px}
+#recOv p{margin:0}
+#recOv .tip{font-size:13px;color:#6e6a7a;line-height:1.5}
+#recOv .fbar{height:6px;border-radius:9px;background:#e6dfd4;overflow:hidden}
+#recOv .fbar i{display:block;height:100%;width:0;background:#f0c75a}
+#recOv video{width:100%;border-radius:12px;background:#000}
+#recOv .rrow{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#recOv button,#recOv a{border:0;border-radius:999px;background:#ece5da;color:#2b2a3a;padding:9px 16px;font:inherit;font-size:14px;text-decoration:none;cursor:pointer}
+#recOv a.primary{background:#2f4a8a;color:#fff}
