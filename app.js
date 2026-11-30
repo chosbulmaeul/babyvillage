@@ -107,7 +107,7 @@ function buildVillage() {
   const arch = new THREE.Group();
   [-2.4, 2.4].forEach(x => mesh(new THREE.CylinderGeometry(.22, .26, 3.6, 8), M('#e7d9c2'), x, 1.8, 0, arch));
   const top = mesh(new THREE.TorusGeometry(2.4, .2, 8, 24, Math.PI), M('#e2826b'), 0, 3.6, 0, arch);
-  const sg = signMesh(['모두의 광장', '여기로 가요'], 2.6, 1.1, '#fbf3e6', '#5a3e4e'); sg.position.set(0, 3.1, .25); arch.add(sg);
+  const sg = signMesh(['아기별 거리', '여기로 가요'], 2.6, 1.1, '#fbf3e6', '#5a3e4e'); sg.position.set(0, 3.1, .25); arch.add(sg);
   arch.position.set(GATE.x, 0, GATE.z); scene.add(shadows(arch)); solids.push({ x: -2.4, z: GATE.z, r: .4 }, { x: 2.4, z: GATE.z, r: .4 });
   let i = 0;
   for (let l = 1; l <= 6; l++) for (let s = 0; s < 9; s++) for (const sd of [-1, 1]) tree(sd * (LOT0 + s * LOT + 7), rowZ(l) - 5 + ((s + l) % 2) * 1.5, .8 + (i % 3) * .15, TC[i++ % 4]);
@@ -131,133 +131,179 @@ for (let i = 0; i < 3; i++) { const d = new THREE.Group(); const b = mesh(new TH
 const butterflies = [];
 for (let i = 0; i < 14; i++) { const g = new THREE.Group(); const c = ['#e89aae', '#efcf78', '#b6a6e0', '#8fa6e0'][i % 4]; [-1, 1].forEach(s => { const w = mesh(new THREE.CircleGeometry(.14, 8), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }), .12 * s, 0, 0, g); w.userData.s = s; }); g.userData = { cx: (Math.random() - .5) * 120, cz: WZ0 + 20 + Math.random() * (WZ1 - WZ0 - 20), a: Math.random() * 6, r: 1.5 + Math.random() * 2 }; scene.add(g); butterflies.push(g); }
 
-/* ---------- 모두의 광장: 모든 마을 사람이 모이는 큰 광장. 높은 건물일수록 눈에 띄는 비싼 입점 자리 ---------- */
-const PLAZA = { x: -800, z: 0, r: 62 };
+/* ---------- 아기별 거리: 모든 마을 사람이 모이는 진짜 거리. 큰길과 가로길을 따라 가게가 늘어서고, 카페·공원·놀이터가 있어요 ---------- */
+const PLAZA = { x: -800, z: 0, r: 70 };
 const TIER_TEXT = {
-  premium: '광장 정면의 높은 건물이에요. 광장 어디서나 보이는 가장 눈에 띄는 자리라 입점비가 가장 높아요. 지금 입점 문의를 받고 있어요.',
-  standard: '광장을 둘러싼 가게 자리예요. 지나가는 가족들이 들러 구경하기 좋은 자리예요.',
-  kiosk: '산책길의 작은 가판대예요. 부담 없이 시작할 수 있는 자리예요.'
+  premium: '거리 모퉁이의 높은 건물이에요. 거리 어디서나 보이는 가장 눈에 띄는 자리라 입점비가 가장 높아요. 지금 입점 문의를 받고 있어요.',
+  standard: '거리를 따라 늘어선 가게 자리예요. 지나가는 가족들이 들러 구경하기 좋아요.',
+  place: '',
+  vacant: '비어 있는 가게예요. 작은 가게부터 시작하고 싶은 분의 입점 문의를 받고 있어요.'
 };
-const SHOPS = [
-  { n: '아기옷 브랜드관', tier: 'premium', a: -112, c: '#e8a7b6', h: 24, t: '배냇저고리, 우주복, 첫 신발까지. 마음에 드는 옷을 골라 가족 아기에게 선물할 수 있게 준비하고 있어요.' },
-  { n: '육아용품 플래그십', tier: 'premium', a: -68, c: '#8fa6dc', h: 22, t: '유모차, 카시트, 젖병. 가족이 함께 출산 준비물을 고를 수 있는 곳이 될 거예요.' },
-  { n: '유아 가구 쇼룸', tier: 'premium', a: -148, c: '#c9946c', h: 19, t: '아기 침대, 범퍼 침대, 수납장. 고른 가구를 우리 아기 집 안에 바로 놓아 볼 수 있게 할 거예요.' },
-  { n: '산후조리원 홍보관', tier: 'premium', a: -32, c: '#a9a0d8', h: 18, t: '산후조리원과 산부인과를 둘러보고 상담을 예약할 수 있는 곳이 될 거예요.' },
-  { n: '장난감 가게', tier: 'standard', a: -178, c: '#8cc4af', t: '딸랑이, 모빌, 첫 그림책. 아기 방에 바로 놓아 줄 수 있는 선물을 준비하고 있어요.' },
-  { n: '사진관', tier: 'standard', a: 168, c: '#b3a0e0', t: '만삭 사진, 50일·백일 촬영. 찍은 사진은 아기 방 액자에 걸 수 있게 할 거예요.' },
-  { n: '그림책 서점', tier: 'standard', a: 148, c: '#e8c26e', t: '태교 동화와 첫 그림책을 고르는 곳이에요.' },
-  { n: '돌잔치 홀', tier: 'standard', a: 128, c: '#ec9fb6', t: '백일·돌잔치를 준비하는 가족을 위한 자리예요.' },
-  { n: '카페', tier: 'standard', a: -2, c: '#c9946c', t: '엄마들이 쉬어 가는 곳. 같은 달 엄마들과 이야기 나누는 공간을 준비하고 있어요.' },
-  { n: '키즈 헤어', tier: 'standard', a: 12, c: '#7cc2a8', t: '첫 이발 기념 촬영까지 해 주는 아기 미용실 자리예요.' },
-  { n: '수유·이유식', tier: 'standard', a: 32, c: '#e8907c', t: '수유용품과 이유식 재료를 파는 가게 자리예요.' },
-  { n: '안내소', tier: 'standard', a: 52, c: '#8fa6dc', t: '아기별 광장 안내소예요. 제휴·입점 문의를 받고 있어요.' },
-  { n: '꽃집', tier: 'kiosk', p: [-11, 40], c: '#ec9fb6' }, { n: '풍선 가게', tier: 'kiosk', p: [11, 40], c: '#86a0de' },
-  { n: '아이스크림', tier: 'kiosk', p: [-11, 30], c: '#f0c75a' }, { n: '솜사탕', tier: 'kiosk', p: [11, 30], c: '#e8a7b6' },
-  { n: '기념품', tier: 'kiosk', p: [-11, 20], c: '#8cc4af' }, { n: '포토존', tier: 'kiosk', p: [11, 20], c: '#b3a0e0' }
+// [길, 쪽, 위치, 이름, 등급, 색, 설명, 높이]  main=남북 큰길(x쪽 ±1, z위치), cross=동서 가로길(z쪽 ±1, x위치)
+const LOTS = [
+  ['main', -1, -14, '아기옷 브랜드관', 'premium', '#e8a7b6', '배냇저고리, 우주복, 첫 신발까지. 마음에 드는 옷을 골라 가족 아기에게 선물할 수 있게 준비하고 있어요.', 24],
+  ['main', -1, -26, '그림책 도서관', 'place', '#8fa6dc', '태교 동화와 첫 그림책이 가득한 조용한 도서관이에요. 창가 자리에서 쉬어 가세요.'],
+  ['main', -1, -38, '장난감 가게', 'standard', '#8cc4af', '딸랑이, 모빌, 첫 그림책. 아기 방에 바로 놓아 줄 수 있는 선물을 준비하고 있어요.'],
+  ['main', -1, -50, '빈 가게', 'vacant', '#d8cbb8'],
+  ['main', -1, -62, '사진관', 'standard', '#b3a0e0', '만삭 사진, 50일·백일 촬영. 찍은 사진은 아기 방 액자에 걸 수 있게 할 거예요.'],
+  ['main', -1, 14, '카페 별빛', 'place', '#c9946c', '가족들과 만나 쉬어 가는 동네 카페예요. 옆 테라스에 앉아 이야기 나눠 보세요.'],
+  ['main', -1, 26, '구름빵 베이커리', 'place', '#e8c26e', '갓 구운 구름빵 냄새가 나는 빵집이에요.'],
+  ['main', -1, 38, '꽃집 봄', 'place', '#ec9fb6', '아기 방에 놓을 꽃다발을 고르는 곳이에요.'],
+  ['main', -1, 50, '키즈 헤어', 'standard', '#7cc2a8', '첫 이발 기념 촬영까지 해 주는 아기 미용실 자리예요.'],
+  ['main', -1, 62, '빈 가게', 'vacant', '#d8cbb8'],
+  ['main', 1, 14, '육아용품 플래그십', 'premium', '#8fa6dc', '유모차, 카시트, 젖병. 가족이 함께 출산 준비물을 고를 수 있는 곳이 될 거예요.', 22],
+  ['main', 1, 26, '아이스크림 가게', 'place', '#f0b8c8', '산책하다 들르는 아이스크림 가게예요.'],
+  ['main', 1, 38, '돌잔치 홀', 'standard', '#ec9fb6', '백일·돌잔치를 준비하는 가족을 위한 자리예요.'],
+  ['main', 1, 50, '빈 가게', 'vacant', '#d8cbb8'],
+  ['main', 1, 62, '수유·이유식', 'standard', '#e8907c', '수유용품과 이유식 재료를 파는 가게 자리예요.'],
+  ['cross', -1, -26, '키즈카페 뭉게', 'place', '#a9c9e8', '아이들이 뛰어노는 실내 놀이터예요. 백일 지나면 놀러 와요.'],
+  ['cross', -1, -38, '유아 가구 쇼룸', 'premium', '#c9946c', '아기 침대, 범퍼 침대, 수납장. 고른 가구를 우리 아기 집 안에 놓아 볼 수 있게 할 거예요.', 19],
+  ['cross', -1, -50, '빈 가게', 'vacant', '#d8cbb8'],
+  ['cross', -1, -62, '거리 안내소', 'place', '#8fa6dc', '아기별 거리 안내소예요. 제휴·입점 문의를 받고 있어요.'],
+  ['cross', 1, -38, '문구·선물', 'standard', '#f0c75a', '축하 카드와 작은 선물을 파는 가게 자리예요.'],
+  ['cross', 1, -50, '빈 가게', 'vacant', '#d8cbb8'],
+  ['cross', 1, -62, '빈 가게', 'vacant', '#d8cbb8'],
+  ['cross', 1, 26, '산후조리원 홍보관', 'premium', '#a9a0d8', '산후조리원과 산부인과를 둘러보고 상담을 예약할 수 있는 곳이 될 거예요.', 18],
+  ['cross', 1, 38, '동네 약국', 'place', '#7cc2a8', '임산부 영양제와 아기 상비약을 챙기는 약국이에요.'],
+  ['cross', 1, 50, '반찬가게', 'place', '#e8c26e', '엄마 밥 걱정 덜어 주는 반찬가게예요.'],
+  ['cross', 1, 62, '빈 가게', 'vacant', '#d8cbb8']
 ];
 const plazaSolids = [], shopDoors = [], plazaSeats = [], plazaMarks = [];
 let plazaGroup = null;
-function windowTex(col) {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d');
-  g.fillStyle = col; g.fillRect(0, 0, 128, 256);
-  for (let y = 10; y < 250; y += 26) for (let x = 10; x < 120; x += 28) { g.fillStyle = Math.random() < .55 ? 'rgba(255,226,160,.95)' : 'rgba(40,50,80,.55)'; g.fillRect(x, y, 18, 16); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+const TERRACE = { x0: -32, x1: -20, z0: 8.3, z1: 19 };
+function streetWalkable(lx, lz) {
+  if (Math.abs(lx) > 69.5 || Math.abs(lz) > 69.5) return false;
+  if (Math.abs(lx) < 8 || Math.abs(lz) < 8) return true;
+  if (lx > 8 && lz < -8) return true;                                       // 공원
+  if (lx > TERRACE.x0 && lx < TERRACE.x1 && lz > TERRACE.z0 - .5 && lz < TERRACE.z1) return true;   // 카페 테라스
+  return false;
 }
-(function buildPlaza() {
+const winTexCache = {};
+function facadeTex(col) {
+  if (winTexCache[col]) return winTexCache[col];
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = col; g.fillRect(0, 0, 128, 128);
+  for (let y = 14; y < 120; y += 56) for (let x = 12; x < 120; x += 40) { g.fillStyle = '#efe6d6'; g.fillRect(x - 3, y - 3, 30, 38); g.fillStyle = Math.random() < .6 ? '#f6dc9e' : '#6f7f9a'; g.fillRect(x, y, 24, 32); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; winTexCache[col] = t; return t;
+}
+(function buildStreet() {
   const g = new THREE.Group(); g.position.set(PLAZA.x, 0, PLAZA.z); scene.add(g); plazaGroup = g;
-  const R = PLAZA.r;
-  mesh(new THREE.CylinderGeometry(R + 26, R + 26, 2, 64), M('#78a862'), 0, -1, 0, g).receiveShadow = true;
-  mesh(new THREE.CylinderGeometry(R, R, .06, 96), M('#d6c6a8'), 0, .03, 0, g).receiveShadow = true;
-  // 바닥 무늬: 동심원 + 방사선 + 중앙 모자이크
-  for (let r = 10; r < R; r += 9) { const ring = mesh(new THREE.TorusGeometry(r, .12, 4, 96), M('#c3ad88'), 0, .07, 0, g); ring.rotation.x = Math.PI / 2; }
-  for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, l = mesh(new THREE.BoxGeometry(.22, .02, R - 14), M('#c3ad88'), Math.cos(a) * (R / 2 + 7), .07, Math.sin(a) * (R / 2 + 7), g); l.rotation.y = -a + Math.PI / 2; }
-  ['#e8a7b6', '#f0d58a', '#a9c9e8', '#b9e0c8'].forEach((c, i) => mesh(new THREE.CylinderGeometry(16 - i * 2.2, 16 - i * 2.2, .02, 64), M(c), 0, .065 + i * .004, 0, g));
-  // 정문 큰길 (남쪽)
-  mesh(new THREE.BoxGeometry(12, .02, R - 16), M('#cdb894'), 0, .075, 16 + (R - 16) / 2, g);
-  // 중앙 기념탑: 3단 분수 + 높은 별 첨탑
-  mesh(new THREE.CylinderGeometry(9, 9.4, .9, 48), M('#ece2cf'), 0, .45, 0, g);
-  mesh(new THREE.CylinderGeometry(8.4, 8.4, .1, 48), S('#5fa6c9', { roughness: .15, metalness: .1 }), 0, .86, 0, g);
-  mesh(new THREE.CylinderGeometry(4, 4.4, 1.4, 32), M('#ece2cf'), 0, 1.4, 0, g);
-  mesh(new THREE.CylinderGeometry(3.5, 3.5, .1, 32), S('#5fa6c9', { roughness: .15 }), 0, 2.12, 0, g);
-  mesh(new THREE.CylinderGeometry(.9, 1.4, 12, 12), M('#f3ebdd'), 0, 8, 0, g);
-  [4, 8, 12].forEach(y => { const r = mesh(new THREE.TorusGeometry(1.2 - y * .03, .12, 8, 24), S('#e2b84a', { metalness: .4, roughness: .4 }), 0, y, 0, g); r.rotation.x = Math.PI / 2; });
-  const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? .8 : 2, a = i / 10 * Math.PI * 2 - Math.PI / 2; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
-  const st = mesh(new THREE.ExtrudeGeometry(sh, { depth: .5, bevelEnabled: true, bevelSize: .1, bevelThickness: .1 }), S('#f0c75a', { emissive: '#d99a20', emissiveIntensity: .6, metalness: .3 }), 0, 15.5, -.25, g); st.rotation.z = Math.PI; g.userData.star = st;
-  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; const j = mesh(new THREE.CylinderGeometry(.08, .2, 2.2, 6), S('#cfe8f4', { transparent: true, opacity: .7 }), Math.cos(a) * 6, 1.9, Math.sin(a) * 6, g); g.userData.jets = (g.userData.jets || []).concat(j); }
-  plazaSolids.push({ x: PLAZA.x, z: PLAZA.z, r: 9.6 });
-  plazaMarks.push({ n: '별 분수', x: 0, z: 0 });
-  // 가로등과 깃발 (큰길 양쪽, 원형 둘레)
-  const lamp = (x, z) => { mesh(new THREE.CylinderGeometry(.08, .12, 4.2, 8), M('#4a4450'), x, 2.1, z, g); mesh(new THREE.SphereGeometry(.32, 12, 10), S('#fff0c8', { emissive: '#f6c770', emissiveIntensity: 1 }), x, 4.35, z, g); };
-  for (let z = 22; z < R - 4; z += 8) { lamp(-7, z); lamp(7, z); }
-  for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; if (Math.abs(a - Math.PI / 2) < .2) continue; lamp(Math.cos(a) * 24, Math.sin(a) * 24); }
-  const flagC = ['#e8a7b6', '#86a0de', '#f0c75a', '#8cc4af', '#b3a0e0'];
-  for (let k = 0; k < 10; k++) { const z = 24 + k * 3.6, x = k % 2 ? 8.6 : -8.6; mesh(new THREE.CylinderGeometry(.05, .05, 6, 6), M('#e7d9c2'), x, 3, z, g); const f = mesh(new THREE.PlaneGeometry(1.2, 2), new THREE.MeshStandardMaterial({ color: flagC[k % 5], side: THREE.DoubleSide, roughness: .9 }), x + (x > 0 ? -.6 : .6), 4.7, z, g); f.rotation.y = Math.PI / 2; }
-  // 건물
-  const winTex = {};
-  SHOPS.forEach(s => {
-    let x, z, ry;
-    if (s.tier === 'kiosk') { [x, z] = s.p; ry = x < 0 ? Math.PI / 2 : -Math.PI / 2; }
-    else { const a = s.a * Math.PI / 180, r = s.tier === 'premium' ? R - 12 : R - 9; x = Math.cos(a) * r; z = Math.sin(a) * r; ry = Math.atan2(-x, -z); }
-    const b = new THREE.Group(); b.position.set(x, 0, z); b.rotation.y = ry; g.add(b);
-    let W, Dp, H, signY;
-    if (s.tier === 'premium') {
-      W = 12; Dp = 10; H = s.h; signY = H + 2.4;
-      if (!winTex[s.c]) winTex[s.c] = windowTex('#5a6a8a');
-      const wm = new THREE.MeshStandardMaterial({ map: winTex[s.c], roughness: .35, metalness: .3 }); wm.map.repeat.set(2, H / 6);
-      mesh(new THREE.BoxGeometry(W, H * .55, Dp), wm, 0, H * .275, 0, b);
-      mesh(new THREE.BoxGeometry(W * .78, H * .3, Dp * .8), wm, 0, H * .55 + H * .15, 0, b);
-      mesh(new THREE.BoxGeometry(W * .5, H * .15, Dp * .6), wm, 0, H * .85 + H * .075, 0, b);
-      [H * .55, H * .85, H].forEach((y, i) => mesh(new THREE.BoxGeometry(W * [1.04, .82, .54][i], .35, Dp * [1.04, .84, .64][i]), S(s.c, { emissive: s.c, emissiveIntensity: .35 }), 0, y, 0, b));
-      mesh(new THREE.BoxGeometry(W * .9, 4, .4), S(s.c), 0, 2, Dp / 2 + .2, b);
-      mesh(new THREE.BoxGeometry(3, 3.2, .1), S('#2b2a33', { metalness: .4, roughness: .3 }), 0, 1.6, Dp / 2 + .42, b);
-      const sg = signMesh([s.n, '프리미엄 자리 · 입점 문의'], 9, 2.6, '#2b2a3a', '#f6efe4'); sg.position.set(0, signY, .2); b.add(sg);
-      const frame = mesh(new THREE.BoxGeometry(9.4, 3, .25), S(s.c, { emissive: s.c, emissiveIntensity: .8 }), 0, signY, 0, b);
-      const sg2 = signMesh([s.n], 8, 1.4, s.c, '#2b2a3a'); sg2.position.set(0, 5, Dp / 2 + .45); b.add(sg2);
-    } else if (s.tier === 'standard') {
-      W = 9; Dp = 7; H = 7 + (Math.abs(s.a) % 3);
-      mesh(new THREE.BoxGeometry(W, H, Dp), M('#efe5d5'), 0, H / 2, 0, b);
-      const roof = mesh(new THREE.ConeGeometry(6.6, 3, 4), M(s.c), 0, H + 1.5, 0, b); roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, .8);
-      for (let k = 0; k < 9; k++) { const aw = mesh(new THREE.BoxGeometry(1, .14, 1.6), M(k % 2 ? '#f6efe4' : s.c), -4 + k, 3.4, Dp / 2 + .6, b); aw.rotation.x = .35; }
-      mesh(new THREE.BoxGeometry(1.8, 2.8, .1), M('#8a6044'), 0, 1.4, Dp / 2 + .04, b);
-      [-2.8, 2.8].forEach(wx => mesh(new THREE.PlaneGeometry(2, 1.8), S('#f6d896', { emissive: '#d9a65a', emissiveIntensity: .4 }), wx, 1.9, Dp / 2 + .02, b));
-      [H * .62].forEach(y => [-2.6, 0, 2.6].forEach(wx => mesh(new THREE.PlaneGeometry(1.4, 1.4), S('#f6d896', { emissive: '#d9a65a', emissiveIntensity: .3 }), wx, y, Dp / 2 + .02, b)));
-      const sg = signMesh([s.n, s.n === '안내소' ? '입점 문의' : '입점 준비중'], 5, 1.5); sg.position.set(0, 4.6, Dp / 2 + .05); b.add(sg);
-    } else {
-      W = 3; Dp = 2.4;
-      mesh(new THREE.BoxGeometry(W, 1.1, Dp), M('#efe5d5'), 0, .55, 0, b);
-      [-1.3, 1.3].forEach(px => mesh(new THREE.CylinderGeometry(.06, .06, 2.6, 6), M('#e7d9c2'), px, 1.6, Dp / 2 - .1, b));
-      for (let k = 0; k < 4; k++) { const aw = mesh(new THREE.BoxGeometry(.8, .1, 2.8), M(k % 2 ? '#f6efe4' : s.c), -1.2 + k * .8, 2.9, .1, b); aw.rotation.x = .12; }
-      const sg = signMesh([s.n], 2.6, .7); sg.position.set(0, 2.4, Dp / 2 + .2); b.add(sg);
-    }
-    shadows(b);
-    const fwd = { x: Math.sin(ry), z: Math.cos(ry) };
-    const rr = Math.max(W, Dp) / 2 + .3;
-    plazaSolids.push({ x: PLAZA.x + x, z: PLAZA.z + z, r: rr });
-    shopDoors.push({ shop: s, x: PLAZA.x + x + fwd.x * (Dp / 2 + 1.6), z: PLAZA.z + z + fwd.z * (Dp / 2 + 1.6) });
-    plazaMarks.push({ n: s.n, x, z, tier: s.tier });
-  });
-  // 벤치 (분수 둘레)
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * Math.PI * 2 + Math.PI / 8; if (Math.abs(a - Math.PI / 2) < .3) continue;
-    const r = 13, x = Math.cos(a) * r, z = Math.sin(a) * r, ry = Math.atan2(-x, -z);
-    bench(x, z, ry, g); plazaSolids.push({ x: PLAZA.x + x, z: PLAZA.z + z, r: .7 });
-    [-.45, .45].forEach(o => plazaSeats.push({ x: PLAZA.x + x + Math.cos(ry) * o + Math.sin(ry) * .05, z: PLAZA.z + z - Math.sin(ry) * o + Math.cos(ry) * .05, ry, h: .55 }));
+  const L = PLAZA.r;
+  mesh(new THREE.BoxGeometry(L * 2 + 40, 2, L * 2 + 40), M('#78a862'), 0, -1, 0, g).receiveShadow = true;
+  // 블록 안쪽(건물 뒤)은 낮은 지붕들로 채워 빈 땅이 안 보이게
+  [[-1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => mesh(new THREE.BoxGeometry(L - 20, 4, L - 20), M('#cbbfae'), sx * (L / 2 + 10), 2, sz * (L / 2 + 10), g));
+  // 길: 벽돌 길 + 보도
+  const brick = M('#c9b292'), walk = M('#e2d6c2');
+  [[0, 0, 8, L * 2], [0, 0, L * 2, 8]].forEach(([x, z, w, d]) => mesh(new THREE.BoxGeometry(w, .06, d), brick, x, .03, z, g).receiveShadow = true);
+  [[-6.15, 0, 4.3, L * 2], [6.15, 0, 4.3, L * 2], [0, -6.15, L * 2, 4.3], [0, 6.15, L * 2, 4.3]].forEach(([x, z, w, d]) => mesh(new THREE.BoxGeometry(w, .1, d), walk, x, .05, z, g).receiveShadow = true);
+  for (let k = -L + 4; k < L; k += 3) { if (Math.abs(k) < 9) continue; mesh(new THREE.BoxGeometry(5, .02, .12), M('#b89f7e'), 0, .07, k, g); mesh(new THREE.BoxGeometry(.12, .02, 5), M('#b89f7e'), k, .07, 0, g); }
+  // 가운데 작은 분수 광장
+  mesh(new THREE.CylinderGeometry(7.5, 7.5, .08, 40), M('#e8dcc6'), 0, .08, 0, g);
+  mesh(new THREE.CylinderGeometry(3.6, 3.8, .7, 32), M('#ece2cf'), 0, .35, 0, g);
+  mesh(new THREE.CylinderGeometry(3.2, 3.2, .1, 32), S('#5fa6c9', { roughness: .15 }), 0, .66, 0, g);
+  mesh(new THREE.CylinderGeometry(.35, .55, 4.4, 10), M('#f3ebdd'), 0, 2.6, 0, g);
+  const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? .45 : 1.1, a = i / 10 * Math.PI * 2 - Math.PI / 2; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+  const st = mesh(new THREE.ExtrudeGeometry(sh, { depth: .3, bevelEnabled: true, bevelSize: .06, bevelThickness: .06 }), S('#f0c75a', { emissive: '#d99a20', emissiveIntensity: .5 }), 0, 5.6, -.15, g); st.rotation.z = Math.PI; g.userData.star = st;
+  g.userData.jets = []; for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; g.userData.jets.push(mesh(new THREE.CylinderGeometry(.06, .16, 1.6, 6), S('#cfe8f4', { transparent: true, opacity: .7 }), Math.cos(a) * 2.2, 1.4, Math.sin(a) * 2.2, g)); }
+  plazaSolids.push({ x: PLAZA.x, z: PLAZA.z, r: 4 }); plazaMarks.push({ n: '별 분수', x: 0, z: 0, kind: 'fountain' });
+  // 가로등 · 가로수 · 벤치
+  const lamp = (x, z) => { mesh(new THREE.CylinderGeometry(.07, .1, 3.8, 8), M('#4a4450'), x, 1.9, z, g); mesh(new THREE.SphereGeometry(.28, 12, 10), S('#fff0c8', { emissive: '#f6c770', emissiveIntensity: 1 }), x, 3.95, z, g); plazaSolids.push({ x: PLAZA.x + x, z: PLAZA.z + z, r: .3 }); };
+  const planterTree = (x, z, i) => { mesh(new THREE.BoxGeometry(1.4, .4, 1.4), M('#b8a58a'), x, .2, z, g); tree(x, z, .85, TC[i % 4], g, false); plazaSolids.push({ x: PLAZA.x + x, z: PLAZA.z + z, r: .85 }); };
+  let i = 0;
+  for (let k = -64; k <= 64; k += 12) {
+    if (Math.abs(k) < 10) continue;
+    [-1, 1].forEach(s => { lamp(s * 7.4, k); lamp(k, s * 7.4); planterTree(s * 6.6, k + 6 * (k > 0 ? -1 : 1), i++); if (!(s > 0 && k < 0)) planterTree(k + 6 * (k > 0 ? -1 : 1), s * 6.6, i++); });
   }
-  // 바깥 나무와 꽃
-  for (let k = 0; k < 36; k++) { const a = k / 36 * Math.PI * 2; if (Math.abs(a - Math.PI / 2) < .15) continue; tree(Math.cos(a) * (R + 3), Math.sin(a) * (R + 3), 1.2, TC[k % 4], g, false); }
-  for (let k = 0; k < 160; k++) { const a = Math.random() * Math.PI * 2, r = 17 + Math.random() * 2; mesh(new THREE.SphereGeometry(.16, 6, 4), S(['#e89aae', '#efcf78', '#b6a6e0', '#f6efe4'][k % 4]), Math.cos(a) * r, .16, Math.sin(a) * r, g); }
-  // 떠 있는 풍선들
-  g.userData.balloons = [];
-  for (let k = 0; k < 14; k++) { const b = mesh(new THREE.SphereGeometry(.6, 14, 12), S(flagC[k % 5], { roughness: .3 }), (Math.random() - .5) * 60, 9 + Math.random() * 8, (Math.random() - .5) * 60, g); b.scale.set(1, 1.2, 1); g.userData.balloons.push(b); }
-  // 남쪽 정문
-  const arch = new THREE.Group();
-  [-6, 6].forEach(x => mesh(new THREE.BoxGeometry(1.2, 9, 1.2), M('#ece2cf'), x, 4.5, 0, arch));
-  mesh(new THREE.BoxGeometry(14, 1.6, 1.4), M('#e2826b'), 0, 9.3, 0, arch);
-  const sg = signMesh(['아기별 광장', '모든 마을 사람이 모여요'], 8, 1.4, '#fbf3e6', '#5a3e4e'); sg.position.set(0, 9.3, -.72); sg.rotation.y = Math.PI; arch.add(sg);
-  arch.position.set(0, 0, R - 3); g.add(shadows(arch));
-  plazaSolids.push({ x: PLAZA.x - 6, z: PLAZA.z + R - 3, r: .9 }, { x: PLAZA.x + 6, z: PLAZA.z + R - 3, r: .9 });
+  const sideBench = (x, z, ry) => { bench(x, z, ry, g); plazaSolids.push({ x: PLAZA.x + x, z: PLAZA.z + z, r: .6 }); [-.45, .45].forEach(o => plazaSeats.push({ x: PLAZA.x + x + Math.cos(ry) * o + Math.sin(ry) * .05, z: PLAZA.z + z - Math.sin(ry) * o + Math.cos(ry) * .05, ry, h: .55 })); };
+  [[-6.6, 20, Math.PI / 2], [6.6, -32, -Math.PI / 2], [-6.6, -44, Math.PI / 2], [20, 6.6, Math.PI], [-44, -6.6, 0], [6.6, 44, -Math.PI / 2]].forEach(([x, z, ry]) => sideBench(x, z, ry));
+  [[5.5, 5.5], [-5.5, 5.5], [5.5, -5.5], [-5.5, -5.5]].forEach(([x, z]) => sideBench(x, z, Math.atan2(-x, -z)));
+  // 큰길 위 줄전구
+  const bulbC = ['#ffe3a0', '#ffc8d0', '#c8e0ff', '#d8ffd0'];
+  for (let k = -60; k <= 60; k += 12) { if (Math.abs(k) < 10) continue; for (let t = 0; t <= 12; t++) { const x = -7.4 + t * 14.8 / 12, y = 5.2 - Math.sin(t / 12 * Math.PI) * 1.1; mesh(new THREE.SphereGeometry(.09, 6, 4), new THREE.MeshBasicMaterial({ color: bulbC[t % 4], toneMapped: false }), x, y, k, g); } }
+  // 건물
+  LOTS.forEach(([street, sd, c, name, tier, col, text, hh]) => {
+    const W = 11.6, Dp = tier === 'premium' ? 12 : 9;
+    let x, z, ry;
+    if (street === 'main') { x = sd * (8.3 + Dp / 2); z = c; ry = sd > 0 ? -Math.PI / 2 : Math.PI / 2; }
+    else { z = sd * (8.3 + Dp / 2); x = c; ry = sd > 0 ? Math.PI : 0; }
+    const H = tier === 'premium' ? hh : tier === 'standard' ? 9 + (Math.abs(c) % 3) : tier === 'place' ? 7 + (Math.abs(c) % 2) * 1.5 : 6;
+    const b = new THREE.Group(); b.position.set(x, 0, z); b.rotation.y = ry; g.add(b);
+    const wallCol = tier === 'premium' ? '#5a6a8a' : tier === 'vacant' ? '#d9cfc0' : ['#efe5d5', '#f3e2d2', '#e6ecf2', '#efe8d8'][Math.abs(c) % 4];
+    const tex = facadeTex(wallCol).clone(); tex.needsUpdate = true; tex.repeat.set(W / 4, Math.max(1, (H - 3.4) / 4));
+    const upper = new THREE.MeshStandardMaterial({ map: tex, roughness: .8 });
+    mesh(new THREE.BoxGeometry(W, H - 3.4, Dp), upper, 0, 3.4 + (H - 3.4) / 2, 0, b);
+    mesh(new THREE.BoxGeometry(W, 3.4, Dp), M(tier === 'premium' ? '#3a3f52' : col), 0, 1.7, 0, b);
+    mesh(new THREE.BoxGeometry(W + .3, .35, Dp + .3), M(tier === 'premium' ? col : '#e7dcc8'), 0, H + .17, 0, b);
+    // 1층 가게 앞면: 큰 유리창 + 문
+    mesh(new THREE.PlaneGeometry(W * .78, 2.3), S(tier === 'vacant' ? '#8a8f98' : '#f6dc9e', { emissive: tier === 'vacant' ? '#000000' : '#d9a65a', emissiveIntensity: tier === 'vacant' ? 0 : .45 }), 0, 1.45, Dp / 2 + .02, b);
+    mesh(new THREE.BoxGeometry(1.5, 2.5, .08), M('#6a4e3e'), W * .3, 1.25, Dp / 2 + .05, b);
+    if (tier !== 'vacant' && tier !== 'premium') for (let k = 0; k < 8; k++) { const aw = mesh(new THREE.BoxGeometry(W / 8, .12, 1.5), M(k % 2 ? '#f6efe4' : col), -W / 2 + W / 16 + k * W / 8, 3.1, Dp / 2 + .6, b); aw.rotation.x = .32; }
+    if (tier === 'place') { const roof = mesh(new THREE.BoxGeometry(W + .2, 1.6, Dp * .7), M(col), 0, H + 1, 0, b); roof.rotation.x = 0; mesh(new THREE.CylinderGeometry(.45, .45, .6, 10), M('#e7dcc8'), W * .3, H + 2, -Dp * .1, b); }
+    const sign = tier === 'vacant' ? signMesh(['임대', '입점 문의'], 3.2, 1.1, '#fbf3e6', '#8a7a6a') : signMesh([name], Math.min(W * .8, 1.2 + name.length * .7), 1.05, tier === 'premium' ? col : '#fbf3e6', '#3a2f3a');
+    sign.position.set(0, 3.75, Dp / 2 + .06); b.add(sign);
+    if (tier === 'premium') {
+      const bb = signMesh([name, '프리미엄 자리 · 입점 문의'], 10, 3, '#2b2a3a', '#f6efe4'); bb.position.set(0, H + 2.9, 0); b.add(bb);
+      mesh(new THREE.BoxGeometry(10.5, 3.5, .25), S(col, { emissive: col, emissiveIntensity: .8 }), 0, H + 2.9, -.15, b);
+      [-4, 4].forEach(px => mesh(new THREE.BoxGeometry(.25, 1.3, .25), M('#4a4450'), px, H + 1, -.2, b));
+    }
+    if (name === '카페 별빛') { for (let k = 0; k < 6; k++) mesh(new THREE.PlaneGeometry(1.5, 2), S('#f6dc9e', { emissive: '#d9a65a', emissiveIntensity: .45 }), -W / 2 - .02, 1.5, -Dp / 2 + 1.2 + k * 1.5, b).rotation.y = -Math.PI / 2; }
+    shadows(b);
+    const fx = Math.sin(ry), fz = Math.cos(ry);
+    const dx = x + fx * (Dp / 2 + 1.4) + Math.cos(ry) * W * .3, dz = z + fz * (Dp / 2 + 1.4) - Math.sin(ry) * W * .3;
+    shopDoors.push({ shop: { n: name, tier, t: text || '' }, x: PLAZA.x + dx, z: PLAZA.z + dz });
+    plazaMarks.push({ n: name, x, z, w: street === 'main' ? Dp : W, d: street === 'main' ? W : Dp, tier, col });
+  });
+  // 카페 테라스
+  const T = TERRACE; mesh(new THREE.BoxGeometry(T.x1 - T.x0, .12, T.z1 - T.z0), M('#b5875f'), (T.x0 + T.x1) / 2, .06, (T.z0 + T.z1) / 2, g);
+  [[-29, 11.5], [-23, 11.5], [-29, 16.2], [-23, 16.2]].forEach(([x, z], k) => {
+    mesh(new THREE.CylinderGeometry(.55, .55, .06, 18), M('#f1e9de'), x, .78, z, g); mesh(new THREE.CylinderGeometry(.05, .05, .76, 6), M('#6a4e3e'), x, .4, z, g);
+    mesh(new THREE.CylinderGeometry(.03, .03, 2.4, 6), M('#e7d9c2'), x, 1.2, z, g); mesh(new THREE.ConeGeometry(1.5, .5, 12), S(['#e8a7b6', '#8cc4af', '#f0c75a', '#86a0de'][k]), x, 2.5, z, g);
+    plazaSolids.push({ x: PLAZA.x + x, z: PLAZA.z + z, r: .65 });
+    [[0, -1.05, 0], [0, 1.05, Math.PI], [1.05, 0, -Math.PI / 2]].forEach(([ox, oz, ry]) => {
+      const ch = new THREE.Group(); mesh(new THREE.BoxGeometry(.48, .06, .48), M('#c79a6e'), 0, .47, 0, ch); mesh(new THREE.BoxGeometry(.48, .5, .06), M('#c79a6e'), 0, .74, -.21, ch);
+      [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]].forEach(([lx, lz]) => mesh(new THREE.BoxGeometry(.04, .46, .04), M('#8c6346'), lx, .23, lz, ch));
+      const cry = ry + Math.PI; ch.position.set(x + ox, 0, z + oz); ch.rotation.y = cry; g.add(ch);
+      plazaSeats.push({ x: PLAZA.x + x + ox, z: PLAZA.z + z + oz, ry: cry + Math.PI, h: .5 });
+    });
+  });
+  for (let t = 0; t <= 10; t++) mesh(new THREE.SphereGeometry(.08, 6, 4), new THREE.MeshBasicMaterial({ color: bulbC[t % 4], toneMapped: false }), T.x0 + t * 1.2, 3.4 - Math.sin(t / 10 * Math.PI) * .6, T.z1 - .4, g);
+  [[T.x0 + .5, T.z1 - .5], [T.x0 + .5, T.z0 + .6]].forEach(([x, z]) => { const p2 = itemMesh('plant'); p2.scale.setScalar(1.6); p2.position.set(x, 0, z); g.add(p2); });
+  plazaMarks.push({ n: '카페 테라스', x: (T.x0 + T.x1) / 2, z: (T.z0 + T.z1) / 2, kind: 'terrace' });
+  // 공원과 놀이터 (북동쪽)
+  mesh(new THREE.BoxGeometry(61, .05, 61), M('#86b96c'), 39, .03, -39, g);
+  const pathM = M('#dccdb3'); mesh(new THREE.TorusGeometry(18, 1.1, 4, 48), pathM, 39, .02, -39, g).rotation.x = Math.PI / 2;
+  mesh(new THREE.BoxGeometry(2.2, .06, 12), pathM, 39, .04, -14, g); mesh(new THREE.BoxGeometry(12, .06, 2.2), pathM, 14, .04, -39, g);
+  mesh(new THREE.CylinderGeometry(6, 6, .1, 32), S('#5fa6c9', { roughness: .15 }), 52, .06, -52, g); plazaSolids.push({ x: PLAZA.x + 52, z: PLAZA.z - 52, r: 6.3 });
+  // 미끄럼틀
+  const sl = new THREE.Group(); mesh(new THREE.BoxGeometry(1.6, .12, 1.6), M('#e8907c'), 0, 2, 0, sl); [[-.7, -.7], [.7, -.7], [-.7, .7], [.7, .7]].forEach(([a, c2]) => mesh(new THREE.CylinderGeometry(.06, .06, 2, 6), M('#f0c75a'), a, 1, c2, sl));
+  const ramp = mesh(new THREE.BoxGeometry(1, .08, 3.2), M('#86a0de'), 0, 1.05, 2.2, sl); ramp.rotation.x = .62; for (let k = 0; k < 5; k++) mesh(new THREE.BoxGeometry(1.2, .06, .25), M('#f1e9de'), 0, .35 + k * .38, -1 - k * .05, sl);
+  mesh(new THREE.ConeGeometry(1.3, 1.1, 4), M('#ec9fb6'), 0, 3.2, 0, sl).rotation.y = Math.PI / 4;
+  sl.position.set(32, 0, -30); g.add(shadows(sl)); plazaSolids.push({ x: PLAZA.x + 32, z: PLAZA.z - 29, r: 1.8 });
+  // 그네 (앉을 수 있어요)
+  const sw = new THREE.Group(); [-1.8, 1.8].forEach(px => [-.6, .6].forEach(pz => { const lg = mesh(new THREE.CylinderGeometry(.06, .06, 3, 6), M('#8cc4af'), px, 1.4, pz * .8, sw); lg.rotation.x = pz > 0 ? -.25 : .25; }));
+  mesh(new THREE.CylinderGeometry(.06, .06, 3.8, 6), M('#8cc4af'), 0, 2.85, 0, sw).rotation.z = Math.PI / 2;
+  [-.8, .8].forEach(px => { [-.25, .25].forEach(o => mesh(new THREE.CylinderGeometry(.015, .015, 2, 4), M('#e7d9c2'), px + o, 1.85, 0, sw)); mesh(new THREE.BoxGeometry(.6, .06, .3), M('#e8907c'), px, .85, 0, sw); });
+  sw.position.set(44, 0, -26); g.add(shadows(sw)); [-.8, .8].forEach(px => plazaSeats.push({ x: PLAZA.x + 44 + px, z: PLAZA.z - 26, ry: 0, h: .9 }));
+  plazaSolids.push({ x: PLAZA.x + 42.2, z: PLAZA.z - 26, r: .3 }, { x: PLAZA.x + 45.8, z: PLAZA.z - 26, r: .3 });
+  // 모래놀이터 · 시소
+  mesh(new THREE.BoxGeometry(5, .25, 5), M('#b8a58a'), 30, .12, -44, g); mesh(new THREE.BoxGeometry(4.6, .27, 4.6), M('#ead9a8'), 30, .13, -44, g);
+  const bucket = itemMesh('toybox'); bucket.scale.setScalar(.6); bucket.position.set(29, .25, -43); g.add(bucket);
+  const ss = new THREE.Group(); mesh(new THREE.BoxGeometry(.3, .5, .3), M('#e8c26e'), 0, .25, 0, ss); const plank = mesh(new THREE.BoxGeometry(.35, .08, 3.6), M('#86a0de'), 0, .55, 0, ss); plank.rotation.x = .15; ss.position.set(46, 0, -40); g.add(shadows(ss)); g.userData.seesaw = plank;
+  plazaSolids.push({ x: PLAZA.x + 46, z: PLAZA.z - 40, r: .6 });
+  // 공원 벤치 · 나무 · 돗자리
+  [[39, -20.5, Math.PI], [56, -36, -Math.PI / 2], [22, -39, Math.PI / 2]].forEach(([x, z, ry]) => sideBench(x, z, ry));
+  [[16, -18], [20, -60], [60, -20], [64, -62], [26, -54], [58, -44], [34, -62], [50, -16], [14, -50], [66, -32]].forEach(([x, z], k) => { tree(x, z, 1.1, TC[k % 4], g, false); plazaSolids.push({ x: PLAZA.x + x, z: PLAZA.z + z, r: 1.1 }); });
+  [[40, -48, '#e8a7b6'], [36, -36, '#a9c9e8']].forEach(([x, z, c]) => mesh(new THREE.BoxGeometry(2.6, .03, 2), M(c), x, .05, z, g));
+  plazaMarks.push({ n: '놀이터 공원', x: 39, z: -39, kind: 'park' });
+  // 남쪽 문 (마을로)
+  const arch = new THREE.Group(); [-4.6, 4.6].forEach(x => mesh(new THREE.BoxGeometry(.9, 6.5, .9), M('#ece2cf'), x, 3.25, 0, arch));
+  mesh(new THREE.BoxGeometry(10.5, 1.3, 1), M('#e2826b'), 0, 6.8, 0, arch);
+  const sg = signMesh(['아기별 거리', '모든 마을 사람이 모여요'], 7, 1.2, '#fbf3e6', '#5a3e4e'); sg.position.set(0, 6.8, -.52); sg.rotation.y = Math.PI; arch.add(sg);
+  arch.position.set(0, 0, L - 1.5); g.add(shadows(arch)); plazaSolids.push({ x: PLAZA.x - 4.6, z: PLAZA.z + L - 1.5, r: .7 }, { x: PLAZA.x + 4.6, z: PLAZA.z + L - 1.5, r: .7 });
+  // 떠 있는 풍선
+  g.userData.balloons = []; for (let k = 0; k < 10; k++) { const bl = mesh(new THREE.SphereGeometry(.5, 12, 10), S(bulbC[k % 4].replace('ff', 'e8'), { roughness: .3 }), (Math.random() - .5) * 12, 8 + Math.random() * 6, (Math.random() - .5) * 120, g); bl.scale.set(1, 1.2, 1); g.userData.balloons.push(bl); }
 })();
-const PLAZA_GATE = { x: PLAZA.x, z: PLAZA.z + PLAZA.r - 5 };
+const PLAZA_GATE = { x: PLAZA.x, z: PLAZA.z + PLAZA.r - 4 };
 
 /* ---------- 집 ---------- */
 const STYLES = { mushroom: { wall: '#f3e2d2', roof: '#e2826b' }, cloud: { wall: '#e3e6f2', roof: '#eef0f6' }, star: { wall: '#f3e8cc', roof: '#7482c8' }, forest: { wall: '#e0eedf', roof: '#5a8f64' } };
@@ -746,9 +792,8 @@ function blocked(x, z) {
     return false;
   }
   if (zone === 'plaza') {
-    const lx = x - PLAZA.x, lz = z - PLAZA.z;
-    if (Math.hypot(lx, lz) > PLAZA.r - .6) return true;
-    for (const s of plazaSolids) { if (s.box) { if (Math.hypot(x - s.x, z - s.z) < s.r) return true; } else if (Math.hypot(x - s.x, z - s.z) < s.r) return true; }
+    if (!streetWalkable(x - PLAZA.x, z - PLAZA.z)) return true;
+    for (const s2 of plazaSolids) if (Math.abs(x - s2.x) < s2.r + 1 && Math.abs(z - s2.z) < s2.r + 1 && Math.hypot(x - s2.x, z - s2.z) < s2.r) return true;
     return false;
   }
   if (Math.abs(x) > WX - 1 || z < WZ0 + 1 || z > WZ1 - 1) return true;
@@ -805,10 +850,10 @@ function nearTarget() {
   }
   if (zone === 'plaza') {
     if (Math.hypot(p.x - PLAZA_GATE.x, p.z - PLAZA_GATE.z) < 2) return { k: 'toVillage', label: '마을로 돌아가기' };
-    const s = shopDoors.find(d => Math.hypot(p.x - d.x, p.z - d.z) < 1.8); if (s) return { k: 'shop', s, label: `${s.shop.n} 들어가기` };
+    const s = shopDoors.find(d => Math.hypot(p.x - d.x, p.z - d.z) < 1.8); if (s) return { k: 'shop', s, label: s.shop.tier === 'vacant' ? '빈 가게 들여다보기' : `${s.shop.n} 들어가기` };
     return null;
   }
-  if (Math.hypot(p.x - GATE.x, p.z - (GATE.z - 1)) < 2.2) return { k: 'toPlaza', label: '모두의 광장으로 가기' };
+  if (Math.hypot(p.x - GATE.x, p.z - (GATE.z - 1)) < 2.2) return { k: 'toPlaza', label: '아기별 거리로 가기' };
   const rec = houseAt(p, 1.5); if (!rec) return null;
   const l = local(rec, p), fam = myHouses.has(rec.data.id), nick = rec.data.nick;
   if (Math.hypot(l.x, l.z - (D / 2 + 1.2)) < 1.7) return fam || rec.data.is_demo ? { k: 'in', rec, label: `${nick}네 집 들어가기` } : { k: 'knock', rec, label: '똑똑 두드리기' };
@@ -827,7 +872,7 @@ actBtn.onclick = () => {
   else if (t.k === 'crib') { const wi = weekInfo(inRoom.data.due); toast(wi.left >= 0 && wi.w >= 7 ? `이번 주 ${inRoom.data.nick}${josa(inRoom.data.nick, '는', '는')} ${sizeOf(wi.w)}만큼 컸어요` : `${inRoom.data.nick}${josa(inRoom.data.nick, '를', '를')} 곧 만나요`, 3200); doEmote(me, 'heart'); }
   else if (t.k === 'toPlaza') goPlaza();
   else if (t.k === 'toVillage') leavePlaza();
-  else if (t.k === 'shop') { $('shopTitle').textContent = t.s.shop.n; $('shopText').textContent = (t.s.shop.t ? t.s.shop.t + ' ' : '') + TIER_TEXT[t.s.shop.tier]; openSheet('sheetShop'); }
+  else if (t.k === 'shop') { $('shopTitle').textContent = t.s.shop.n; $('shopText').textContent = ((t.s.shop.t ? t.s.shop.t + ' ' : '') + (TIER_TEXT[t.s.shop.tier] || '')).trim(); $('shopNote').hidden = t.s.shop.tier === 'place' && t.s.shop.n !== '거리 안내소'; openSheet('sheetShop'); }
 };
 function fadeTo(fn) { const f = $('fade'); f.classList.add('on'); setTimeout(async () => { await fn(); camSnap = true; f.classList.remove('on'); pushMe(true); }, 300); }
 function resetMove() { stopSwing(); me.seat = null; me.sitH = 0; stopWalk(); cancelPlace(); endEdit(); }
@@ -848,7 +893,7 @@ function goHouse(rec, msg) {
   if (msg) toast(msg);
 }
 function goPlaza() {
-  fadeTo(async () => { leaveRoomNow(); zone = 'plaza'; resetMove(); me.g.position.set(PLAZA.x, 0, PLAZA.z + PLAZA.r - 26); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); joinChannel('bv-plaza'); toast(me.riding ? '모두의 광장이에요. 자전거로 둘러보세요' : '모두의 광장이에요. 넓으니까 자전거를 타 보세요', 3200); });
+  fadeTo(async () => { leaveRoomNow(); zone = 'plaza'; resetMove(); me.g.position.set(PLAZA.x, 0, PLAZA.z + PLAZA.r - 14); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); joinChannel('bv-plaza'); toast(me.riding ? '아기별 거리예요. 자전거로 둘러보세요' : '아기별 거리예요. 카페, 공원, 가게들을 둘러보세요', 3200); });
 }
 function leavePlaza() {
   fadeTo(async () => { zone = 'village'; resetMove(); me.g.position.set(GATE.x, 0, GATE.z - 3); me.g.rotation.y = Math.PI; camYaw = 0; refreshCard(); joinChannel('bv-' + village); });
@@ -1104,7 +1149,7 @@ async function openShare(rec) {
 $('bLanes').onclick = () => {
   const counts = Array(13).fill(0); for (const r of houses.values()) counts[r.data.lane]++;
   const mine = new Set([...myHouses.keys()].map(id => houses.get(id)).filter(Boolean).map(r => r.data.lane));
-  $('lanesTitle').textContent = zone === 'plaza' ? '모두의 광장 안내' : `${village}년생 마을 안내`; $('goPlazaMap').textContent = zone === 'plaza' ? '마을로 돌아가기' : '모두의 광장으로 가기'; $('laneBox').hidden = zone === 'plaza';
+  $('lanesTitle').textContent = zone === 'plaza' ? '아기별 거리 안내' : `${village}년생 마을 안내`; $('goPlazaMap').textContent = zone === 'plaza' ? '마을로 돌아가기' : '아기별 거리로 가기'; $('laneBox').hidden = zone === 'plaza';
   const box = $('laneList'); box.innerHTML = '';
   for (let l = 1; l <= 12; l++) {
     const b = document.createElement('button'); b.type = 'button'; if (mine.has(l)) b.className = 'mine';
@@ -1131,15 +1176,20 @@ function drawMap() {
   const c = $('mapC'), g = c.getContext('2d'), W = c.width, H = c.height; g.clearRect(0, 0, W, H);
   const font = (px, w = 400) => `${w} ${px}px "Jua", "Gowun Dodum", sans-serif`;
   if (zone === 'plaza') {
-    const R = PLAZA.r + 6, k = Math.min(W, H) / (R * 2); mapTf = { plaza: true, k, cx: W / 2, cy: H / 2 };
+    const Lm = PLAZA.r + 2, k = Math.min(W, H) / (Lm * 2); mapTf = { plaza: true, k, cx: W / 2, cy: H / 2 };
     const P = (x, z) => [W / 2 + x * k, H / 2 + z * k];
-    g.fillStyle = '#86b471'; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#d6c6a8'; g.beginPath(); g.arc(W / 2, H / 2, PLAZA.r * k, 0, 7); g.fill();
-    g.fillStyle = '#cdb894'; g.fillRect(W / 2 - 6 * k, H / 2 + 16 * k, 12 * k, (PLAZA.r - 16) * k);
-    g.fillStyle = '#7fb3d0'; g.beginPath(); g.arc(W / 2, H / 2, 9 * k, 0, 7); g.fill();
-    g.fillStyle = '#f0c75a'; g.font = font(22); g.textAlign = 'center'; g.fillText('★', W / 2, H / 2 + 8);
-    plazaMarks.forEach(m => { if (!m.tier) return; const [x, y] = P(m.x, m.z), sz = m.tier === 'premium' ? 11 : m.tier === 'standard' ? 8 : 4; g.fillStyle = m.tier === 'premium' ? '#3a3a5a' : m.tier === 'standard' ? '#e2826b' : '#e8a7b6'; g.fillRect(x - sz * k / 2, y - sz * k / 2, sz * k, sz * k); g.fillStyle = '#2b2a3a'; g.font = font(m.tier === 'premium' ? 22 : 17); g.fillText(m.n, x, y + (sz * k / 2) + 20); });
-    const [gx, gy] = P(0, PLAZA.r - 3); g.fillStyle = '#2b2a3a'; g.font = font(22); g.fillText('마을로 가는 문', gx, gy - 10);
+    g.fillStyle = '#cbbfae'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#86b96c'; { const [x, y] = P(8, -Lm); g.fillRect(x, y, (Lm - 8) * k, (Lm - 8) * k); }
+    g.fillStyle = '#e2d6c2'; { const [x, y] = P(-8, -PLAZA.r); g.fillRect(x, y, 16 * k, PLAZA.r * 2 * k); const [x2, y2] = P(-PLAZA.r, -8); g.fillRect(x2, y2, PLAZA.r * 2 * k, 16 * k); }
+    g.fillStyle = '#b5875f'; { const [x, y] = P(TERRACE.x0, TERRACE.z0); g.fillRect(x, y, (TERRACE.x1 - TERRACE.x0) * k, (TERRACE.z1 - TERRACE.z0) * k); }
+    g.fillStyle = '#7fb3d0'; { const [x, y] = P(0, 0); g.beginPath(); g.arc(x, y, 4 * k, 0, 7); g.fill(); const [px, py] = P(52, -52); g.beginPath(); g.arc(px, py, 6 * k, 0, 7); g.fill(); }
+    g.textAlign = 'center';
+    plazaMarks.forEach(m => {
+      const [x, y] = P(m.x, m.z);
+      if (m.tier) { g.fillStyle = m.tier === 'premium' ? '#3a3f52' : m.tier === 'vacant' ? '#d9cfc0' : m.col; g.fillRect(x - m.w * k / 2, y - m.d * k / 2, m.w * k, m.d * k); if (m.tier !== 'vacant') { g.fillStyle = m.tier === 'premium' ? '#fff' : '#2b2a3a'; g.font = font(m.tier === 'place' ? 17 : 16, m.tier === 'place' ? 700 : 400); const words = m.n.split(' '); words.forEach((w2, wi) => g.fillText(w2, x, y + 6 + (wi - (words.length - 1) / 2) * 18)); } }
+      else { g.fillStyle = '#2b2a3a'; g.font = font(22, 700); g.fillText(m.n, x, y + (m.kind === 'fountain' ? -34 : 8)); }
+    });
+    const [gx, gy] = P(0, PLAZA.r - 2); g.fillStyle = '#c9614a'; g.font = font(20, 700); g.fillText('마을로 가는 문', gx, gy - 6);
   } else {
     let maxSlot = 2; for (const r of houses.values()) maxSlot = Math.max(maxSlot, r.data.slot);
     const xr = LOT0 + (maxSlot + 1) * LOT + 4, z0 = rowZ(6) - 10, z1 = WZ1, k = Math.min(W / (xr * 2), H / (z1 - z0));
@@ -1151,7 +1201,7 @@ function drawMap() {
     { const [x, y] = P(POND.x, POND.z); g.fillStyle = '#7fb3d0'; g.beginPath(); g.arc(x, y, POND.r * k, 0, 7); g.fill(); }
     g.textAlign = 'center'; g.font = font(24); g.fillStyle = '#2b2a3a';
     for (let l = 1; l <= 12; l++) { const [x, y] = P(side(l) * 9, streetZ(l) + .5); g.fillText(l + '월', x, y + 8); }
-    { const [x, y] = P(GATE.x, GATE.z - 1); g.fillStyle = '#e2826b'; g.fillRect(x - 3 * k, y - 1 * k, 6 * k, 2 * k); g.fillStyle = '#2b2a3a'; g.font = font(24); g.fillText('광장 가는 길', x, y - 12); }
+    { const [x, y] = P(GATE.x, GATE.z - 1); g.fillStyle = '#e2826b'; g.fillRect(x - 3 * k, y - 1 * k, 6 * k, 2 * k); g.fillStyle = '#2b2a3a'; g.font = font(24); g.fillText('아기별 거리 가는 길', x, y - 12); }
     for (const r of houses.values()) {
       const [x, y] = P(r.pos.x, r.pos.z), mine = myHouses.has(r.data.id), w = Math.max(22, 6 * k), h = Math.max(18, 5 * k);
       g.fillStyle = mine ? '#f0c75a' : (STYLES[r.data.style] || STYLES.mushroom).roof; g.fillRect(x - w / 2, y - h / 2, w, h);
@@ -1184,10 +1234,10 @@ $('mapC').addEventListener('click', e => {
 /* ---------- 위 카드 ---------- */
 function refreshCard() {
   $('bikeBtn').hidden = zone === 'room';
-  $('bPlazaT').textContent = zone === 'plaza' ? '마을로' : '광장';
+  $('bPlazaT').textContent = zone === 'plaza' ? '마을로' : '거리';
   const r = mainRec();
   $('bHomeT').textContent = !myHouses.size ? '집 짓기' : zone === 'room' ? '마당으로' : '우리 집';
-  if (zone === 'plaza') { $('cardTitle').textContent = '모두의 광장'; $('cardLine').textContent = '모든 마을 사람이 모이는 곳'; $('cardSize').hidden = true; resize(); return; }
+  if (zone === 'plaza') { $('cardTitle').textContent = '아기별 거리'; $('cardLine').textContent = '모든 마을 사람이 모이는 곳'; $('cardSize').hidden = true; resize(); return; }
   if (!r) { $('cardTitle').textContent = `${village}년생 마을`; $('cardLine').textContent = `집 ${houses.size}채`; $('cardSize').hidden = true; resize(); return; }
   const h = r.data, wi = weekInfo(h.due), info = myHouses.get(h.id);
   $('cardTitle').textContent = zone === 'room' && inRoom ? `${inRoom.data.nick} 방` : `${h.nick}네`;
@@ -1388,11 +1438,12 @@ function frame(now) {
       if (v.sw) { const r = houses.get(v.sw); if (r) r.swing.rotation.x = Math.sin(T * 2.6) * .55; }
     }
     // 카메라: 내 뒤에서 따라오고, 끌면 돌아가요
-    const p = me.g.position, far = (innerWidth < innerHeight ? 1.45 : 1) * zoom * (zone === 'room' ? .95 : zone === 'plaza' ? 1.35 : 1);
-    const dist = 10 * far, hgt = (6 * camTilt) * far + 1;
+    const p = me.g.position, far = (innerWidth < innerHeight ? 1.45 : 1) * zoom * (zone === 'room' ? .95 : 1);
+    const street = zone === 'plaza', dist = (street ? 8.5 : 10) * far, hgt = street ? (3.4 * camTilt) * far + 1.6 : (6 * camTilt) * far + 1;
     camPos.set(p.x + Math.sin(camYaw) * dist, hgt, p.z + Math.cos(camYaw) * dist);
+    if (zone === 'plaza') { for (let t = 1; t > .25; t -= .08) { const cx = p.x + (camPos.x - p.x) * t, cz = p.z + (camPos.z - p.z) * t; if (streetWalkable(cx - PLAZA.x, cz - PLAZA.z)) { camPos.x = cx; camPos.z = cz; break; } if (t <= .33) { camPos.x = p.x + (camPos.x - p.x) * .18; camPos.z = p.z + (camPos.z - p.z) * .18; camPos.y = Math.max(camPos.y, 11); } } }
     if (camSnap) { camera.position.copy(camPos); camSnap = false; } else camera.position.lerp(camPos, .12);
-    camLook.set(p.x, zone === 'plaza' ? 4 : 1, p.z); camera.lookAt(camLook);
+    camLook.set(p.x, zone === 'plaza' ? 2.6 : 1, p.z); camera.lookAt(camLook);
     sun.position.set(p.x - 12, 22, p.z + 10); sun.target.position.set(p.x, 0, p.z);
     if (zone === 'room') cutWalls();
     const fogFar = zone === 'plaza' ? 190 : 105; if (scene.fog.far !== fogFar) { scene.fog.far = fogFar; scene.fog.near = zone === 'plaza' ? 70 : 40; }
@@ -1406,7 +1457,7 @@ function frame(now) {
     clouds.forEach(c => { c.position.x += dt * .6; if (c.position.x > 110) c.position.x = -110; });
     butterflies.forEach(b => { const u = b.userData; u.a += dt * .8; b.position.set(u.cx + Math.cos(u.a) * u.r, 1.2 + Math.sin(u.a * 3) * .4, u.cz + Math.sin(u.a * 1.3) * u.r); b.children.forEach(w => { w.rotation.y = w.userData.s * (.3 + Math.abs(Math.sin(T * 14)) * 1.1); }); b.rotation.y = -u.a; });
     for (const r of houses.values()) if (r.g.userData.star) r.g.userData.star.rotation.y = Math.sin(T) * .3;
-    if (plazaGroup && zone === 'plaza') { plazaGroup.userData.star.rotation.y = T * .6; (plazaGroup.userData.jets || []).forEach((j, i) => { j.scale.y = 1 + Math.sin(T * 3 + i) * .25; }); (plazaGroup.userData.balloons || []).forEach((b, i) => { b.position.y += Math.sin(T * .8 + i) * .004; }); }
+    if (plazaGroup && zone === 'plaza') { plazaGroup.userData.star.rotation.y = T * .6; (plazaGroup.userData.jets || []).forEach((j, i) => { j.scale.y = 1 + Math.sin(T * 3 + i) * .25; }); (plazaGroup.userData.balloons || []).forEach((b, i) => { b.position.y += Math.sin(T * .8 + i) * .004; }); if (plazaGroup.userData.seesaw) plazaGroup.userData.seesaw.rotation.x = Math.sin(T * 1.4) * .22; }
     RU.spin.rotation.y += dt * .5;
     for (const o of itemObjs) if (o.row.kind === 'balloon') o.g.position.y = Math.sin(T * 1.5 + o.x) * .08;
   }
