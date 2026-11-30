@@ -486,7 +486,7 @@ function dressRoom(rec) {
   c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '30px "Jua", sans-serif'; c.fillText(`${h.nick} 만나는 날`, 100, 40);
   c.fillStyle = '#3a2f45'; c.font = '62px "Jua", sans-serif'; c.fillText(ddayText(h.due), 100, 135); c.font = '26px "Jua", sans-serif'; c.fillStyle = '#7a6e80'; c.fillText(left >= 0 ? `${w}주 · ${sizeOf(w)}만큼` : '곧 만나요', 100, 190); RU.calT.needsUpdate = true;
   RU.frames.forEach(f => { f.pic.material.map = f.defTex; f.pic.material.needsUpdate = true; f.photo = null; });
-  loadPhotos(rec);
+  loadPhotos(rec); memBuild(rec);
 }
 
 /* ---------- 입점 가게 안: 진열대 · 상품 카드 · 가족 선물 추천 · 아기방에 걸기 · 쿠폰 ----------
@@ -799,6 +799,177 @@ $('pvRemove').onclick = async () => {
   sb.storage.from('bv-photos').remove([old]); toast('사진을 내렸어요'); broadcast('photo', { h: rec.data.id }); closePhoto(); dressRoom(rec);
 };
 
+/* ---------- 추억 극장: 아기방 벽 대형 스크린. 액자·앨범 사진과 가족 편지가 흐르고, 크게 보면 오르골 자장가가 나와요 ---------- */
+const MEM = { c: document.createElement('canvas'), slides: [], t: 0, acc: 0, playing: true, rec: null, sparks: [] };
+MEM.c.width = 960; MEM.c.height = 540; MEM.c.id = 'memC';
+MEM.tex = new THREE.CanvasTexture(MEM.c);
+for (let i = 0; i < 60; i++) MEM.sparks.push({ x: Math.random(), y: Math.random(), r: .6 + Math.random() * 1.8, s: .2 + Math.random() * .6, ph: Math.random() * 6 });
+// 벽에 거는 스크린 (오른쪽 벽)
+{
+  const rw = RU.walls[2];
+  const frame = mesh(new THREE.BoxGeometry(.1, 2.35, 4.1), M('#3a3440'), -.16, 1.95, 2, rw);
+  const scr = mesh(new THREE.PlaneGeometry(3.85, 2.17), new THREE.MeshBasicMaterial({ map: MEM.tex, toneMapped: false }), -.22, 1.95, 2, rw); scr.rotation.y = -Math.PI / 2;
+  const lbl = signMesh(['추억 극장'], 1.3, .38, '#fbf3e6', '#c9614a'); lbl.position.set(-.22, 3.3, 2); lbl.rotation.y = -Math.PI / 2; rw.add(lbl);
+  MEM.screen = scr; MEM.spot = { x: ROOM.x + RW - 1.6, z: ROOM.z + 2 };
+}
+const SLIDE = 6, FADE = 1.2;
+function wrapText(g, text, x, y, maxW, lh) {
+  const words = String(text).split(''), lines = []; let line = '';
+  for (const ch of words) { if (ch === '\n') { lines.push(line); line = ''; continue; } const t = line + ch; if (g.measureText(t).width > maxW && line) { lines.push(line); line = ch; } else line = t; }
+  if (line) lines.push(line); lines.slice(0, 6).forEach((l, i) => g.fillText(l, x, y + i * lh)); return lines.length;
+}
+function drawSlide(g, s, p, a) {
+  const W = 960, H = 540; g.save(); g.globalAlpha = a;
+  if (s.type === 'photo' && s.img) {
+    const k = 1.04 + p * .08, iw = s.img.width, ih = s.img.height, sc = Math.max(W / iw, H / ih) * k;
+    g.filter = 'blur(18px) brightness(.55)'; g.drawImage(s.img, (W - iw * sc) / 2, (H - ih * sc) / 2, iw * sc, ih * sc); g.filter = 'none';
+    const fit = Math.min((W * .62) / iw, (H * .7) / ih) * (1 + p * .05), dw = iw * fit, dh = ih * fit, dx = W / 2 - dw / 2 + (s.dir || 1) * (p - .5) * 18, dy = H * .44 - dh / 2;
+    g.save(); g.translate(dx + dw / 2, dy + dh / 2); g.rotate((s.tilt || 0) * .03); g.fillStyle = '#fbf6ee'; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 24; g.fillRect(-dw / 2 - 12, -dh / 2 - 12, dw + 24, dh + 58); g.shadowBlur = 0;
+    g.drawImage(s.img, -dw / 2, -dh / 2, dw, dh);
+    g.fillStyle = '#5a4a58'; g.textAlign = 'center'; g.font = '26px "Gowun Dodum", "Jua", sans-serif'; g.fillText(s.caption || '', 0, dh / 2 + 34); g.restore();
+    if (s.week) { g.fillStyle = 'rgba(255,248,238,.9)'; g.font = '24px "Jua", sans-serif'; g.textAlign = 'left'; g.fillText(`${s.week}주`, 40, 52); }
+  } else {
+    const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#2b2540'); grd.addColorStop(1, '#6a4a62'); g.fillStyle = grd; g.fillRect(0, 0, W, H);
+    g.textAlign = 'center'; g.fillStyle = '#fbf3e6';
+    if (s.type === 'title') { g.font = '30px "Gowun Dodum", sans-serif'; g.globalAlpha = a * .8; g.fillText(s.sub, W / 2, H * .38); g.globalAlpha = a; g.font = '68px "Jua", sans-serif'; g.fillText(s.text, W / 2, H * .54 + (1 - p) * 6); }
+    if (s.type === 'letter') { g.font = '22px "Jua", sans-serif'; g.fillStyle = '#f0c75a'; g.fillText(s.week ? `${s.week}주에 온 편지` : '가족이 남긴 편지', W / 2, H * .22); g.fillStyle = '#fbf3e6'; g.font = '36px "Gowun Dodum", sans-serif'; const n = wrapText(g, '“' + s.text + '”', W / 2, H * .38, W * .72, 52); g.font = '28px "Jua", sans-serif'; g.fillStyle = '#f3c7cf'; g.fillText('From. ' + s.from, W / 2, H * .38 + Math.min(6, n) * 52 + 30); }
+    if (s.type === 'end') { g.font = '30px "Gowun Dodum", sans-serif'; g.fillText(s.sub, W / 2, H * .4); g.font = '74px "Jua", sans-serif'; g.fillStyle = '#f0c75a'; g.fillText(s.text, W / 2, H * .58); g.font = '28px "Gowun Dodum", sans-serif'; g.fillStyle = '#fbf3e6'; g.fillText(s.foot, W / 2, H * .74); }
+    if (s.type === 'empty') { g.font = '40px "Jua", sans-serif'; g.fillText(s.text, W / 2, H * .46); g.font = '26px "Gowun Dodum", sans-serif'; g.fillText(s.sub, W / 2, H * .58); }
+  }
+  g.restore();
+}
+function memDraw(dt) {
+  const g = MEM.c.getContext('2d'), W = 960, H = 540, S2 = MEM.slides; if (!S2.length) return;
+  if (MEM.playing) MEM.t += dt;
+  const total = S2.length * SLIDE, t = MEM.t % total, i = Math.floor(t / SLIDE), p = (t % SLIDE) / SLIDE;
+  g.fillStyle = '#1e1a28'; g.fillRect(0, 0, W, H);
+  drawSlide(g, S2[i], p, 1);
+  const rem = SLIDE - (t % SLIDE); if (rem < FADE) drawSlide(g, S2[(i + 1) % S2.length], 0, 1 - rem / FADE);
+  // 반짝이
+  const tt = performance.now() / 1000; g.fillStyle = '#fff3c8';
+  MEM.sparks.forEach(sp => { const y = (sp.y - tt * sp.s * .03) % 1, yy = (y < 0 ? y + 1 : y) * H; g.globalAlpha = .25 + .35 * Math.abs(Math.sin(tt * 2 + sp.ph)); g.beginPath(); g.arc(sp.x * W, yy, sp.r, 0, 7); g.fill(); });
+  g.globalAlpha = 1;
+  // 진행 표시
+  g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, H - 4, W, 4); g.fillStyle = '#f0c75a'; g.fillRect(0, H - 4, W * (t / total), 4);
+  MEM.tex.needsUpdate = true;
+}
+async function loadImg(url) { return new Promise(ok => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = url; }); }
+async function memBuild(rec) {
+  MEM.rec = rec; MEM.t = 0; const h = rec.data, wi = weekInfo(h.due);
+  const slides = [{ type: 'title', text: `${h.nick}${josa(h.nick, '를', '를')} 기다린 날들`, sub: '엄마 아빠, 그리고 가족이 함께 모은 이야기' }];
+  MEM.slides = slides.concat([{ type: 'empty', text: '추억을 불러오는 중…', sub: '' }]);
+  const photos = [], letters = [];
+  if (sb && myUid) {
+    const [a, f, l] = await Promise.all([
+      sb.from('bv_album').select('path,caption,week,created_at').eq('house_id', h.id).order('created_at').limit(60),
+      sb.from('bv_photos').select('path,caption,slot,created_at').eq('house_id', h.id).order('slot'),
+      sb.from('bv_letters').select('name,body,week,mom_only').eq('house_id', h.id).eq('mom_only', false).order('created_at').limit(12)
+    ]);
+    const seen = new Set();
+    for (const r of [...(f.data || []), ...(a.data || [])]) { if (seen.has(r.path)) continue; seen.add(r.path); photos.push(r); }
+    (l.data || []).forEach(r => { if (!/^\[선물 추천\]/.test(r.body)) letters.push(r); });
+  }
+  if (MEM.rec !== rec) return;
+  const imgs = await Promise.all(photos.map(async r => { const u = await signedUrl(r.path); return u ? { r, img: await loadImg(u) } : null; }));
+  if (MEM.rec !== rec) return;
+  const ph = imgs.filter(x => x && x.img).map((x, i) => ({ type: 'photo', img: x.img, caption: x.r.caption || '', week: x.r.week, tilt: (i % 3) - 1, dir: i % 2 ? 1 : -1 }));
+  const lt = letters.map(r => ({ type: 'letter', text: clean(r.body).slice(0, 90), from: clean(r.name), week: r.week }));
+  // 사진 2장마다 편지 하나씩 섞기
+  let li = 0; ph.forEach((s, i) => { slides.push(s); if (i % 2 === 1 && li < lt.length) slides.push(lt[li++]); });
+  while (li < lt.length && li < 4) slides.push(lt[li++]);
+  if (!ph.length) slides.push({ type: 'empty', text: '아직 사진이 없어요', sub: '앨범에 초음파 사진이나 만삭 사진을 올리면 여기에 흘러나와요' });
+  slides.push({ type: 'end', sub: `${h.nick}야, 우리 곧 만나`, text: wi.left > 0 ? `D-${wi.left}` : wi.left === 0 ? 'D-day' : '보고 싶어', foot: '사랑해' });
+  MEM.slides = slides;
+}
+// 오르골 자장가 (직접 지은 멜로디, 3/4박자)
+const LULLABY = {
+  chords: [[48, 52, 55], [43, 47, 50], [45, 48, 52], [40, 43, 47], [41, 45, 48], [48, 52, 55], [41, 45, 48], [43, 47, 50], [48, 52, 55], [43, 47, 50], [45, 48, 52], [40, 43, 47], [41, 45, 48], [43, 47, 50], [48, 52, 55], [48, 52, 55]],
+  melody: [[[76, 2], [79, 1]], [[74, 2], [71, 1]], [[72, 1], [76, 1], [81, 1]], [[79, 3]], [[81, 2], [77, 1]], [[76, 2], [72, 1]], [[74, 1], [76, 1], [77, 1]], [[74, 3]],
+    [[76, 2], [79, 1]], [[74, 2], [79, 1]], [[81, 1], [79, 1], [76, 1]], [[79, 2], [71, 1]], [[81, 1], [84, 1], [81, 1]], [[79, 1], [77, 1], [74, 1]], [[76, 3]], [[72, 3]]]
+};
+const music = { ctx: null, on: false, timer: 0, next: 0, bar: 0, out: null };
+function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+function boxNote(ctx, out, m, t, len, vol) {
+  [[1, 'sine', 1], [2, 'sine', .25], [3.01, 'triangle', .08]].forEach(([mul, type, v]) => {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = hz(m) * mul;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + Math.max(.6, len * 1.6));
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + len * 1.6 + .1);
+  });
+}
+function padChord(ctx, out, notes, t, len) { notes.forEach(m => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = hz(m); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.035, t + .8); g.gain.linearRampToValueAtTime(0, t + len); o.connect(g); g.connect(out); o.start(t); o.stop(t + len + .05); }); }
+function musicStart() {
+  if (music.on) return;
+  try {
+    if (!music.ctx) {
+      music.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const ctx = music.ctx, master = ctx.createGain(); master.gain.value = .55;
+      const rev = ctx.createConvolver(), len = ctx.sampleRate * 2.6, buf = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+      rev.buffer = buf; const wet = ctx.createGain(); wet.gain.value = .35; const dry = ctx.createGain(); dry.gain.value = .8;
+      master.connect(dry); master.connect(rev); rev.connect(wet); dry.connect(ctx.destination); wet.connect(ctx.destination); music.out = master;
+    }
+    music.ctx.resume(); music.on = true; music.bar = 0; music.next = music.ctx.currentTime + .1;
+    const beat = 60 / 66;
+    music.timer = setInterval(() => {
+      const ctx = music.ctx; while (music.next < ctx.currentTime + .5) {
+        const b = music.bar % 16, t0 = music.next, ch = LULLABY.chords[b];
+        padChord(ctx, music.out, ch.map(n => n + 12), t0, beat * 3);
+        [ch[0], ch[1] + 12, ch[2] + 12, ch[1] + 12, ch[2] + 12, ch[1] + 12].forEach((m, k) => boxNote(ctx, music.out, m + 12, t0 + k * beat / 2, beat / 2, k ? .05 : .08));
+        let off = 0; LULLABY.melody[b].forEach(([m, d]) => { boxNote(ctx, music.out, m, t0 + off * beat, d * beat, .16); off += d; });
+        music.next += beat * 3; music.bar++;
+      }
+    }, 100);
+  } catch { music.on = false; }
+  $('memMusic').textContent = music.on ? '음악 끄기' : '음악 켜기';
+}
+function musicStop() { if (!music.on) return; clearInterval(music.timer); music.on = false; if (music.out) { const g = music.out.gain, t = music.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + .6); setTimeout(() => { if (!music.on) g.value = .55; }, 900); } $('memMusic').textContent = '음악 켜기'; }
+function openMemory() {
+  if (!inRoom) return;
+  $('memBox').prepend(MEM.c); MEM.t = 0; MEM.playing = true; $('memPlay').textContent = '일시정지';
+  $('memView').hidden = false; musicStart();
+  $('memTitle').textContent = `${inRoom.data.nick}${josa(inRoom.data.nick, '를', '를')} 기다린 날들`;
+}
+function closeMemory() { $('memView').hidden = true; musicStop(); }
+$('memClose').onclick = closeMemory;
+$('memPlay').onclick = () => { MEM.playing = !MEM.playing; $('memPlay').textContent = MEM.playing ? '일시정지' : '다시 재생'; if (MEM.playing) musicStart(); else musicStop(); };
+$('memMusic').onclick = () => { if (music.on) musicStop(); else musicStart(); };
+$('memAlbum').onclick = () => { closeMemory(); openAlbum(); };
+// 앨범
+async function openAlbum() {
+  const rec = inRoom || mainRec(); if (!rec) return;
+  const member = myHouses.has(rec.data.id), mom = member && myHouses.get(rec.data.id).is_mom;
+  $('albumTitle').textContent = `${rec.data.nick}네 앨범`; $('albumAdd').hidden = !member; $('albumCap').hidden = !member;
+  const box = $('albumGrid'); box.innerHTML = '<p class="empty">사진을 불러오는 중…</p>'; openSheet('sheetAlbum');
+  const { data } = await sb.from('bv_album').select('id,path,caption,week,owner').eq('house_id', rec.data.id).order('created_at', { ascending: false }).limit(60);
+  box.innerHTML = ''; if (!data || !data.length) { box.innerHTML = '<p class="empty">아직 사진이 없어요. 초음파 사진, 만삭 사진, 태교 여행 사진을 올려 보세요.</p>'; return; }
+  for (const r of data) {
+    const d = document.createElement('figure'); d.className = 'ph';
+    const img = document.createElement('img'); img.alt = r.caption || '앨범 사진'; img.loading = 'lazy'; signedUrl(r.path).then(u => { if (u) img.src = u; });
+    const cap = document.createElement('figcaption'); cap.textContent = (r.week ? r.week + '주 · ' : '') + (r.caption || '');
+    d.append(img, cap);
+    if (r.owner === myUid || mom) { const x = document.createElement('button'); x.type = 'button'; x.textContent = '지우기'; x.onclick = async () => { if (x.dataset.sure !== '1') { x.dataset.sure = '1'; x.textContent = '정말요?'; return; } const { error } = await sb.from('bv_album').delete().eq('id', r.id); if (error) { toast('지우지 못했어요'); return; } sb.storage.from('bv-photos').remove([r.path]); d.remove(); if (inRoom) memBuild(inRoom); }; d.appendChild(x); }
+    box.appendChild(d);
+  }
+}
+$('albumAdd').onclick = () => $('albumFile').click();
+$('albumFile').onchange = async e => {
+  const files = [...(e.target.files || [])].slice(0, 10); e.target.value = ''; if (!files.length) return;
+  const rec = inRoom || mainRec(); if (!rec) return; const btn = $('albumAdd'); btn.disabled = true;
+  let ok = 0;
+  for (const [i, file] of files.entries()) {
+    btn.textContent = `올리는 중… ${i + 1}/${files.length}`;
+    try {
+      const blob = await shrink(file); if (!blob) continue;
+      const path = `${rec.data.id}/album-${Date.now()}-${i}.jpg`;
+      const up = await sb.storage.from('bv-photos').upload(path, blob, { contentType: 'image/jpeg' }); if (up.error) throw up.error;
+      const { error } = await sb.from('bv_album').insert({ house_id: rec.data.id, path, caption: clean($('albumCap').value.trim()).slice(0, 40) });
+      if (error) { await sb.storage.from('bv-photos').remove([path]); throw error; } ok++;
+    } catch (err) { toast(errText(err, '사진을 올리지 못했어요')); }
+  }
+  btn.disabled = false; btn.textContent = '사진 올리기'; $('albumCap').value = '';
+  if (ok) { toast(`앨범에 사진 ${ok}장을 올렸어요. 추억 극장에 흘러나와요`); broadcast('photo', { h: rec.data.id }); openAlbum(); if (inRoom) memBuild(inRoom); }
+};
+
 /* ---------- 캐릭터: 머리 모양·색·옷·소품을 고를 수 있는 치비 ---------- */
 const HAIRS = ['긴 머리', '단발', '포니테일', '짧은 머리', '올림머리', '곱슬'];
 const HAIRC = ['#2b2230', '#5a3b2e', '#8a5a3c', '#cfc6d2', '#cfa760'];
@@ -1016,6 +1187,7 @@ canvas.addEventListener('pointermove', e => {
   if (editing && !placing) { pickItem(); return; }
   if (zone === 'shop') { const bh = ray.intersectObjects(SU.boards.map(b => b.pic)); if (bh.length && bh[0].object.userData.prod) { openProduct(curShop, bh[0].object.userData.prod); return; } }
   if ((zone === 'room' || zone === 'village') && !placing) { const pool = (zone === 'room' ? roomItems : itemObjs).filter(o => o.row.kind === 'brand' && o.g.userData.brand); const bh2 = ray.intersectObjects(pool.map(o => o.g), true); if (bh2.length) { let n = bh2[0].object; while (n && !n.userData.brand) n = n.parent; if (n) { openProduct(n.userData.brand.shop, n.userData.brand.p); return; } } }
+  if (zone === 'room' && !placing && ray.intersectObject(MEM.screen).length) { openMemory(); return; }
   if (zone === 'room' && !placing) { const fh = ray.intersectObjects(RU.frames.map(f => f.pic)); if (fh.length) { openPhoto(fh[0].object.userData.slot); return; } }
   if (!ray.ray.intersectPlane(groundPlane, hit)) return;
   if (placing) { moveGhost(hit.x, hit.z); return; }
@@ -1108,6 +1280,7 @@ function nearTarget() {
   if (zone === 'room') {
     if (Math.hypot(p.x - ROOM_DOOR.x, p.z - ROOM_DOOR.z) < 1.4) return { k: 'out', label: '마당으로 나가기' };
     if (RU.crib.visible && Math.hypot(p.x - (ROOM.x - 4.8), p.z - (ROOM.z - 3)) < 1.4) return { k: 'crib', label: '아기 침대 들여다보기' };
+    if (Math.hypot(p.x - MEM.spot.x, p.z - MEM.spot.z) < 2.6) return { k: 'mem', label: '추억 극장 크게 보기' };
     return null;
   }
   if (zone === 'plaza') {
@@ -1131,6 +1304,7 @@ actBtn.onclick = () => {
   else if (t.k === 'swing') { if (swinging) stopSwing(); else { if (me.riding) toggleBike(false); swinging = t.rec; me.sitH = .95; swingT = 0; say(me, '야호~', 2000); } }
   else if (t.k === 'sit') { sitOn(t.s); }
   else if (t.k === 'stand') { standUp(); }
+  else if (t.k === 'mem') openMemory();
   else if (t.k === 'crib') { const wi = weekInfo(inRoom.data.due); toast(wi.left >= 0 && wi.w >= 7 ? `이번 주 ${inRoom.data.nick}${josa(inRoom.data.nick, '는', '는')} ${sizeOf(wi.w)}만큼 컸어요` : `${inRoom.data.nick}${josa(inRoom.data.nick, '를', '를')} 곧 만나요`, 3200); doEmote(me, 'heart'); }
   else if (t.k === 'toPlaza') goPlaza();
   else if (t.k === 'toVillage') leavePlaza();
@@ -1146,11 +1320,11 @@ function goRoom(rec) {
   fadeTo(async () => {
     const from = inRoom; inRoom = rec; resetMove();
     if (rec) { if (me.riding) toggleBike(false); zone = 'room'; dressRoom(rec); me.g.position.set(ROOM_DOOR.x, 0, ROOM_DOOR.z - .8); me.g.rotation.y = Math.PI; camYaw = 0; loadRoomItems(rec); }
-    else { zone = 'village'; roomItems.forEach(dropItemObj); roomItems = []; restoreWalls(); const r = from || mainRec(); if (r) { me.g.position.set(r.pos.x, 0, r.pos.z + D / 2 + 1.6); me.g.rotation.y = 0; } }
+    else { closeMemory(); zone = 'village'; roomItems.forEach(dropItemObj); roomItems = []; restoreWalls(); const r = from || mainRec(); if (r) { me.g.position.set(r.pos.x, 0, r.pos.z + D / 2 + 1.6); me.g.rotation.y = 0; } }
     refreshCard();
   });
 }
-function leaveRoomNow() { if (zone === 'shop') { restoreShopWalls(); if (SU.npc) { dropPerson(SU.npc); SU.npc = null; } curShop = null; zone = 'plaza'; } if (zone === 'room') { inRoom = null; roomItems.forEach(dropItemObj); roomItems = []; restoreWalls(); zone = 'village'; } }
+function leaveRoomNow() { if (!$('memView').hidden) closeMemory(); if (zone === 'shop') { restoreShopWalls(); if (SU.npc) { dropPerson(SU.npc); SU.npc = null; } curShop = null; zone = 'plaza'; } if (zone === 'room') { inRoom = null; roomItems.forEach(dropItemObj); roomItems = []; restoreWalls(); zone = 'village'; } }
 function mainRec() { return mainHouse ? houses.get(mainHouse) : null; }
 function goHouse(rec, msg) {
   const wasPlaza = zone === 'plaza'; leaveRoomNow(); zone = 'village'; resetMove();
@@ -1712,7 +1886,7 @@ function frame(now) {
     if (camSnap) { camera.position.copy(camPos); camSnap = false; } else camera.position.lerp(camPos, .12);
     camLook.set(p.x, zone === 'plaza' ? 2.6 : 1, p.z); camera.lookAt(camLook);
     sun.position.set(p.x - 12, 22, p.z + 10); sun.target.position.set(p.x, 0, p.z);
-    if (zone === 'room') cutWalls();
+    if (zone === 'room') { cutWalls(); MEM.acc += dt; if (MEM.acc > ($('memView').hidden ? 1 / 15 : 1 / 30)) { memDraw(MEM.acc); MEM.acc = 0; } }
     if (zone === 'shop') { cutShopWalls(); drawShopScreen(dt); if (SU.hero) SU.hero.rotation.y += dt * .6; if (SU.npc) { animPerson(SU.npc, dt, false); placeLabel(SU.npc.el, SU.npc.g.position.x, 2.05, SU.npc.g.position.z); } SU.anim.forEach(a => a.position.y = 3.6 + Math.sin(T * 2) * .08); }
     const fogFar = zone === 'plaza' ? 190 : 105; if (scene.fog.far !== fogFar) { scene.fog.far = fogFar; scene.fog.near = zone === 'plaza' ? 70 : 40; }
     placeLabel(me.el, p.x, p.y + 2.05, p.z);

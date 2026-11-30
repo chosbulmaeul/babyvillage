@@ -159,6 +159,21 @@
     <button class="ghost" type="button" id="prodClose">닫기</button>
   </div>
 </div>
+<div id="memView" hidden>
+  <div class="mv">
+    <p id="memTitle" class="mtitle"></p>
+    <div id="memBox"></div>
+    <div class="mrow"><button type="button" id="memPlay">일시정지</button><button type="button" id="memMusic">음악 끄기</button><button type="button" id="memAlbum">앨범 · 사진 올리기</button><button type="button" id="memClose">닫기</button></div>
+  </div>
+</div>
+<div class="sheet" id="sheetAlbum" hidden>
+  <header><h2 id="albumTitle">앨범</h2><button class="x" type="button" data-close>닫기</button></header>
+  <p class="sub">올린 사진은 아기방 추억 극장에 차례로 흘러나와요. 가족만 볼 수 있어요.</p>
+  <input id="albumCap" maxlength="40" placeholder="사진 설명 (예: 첫 초음파, 태교 여행)" class="cap">
+  <button class="primary" type="button" id="albumAdd">사진 올리기</button>
+  <input type="file" id="albumFile" accept="image/jpeg,image/png,image/webp" multiple hidden>
+  <div class="album" id="albumGrid"></div>
+</div>
 <div id="toast" role="status"></div>
 <div id="fade"></div>
 <div class="screen" id="err" hidden><p>이 기기에서는 3D 화면을 보여줄 수 없어요. 크롬이나 사파리 최신 버전으로 열어 주세요.</p></div>
