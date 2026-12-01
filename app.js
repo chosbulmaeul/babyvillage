@@ -3845,15 +3845,22 @@ const ADMINS = new Set();
 async function loadAdmins() { if (!sb) return; try { const { data } = await sb.rpc('bv_admin_uids'); ADMINS.clear(); (data || []).forEach(r => ADMINS.add(typeof r === 'string' ? r : r.bv_admin_uids || Object.values(r)[0])); } catch { } if (me && myUid && ADMINS.has(myUid)) adminLook(me, myName); for (const v of peers.values()) if (ADMINS.has(v.u)) adminLook(v.p, v.name); }
 const RESERVED_NAME = /(운영|관리자|관리인|콩알집|콩알팀|admin|manager|staff|운영진|매니저)/i;
 const reservedName = n => RESERVED_NAME.test(String(n || '').replace(/[\s·ㆍ_.\-!?~]/g, ''));
-let WING_GEO = null;
+// 운영자 옷: 어두운 바탕에 네온사인 줄이 무지개색으로 천천히 바뀌며 빛나요
+const NEON_T = { t: 0, done: false };
+function neonTick() { const t = performance.now() / 1000; if (Math.abs(t - NEON_T.t) < .03) return; NEON_T.t = t; NEON_T.done = true; NEON_SUIT.emissive.setHSL((t * .08) % 1, 1, .45); NEON_TUBES.forEach((m, i) => m.color.setHSL((t * .12 + i / 3) % 1, 1, .6)); }
+const NEON_SUIT = new THREE.MeshStandardMaterial({ color: '#191329', emissive: '#7a2cff', emissiveIntensity: .35, roughness: .35, metalness: .3 });
+const NEON_TUBES = ['#ff3fb4', '#2ff3ff', '#fff04a'].map(c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false }));
 function adminLook(p, name) {
   if (!p || p.admin) return; p.admin = true; p.g.scale.setScalar(1.25);
-  if (!WING_GEO) { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.quadraticCurveTo(.15, .5, .55, .7); sh.quadraticCurveTo(.85, .78, 1.05, .62);
-    sh.quadraticCurveTo(.95, .5, .98, .42); sh.quadraticCurveTo(.8, .38, .86, .24); sh.quadraticCurveTo(.66, .22, .7, .06); sh.quadraticCurveTo(.5, .08, .5, -.08); sh.quadraticCurveTo(.3, -.04, .22, -.2); sh.quadraticCurveTo(.08, -.1, 0, 0);
-    WING_GEO = new THREE.ShapeGeometry(sh, 10); }
-  const wm = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff1cc', emissiveIntensity: .45, side: THREE.DoubleSide, roughness: .55 }), wm2 = new THREE.MeshStandardMaterial({ color: '#fff3e0', emissive: '#ffe0a8', emissiveIntensity: .35, side: THREE.DoubleSide, roughness: .6 });
-  p.wings = [1, -1].map(sd => { const w = new THREE.Group(); w.position.set(sd * .1, 1.02, -.2); const a = new THREE.Mesh(WING_GEO, wm); a.scale.set(sd * 1.3, 1.3, 1); w.add(a); const b = new THREE.Mesh(WING_GEO, wm2); b.scale.set(sd * .72, .72, 1); b.position.set(sd * .04, .04, .02); w.add(b); p.g.add(w); return w; });
-  const halo = new THREE.Mesh(new THREE.TorusGeometry(.24, .04, 8, 28), new THREE.MeshBasicMaterial({ color: '#ffd75e', toneMapped: false })); halo.rotation.x = Math.PI / 2; halo.position.y = SEASON === 'xmas' ? 1.02 : .62; (p.head || p.g).add(halo); p.halo = halo;
+  const isHead = m => { let q = m; while (q && q !== p.g) { if (q === p.head) return true; q = q.parent; } return false; };
+  const tm = p.body && p.body.material, bm = p.legs && p.legs[0] && p.legs[0].children[0] && p.legs[0].children[0].material;
+  p.g.traverse(m => { if (m.isMesh && !isHead(m) && (m.material === tm || m.material === bm)) m.material = NEON_SUIT; });
+  const tube = (r, y, mat, parent, tr = .028) => { const t = new THREE.Mesh(new THREE.TorusGeometry(r, tr, 6, 28), mat); t.rotation.x = Math.PI / 2; t.position.y = y; (parent || p.g).add(t); return t; };
+  tube(.2, .95, NEON_TUBES[0]); tube(.245, .8, NEON_TUBES[1]); tube(.262, .64, NEON_TUBES[2]); tube(.285, .5, NEON_TUBES[0], null, .028);
+  [-1, 1].forEach(sd => { const v = new THREE.Mesh(new THREE.BoxGeometry(.03, .5, .03), NEON_TUBES[1]); v.position.set(sd * .14, .72, .2); v.rotation.x = -.12; p.g.add(v); });
+  (p.arms || []).forEach((a, k) => { tube(.07, -.08, NEON_TUBES[k ? 2 : 0], a, .018); tube(.064, -.3, NEON_TUBES[1], a, .018); });
+  (p.legs || []).forEach((l, k) => { tube(.085, -.08, NEON_TUBES[k ? 0 : 2], l, .018); tube(.08, -.3, NEON_TUBES[1], l, .018); });
+  p.neon = true;
   const tag = p.el && p.el.querySelector('i'); if (tag) { tag.textContent = '👑 ' + clean(name || '운영자'); tag.classList.add('admin'); }
 }
 function dropPerson(p) { PEOPLE.delete(p); if (p.g.parent) p.g.parent.remove(p.g); p.el.remove(); }
@@ -3871,7 +3878,7 @@ function makeBike(col) {
 }
 function setRiding(p, on) { if (on && !p.bike) { p.bike = makeBike(p.bikeColor); p.g.add(p.bike); } if (p.bike) p.bike.visible = on; p.riding = on; }
 function animPerson(p, dt, moving) {
-  if (p.wings) { const t = performance.now() / 1000, a = Math.sin(t * 2.4) * .25; p.wings[0].rotation.y = -.5 - a; p.wings[1].rotation.y = .5 + a; if (p.halo) p.halo.position.y = (SEASON === 'xmas' ? 1.02 : .62) + Math.sin(t * 2) * .03; }
+  if (p.neon) neonTick();
   if (p.riding) {
     p.walk += dt * (moving ? 13 : 0); const s2 = Math.sin(p.walk) * .55;
     p.legs[0].rotation.x = -1.15 + s2; p.legs[1].rotation.x = -1.15 - s2;
