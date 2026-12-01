@@ -441,3 +441,12 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 .clbtns{display:grid;grid-template-columns:1fr 2fr;gap:8px}
 .clbtns button{border:0;border-radius:14px;padding:13px;font:inherit;font-size:16px;cursor:pointer;background:#ece5da;color:#4a3f4a}
 .clbtns .clsave{background:#e8789a;color:#fff}
+/* 📸 사진관 */
+.stuprev{display:flex;justify-content:center;background:#f3ece4;border-radius:14px;padding:8px}
+.stuprev canvas{width:216px;height:270px;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.stul{font-size:14px;color:#6e6a7a;margin-top:2px}
+.stuchips{display:flex;flex-wrap:wrap;gap:6px}
+.stuchips button{border:0;border-radius:999px;padding:8px 13px;background:#ece5da;font:inherit;font-size:14px;color:#4a3f4a;cursor:pointer}
+.stuchips button.on{background:#9a86cf;color:#fff}
+.stucap{border:1.5px solid #e6dfd4;border-radius:12px;padding:11px 12px;font:inherit;font-size:16px;background:#fff}
+.stushoot{position:sticky;bottom:0;box-shadow:0 -6px 14px rgba(251,248,242,.9);border:0;border-radius:14px;padding:14px;background:#9a86cf;color:#fff;font:inherit;font-size:17px;cursor:pointer}

@@ -2418,6 +2418,7 @@ function crowdDrop() { (SU.crowd || []).forEach(dropPerson); SU.crowd = []; }
 function crowdFrame(dt) { (SU.crowd || []).forEach((p, k) => { if (p.loopEmo && !p.emote) doEmote(p, p.loopEmo); animPerson(p, dt, false); placeLabel(p.el, p.g.position.x, p.g.position.y + 2.05, p.g.position.z, 30); }); }
 function dimRoom(h, s2, exp) { hemi.intensity = h; sun.intensity = s2; renderer.toneMappingExposure = exp; }
 let towelHat = null;
+THEMES.studio.enter = () => setTimeout(() => { if (curShop && curShop.theme === 'studio') openStudio(); }, 900);
 const VENUE_THEMES = {
   club: { wall: '#16121f', floor: '#0e0b16', own: true, sign: true, noLights: true, build(R, W, Dd) {
     const tiles = []; for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) { const t = mesh(new THREE.PlaneGeometry(1.9, 1.9), new THREE.MeshBasicMaterial({ color: '#333' }), -5 + i * 2, .02, -3.5 + j * 2, R); t.rotation.x = -Math.PI / 2; tiles.push(t); }
@@ -5773,8 +5774,8 @@ $('famMore').onclick = () => {
 };
 $('momLeave').onclick = () => { try { localStorage.setItem('bv_momleave_' + village, '1'); } catch { } UNREAD.set('mom:' + village, 0); talkBadge(); closeSheets(); toast('사랑방에서 나왔어요. 💬 대화에서 언제든 다시 들어갈 수 있어요', 3200); };
 $('famMail').onclick = () => { const r = famOpen && houses.get(famOpen); if (!r) return; closeSheets(); openMail(r); };
-$('bTalk').onclick = openTalk; $('bCloset').onclick = () => openCloset(zone === 'shop' && curShop && curShop.theme === 'closet' ? 'shop' : 'closet'); $('closetGo').onclick = () => openCloset('shop');
-setInterval(() => { const on = zone === 'shop' && !!curShop && curShop.theme === 'closet'; if ($('closetGo').hidden === on) $('closetGo').hidden = !on; }, 500); $('bTalkD').onclick = openTalk;
+$('bTalk').onclick = openTalk; $('bCloset').onclick = () => openCloset(zone === 'shop' && curShop && curShop.theme === 'closet' ? 'shop' : 'closet'); $('closetGo').onclick = () => { if (curShop && curShop.theme === 'studio') openStudio(); else openCloset('shop'); };
+setInterval(() => { const th = zone === 'shop' && curShop ? curShop.theme : '', on = th === 'closet' || th === 'studio'; if ($('closetGo').hidden === on) $('closetGo').hidden = !on; const lb = th === 'studio' ? '📸 사진 찍기' : '👗 옷 고르기'; if (on && $('closetGo').textContent !== lb) $('closetGo').textContent = lb; }, 500); $('bTalkD').onclick = openTalk;
 /* 차단 · 신고 */
 async function blockUser(uid, name) {
   if (!uid || uid === myUid) return;
@@ -5816,6 +5817,102 @@ function logSay(name, text, mine, place, uid, quiet) {
 }
 function drawSayLog() { const box = $('sayLog'), open = box.classList.contains('open'); box.innerHTML = ''; SAYLOG.slice(open ? -40 : -3).forEach(m => { const p = document.createElement('p'); if (m.mine) p.className = 'me'; if (m.place) { const i = document.createElement('i'); i.textContent = m.place; p.appendChild(i); } const b = document.createElement('b'); b.textContent = m.name; if (m.uid && !m.mine && open) { b.className = 'who'; b.onclick = ev => { ev.stopPropagation(); userMenu(m.uid, m.name, '전체 채팅', m.text); }; } p.appendChild(b); p.append(m.text); box.appendChild(p); }); box.scrollTop = box.scrollHeight; }
 $('sayLog').onclick = () => { const box = $('sayLog'); box.classList.toggle('open'); box.classList.remove('dim'); drawSayLog(); clearTimeout(sayLogT); sayLogT = setTimeout(() => { box.classList.remove('open'); box.classList.add('dim'); drawSayLog(); }, 20000); };
+/* ---------- 📸 사진관: 배경 · 포즈 · 가족 골라서 만삭·가족 사진 찍기 ---------- */
+const STUDIO_BG = [
+  { k: 'cream', n: '스튜디오' }, { k: 'flower', n: '꽃밭' }, { k: 'sky', n: '구름 하늘' }, { k: 'night', n: '별밤' }, { k: 'sunset', n: '노을 바다' },
+  { k: 'cherry', n: '벚꽃' }, { k: 'xmas', n: '크리스마스' }, { k: 'party', n: '생일 파티' }, { k: 'baby', n: 'BABY 풍선' }
+];
+const STUDIO_POSE = [{ k: 'stand', n: '바르게' }, { k: 'heart', n: '꽃받침' }, { k: 'wave', n: '손 흔들기' }, { k: 'belly', n: '배 감싸기' }, { k: 'cheer', n: '만세' }];
+const STU = { bg: 'cream', pose: 'heart', fam: false, cap: '', members: null };
+function studioBgTex(k) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const g = c.getContext('2d');
+  const grad = (stops) => { const gr = g.createLinearGradient(0, 0, 0, 1024); stops.forEach(([o, col]) => gr.addColorStop(o, col)); g.fillStyle = gr; g.fillRect(0, 0, 1024, 1024); };
+  const dots = (n, cols, rmin, rmax, y0 = 0, y1 = 1024) => { for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; g.beginPath(); g.arc(Math.random() * 1024, y0 + Math.random() * (y1 - y0), rmin + Math.random() * (rmax - rmin), 0, 7); g.fill(); } };
+  const cloud = (x, y, s, col = '#ffffff') => { g.fillStyle = col; [[0, 0, 1], [-.9, .25, .7], [.9, .25, .75], [-.4, -.35, .7], [.45, -.3, .65]].forEach(([dx, dy, r]) => { g.beginPath(); g.arc(x + dx * s, y + dy * s, r * s, 0, 7); g.fill(); }); };
+  if (k === 'cream') { grad([[0, '#fdf3ea'], [1, '#f3dccb']]); const r = g.createRadialGradient(512, 420, 80, 512, 420, 700); r.addColorStop(0, 'rgba(255,255,255,.7)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 1024, 1024); }
+  if (k === 'flower') { grad([[0, '#bfe4fb'], [.55, '#e9f6ff'], [.56, '#a8d98f'], [1, '#7cc06a']]); for (let i = 0; i < 260; i++) { const y = 580 + Math.random() * 440, s = 6 + (y - 560) / 30; g.fillStyle = ['#ff8fab', '#ffd166', '#ffffff', '#c9a7f0', '#ff6b6b'][i % 5]; for (let p = 0; p < 5; p++) { g.beginPath(); g.arc(Math.random() * 1024 + Math.cos(p * 1.26) * s, y + Math.sin(p * 1.26) * s, s * .7, 0, 7); g.fill(); } } cloud(200, 200, 60); cloud(780, 150, 50); }
+  if (k === 'sky') { grad([[0, '#9fd3ff'], [1, '#fde7f3']]); cloud(220, 260, 90); cloud(760, 220, 80); cloud(520, 520, 110); cloud(140, 760, 70); cloud(880, 720, 90); }
+  if (k === 'night') { grad([[0, '#1d2350'], [1, '#4a3a7a']]); dots(220, ['#ffffff', '#fff3b0', '#cfe0ff'], 1, 3.5); g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(780, 220, 90, 0, 7); g.fill(); g.fillStyle = '#25295a'; g.beginPath(); g.arc(820, 190, 85, 0, 7); g.fill(); g.font = '60px sans-serif'; g.fillStyle = '#ffe08a'; ['★', '★', '★'].forEach((s, i) => g.fillText(s, 150 + i * 300, 200 + (i % 2) * 120)); }
+  if (k === 'sunset') { grad([[0, '#ff9a8b'], [.45, '#ffd3a5'], [.6, '#ffb07c'], [.61, '#5ba4c9'], [1, '#2f6f9a']]); g.fillStyle = '#fff1c1'; g.beginPath(); g.arc(512, 620, 120, Math.PI, 0); g.fill(); g.globalAlpha = .5; for (let i = 0; i < 12; i++) g.fillRect(380 + Math.random() * 40, 640 + i * 18, 240 - i * 14, 5); g.globalAlpha = 1; }
+  if (k === 'cherry') { grad([[0, '#ffe6ef'], [1, '#fff8fb']]); g.strokeStyle = '#7a5a4a'; g.lineWidth = 22; g.beginPath(); g.moveTo(0, 120); g.quadraticCurveTo(300, 200, 520, 90); g.stroke(); g.lineWidth = 14; g.beginPath(); g.moveTo(1024, 260); g.quadraticCurveTo(800, 280, 640, 180); g.stroke(); dots(240, ['#ffc4d8', '#ffadc8', '#ffffff'], 8, 22, 0, 380); dots(80, ['#ffc4d8', '#ffadc8'], 5, 9, 380, 1024); }
+  if (k === 'xmas') { grad([[0, '#2f6b4f'], [1, '#1f4a38']]); dots(120, ['#ffffff'], 2, 6); g.fillStyle = '#3f8a5a'; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(860, 220 + i * 120); g.lineTo(700 - i * 30, 420 + i * 120); g.lineTo(1020 + i * 30, 420 + i * 120); g.fill(); } g.fillStyle = '#ffd166'; g.font = '90px sans-serif'; g.fillText('★', 815, 240); dots(30, ['#ff6b6b', '#ffd166', '#6bc5ff'], 8, 12, 300, 760); for (let x = 0; x < 1024; x += 64) { g.fillStyle = ['#ff6b6b', '#ffd166', '#6bc5ff', '#b6ff8a'][x / 64 % 4]; g.beginPath(); g.arc(x + 32, 70 + Math.sin(x / 90) * 20, 12, 0, 7); g.fill(); } }
+  if (k === 'party') { grad([[0, '#fff4d6'], [1, '#ffe0ec']]); for (let r = 0; r < 2; r++) for (let i = 0; i < 12; i++) { g.fillStyle = ['#ff8fab', '#ffd166', '#7cc2a8', '#a98ae0'][i % 4]; const x = i * 90 + r * 45, y = 60 + r * 90 + Math.sin(i / 11 * Math.PI) * 50; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 80, y); g.lineTo(x + 40, y + 80); g.fill(); } dots(90, ['#ff8fab', '#ffd166', '#7cc2a8', '#a98ae0'], 4, 9, 300, 1024); }
+  if (k === 'baby') { grad([[0, '#eaf4ff'], [1, '#fdf0f6']]); g.font = 'bold 190px "Jua", sans-serif'; g.textAlign = 'center'; [...'BABY'].forEach((ch, i) => { const x = 230 + i * 190, y = 300 + (i % 2) * 40; g.fillStyle = ['#ffb3c8', '#a9d1ff', '#ffe08a', '#b8e6c8'][i]; g.fillText(ch, x, y); g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.strokeText(ch, x, y); g.strokeStyle = '#c9c0c8'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y + 20); g.quadraticCurveTo(x + 20, y + 200, 512, 900); g.stroke(); }); }
+  return new THREE.CanvasTexture(c);
+}
+function posePerson(P, pose, belly) {
+  const [aL, aR] = P.arms;
+  // 머리가 크고 긴 머리가 어깨를 덮어서, 팔을 앞쪽으로 들어야 보여요
+  if (pose === 'heart') { aL.rotation.set(-1.75, 0, 1.0); aR.rotation.set(-1.75, 0, -1.0); }
+  if (pose === 'wave') { aR.rotation.set(-2.3, 0, .8); aL.rotation.z = .14; }
+  if (pose === 'cheer') { aL.rotation.set(-2.3, 0, -.75); aR.rotation.set(-2.3, 0, .75); }
+  if (pose === 'belly') { aL.rotation.set(-.9, 0, .6); aR.rotation.set(-.9, 0, -.6); if (!belly) { aL.rotation.x = aR.rotation.x = -.7; } }
+}
+async function studioMembers() {
+  if (STU.members) return STU.members; const r = myMemberRec(); if (!r || !sb) return (STU.members = []);
+  try { const { data } = await sb.from('bv_members').select('uid,name,look,is_mom,is_dad,is_friend').eq('house_id', r.data.id).eq('is_friend', false).order('created_at').limit(8); STU.members = (data || []); } catch { STU.members = []; }
+  return STU.members;
+}
+let stuR = null;
+function studioRender(W = 1080, H = 1350) {
+  if (!stuR) { try { stuR = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); stuR.toneMapping = THREE.NoToneMapping; stuR.shadowMap.enabled = true; } catch { return null; } }
+  const PW = W, PH = Math.round(H * .8); stuR.setSize(PW, PH, false);
+  const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#fff8ee', '#b8a8b0', .42));
+  const key = new THREE.DirectionalLight('#ffffff', .5); key.position.set(2.5, 4, 5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -2 }); sc.add(key);
+  const fill = new THREE.DirectionalLight('#ffe4f0', .18); fill.position.set(-3, 2, 3); sc.add(fill);
+
+  const floorC = { cream: '#efe0d2', flower: '#8ccf78', sky: '#f4ecf6', night: '#3a3368', sunset: '#f3d9b4', cherry: '#fbe3ea', xmas: '#f4f1ea', party: '#fbeede', baby: '#f2f6fb' }[STU.bg] || '#efe0d2';
+  const fl = new THREE.Mesh(new THREE.CircleGeometry(2.6, 40), new THREE.MeshToonMaterial({ color: floorC, gradientMap: toonGrad })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; sc.add(fl);
+  // 소품
+  const P = (geo, col, x, y, z) => { const m = new THREE.Mesh(geo, TN(col)); m.position.set(x, y, z); m.castShadow = true; sc.add(m); return m; };
+  if (STU.bg === 'party' || STU.bg === 'baby') [[-1.9, '#ff8fab'], [-2.3, '#ffd166'], [2.0, '#a9d1ff'], [2.4, '#b8e6c8']].forEach(([x, c], i) => { P(new THREE.SphereGeometry(.32, 14, 10), c, x, 2.4 + (i % 2) * .5, -.6).scale.set(1, 1.15, 1); P(new THREE.CylinderGeometry(.006, .006, 2.2, 4), '#bbbbbb', x, 1.2 + (i % 2) * .25, -.6); });
+  if (STU.bg === 'flower' || STU.bg === 'cherry' || STU.bg === 'cream') [-1, 1].forEach(s => { P(new THREE.CylinderGeometry(.3, .24, .5, 12), '#ffffff', s * 2.1, .25, -.3); for (let i = 0; i < 7; i++) P(new THREE.SphereGeometry(.14, 8, 6), ['#ff8fab', '#ffd166', '#ffffff', '#c9a7f0'][i % 4], s * 2.1 + Math.cos(i) * .22, .6 + (i % 3) * .1, -.3 + Math.sin(i) * .22); });
+  if (STU.bg === 'xmas') { [-1.9, 2.1].forEach((x, i) => { P(new THREE.BoxGeometry(.5, .45, .5), i ? '#ff6b6b' : '#6bc5ff', x, .23, -.2); P(new THREE.BoxGeometry(.52, .08, .52), '#ffd166', x, .3, -.2); }); }
+  if (STU.bg === 'night') { const moon = P(new THREE.SphereGeometry(.4, 16, 12), '#fff3c4', 2.1, .4, -.4); moon.scale.set(1, 1, .6); }
+  if (STU.bg === 'sunset') { P(new THREE.SphereGeometry(.18, 8, 6), '#ffc9a0', -2, .1, -.2).scale.set(1.4, .6, 1); P(new THREE.SphereGeometry(.14, 8, 6), '#ffe6c8', 2.1, .08, -.1).scale.set(1.3, .6, 1); }
+  // 사람들
+  const mom = [...myHouses.values()].some(v => v.is_mom);
+  let people = [{ look: myLook, belly: mom, me: true }];
+  if (STU.fam && STU.members) STU.members.filter(m => m.uid !== myUid).slice(0, 5).forEach(m => people.push({ look: m.look, belly: m.is_mom }));
+  const n = people.length, gap = n > 3 ? .72 : .85;
+  people.forEach((p, i) => { const g = new THREE.Group(); const parts = buildBody({ look: p.look, belly: p.belly }, g); posePerson(parts, STU.pose, p.belly); g.traverse(m => { if (m.isMesh) m.castShadow = true; }); g.position.set((i - (n - 1) / 2) * gap, 0, (i % 2) * .15); g.rotation.y = -((i - (n - 1) / 2) * gap) * .15; sc.add(g); });
+  const cam = new THREE.PerspectiveCamera(26, PW / PH, .1, 50); const span = Math.max(1, n * gap * .55);
+  cam.position.set(0, 1.15 + span * .12, 4.3 + span * 1.3); cam.lookAt(0, .92 + span * .08, 0);
+  { const D = 14, hh = 2 * D * Math.tan(THREE.MathUtils.degToRad(13)) * 1.04, bg = new THREE.Mesh(new THREE.PlaneGeometry(hh * PW / PH, hh), new THREE.MeshBasicMaterial({ map: studioBgTex(STU.bg), toneMapped: false, depthWrite: false })); bg.position.set(0, 0, -D); bg.renderOrder = -1; cam.add(bg); sc.add(cam); }   // 배경은 카메라에 붙여서 화면을 꽉 채워요
+  stuR.render(sc, cam);
+  // 액자 (폴라로이드) + 문구
+  const out = document.createElement('canvas'); out.width = W; out.height = H; const g = out.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); const pad = Math.round(44 * W / 1080); g.drawImage(stuR.domElement, pad, pad, W - pad * 2, PH - pad * 2 * (PH / W));
+  const ph = PH - pad * 2 * (PH / W);
+  const r = mainRec(), wi = r ? weekInfo(r.data.due) : null, d = new Date();
+  const cap = STU.cap.trim() || (r ? (r.data.born_on ? `${r.data.nick}네 가족` : `${r.data.nick} ${wi.w}주 ${wi.d}일 · D-${Math.max(0, wi.left)}`) : '콩알집 사진관');
+  const fs = W / 1080; g.fillStyle = '#3a2c3f'; g.textAlign = 'center'; g.font = `${Math.round(60 * fs)}px "Jua", "Gowun Dodum", sans-serif`; g.fillText(clean(cap).slice(0, 22), W / 2, pad + ph + (H - pad - ph) * .48);
+  g.fillStyle = '#a8949c'; g.font = `${Math.round(30 * fs)}px "Jua", sans-serif`; g.fillText(`${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()} · 콩알집 사진관`, W / 2, pad + ph + (H - pad - ph) * .78);
+  return { canvas: out, cap: clean(cap).slice(0, 22) };
+}
+async function openStudio() {
+  ping('studio'); STU.members = null;
+  const fam = myMemberRec() ? await studioMembers() : [];
+  const ov = popup('studioPop', `<header><b>📸 콩알집 사진관</b><button type="button" data-x>닫기</button></header>
+    <p class="sub">배경과 포즈를 고르고 찰칵! 옷은 <b>옷가게</b>·<b>옷장</b>에서 갈아입고 오면 그대로 찍혀요.</p>
+    <div class="stuprev"><canvas width="324" height="405"></canvas></div>
+    <b class="stul">배경</b><div class="stuchips" data-k="bg">${STUDIO_BG.map(b => `<button type="button" data-v="${b.k}">${b.n}</button>`).join('')}</div>
+    <b class="stul">포즈</b><div class="stuchips" data-k="pose">${STUDIO_POSE.map(b => `<button type="button" data-v="${b.k}">${b.n}</button>`).join('')}</div>
+    ${fam.length > 1 ? `<b class="stul">누구랑</b><div class="stuchips" data-k="fam"><button type="button" data-v="0">나만</button><button type="button" data-v="1">우리 가족 다 같이 (${Math.min(6, fam.length)}명)</button></div>` : ''}
+    <input type="text" class="stucap" maxlength="22" placeholder="사진 아래 문구 (비우면 주수가 들어가요)">
+    <button type="button" class="stushoot">📸 찰칵, 찍기</button>`);
+  ov.classList.add('closet');
+  const prev = () => { const res = studioRender(540, 675); if (!res) return; const c = ov.querySelector('.stuprev canvas'); c.getContext('2d').drawImage(res.canvas, 0, 0, 324, 405); ov.querySelectorAll('.stuchips').forEach(box => box.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(box.dataset.k === 'fam' ? +STU.fam : STU[box.dataset.k]) === b.dataset.v))); };
+  ov.querySelectorAll('.stuchips button').forEach(b => b.onclick = () => { const k = b.parentElement.dataset.k; STU[k] = k === 'fam' ? b.dataset.v === '1' : b.dataset.v; prev(); });
+  const ci = ov.querySelector('.stucap'); ci.value = STU.cap; let ct = 0; ci.oninput = () => { STU.cap = ci.value; clearTimeout(ct); ct = setTimeout(prev, 400); };
+  ov.querySelector('.stushoot').onclick = async () => {
+    $('fade').classList.add('on'); await sleep(120); const res = studioRender(1080, 1350); $('fade').classList.remove('on'); if (!res) { toast('사진을 찍지 못했어요'); return; }
+    ov.remove(); const url = res.canvas.toDataURL('image/jpeg', .9); boothShot = { url, cap: res.cap, canvas: res.canvas };
+    $('boothImg').src = url; $('boothSave').href = url; $('boothSave').download = '콩알집 사진관.jpg'; $('boothCap').textContent = res.cap; $('boothAlbum').hidden = !myMemberRec(); $('boothAlbum').disabled = false; $('boothAlbum').textContent = '아기방 앨범에 넣기'; $('boothView').hidden = false;
+    if (me) doEmote(me, 'heart'); track('studio_shot', STU.bg);
+  };
+  prev();
+}
 /* 🌏 마을 전체 채팅: 어디서 말하든 모두의 대화 목록에 떠요 (말풍선은 같은 곳에 있는 사람만) */
 let gch = null, gHist = false;
 function sayPlace() {
@@ -5858,8 +5955,8 @@ async function closetInit() {
     else if (CLS.owned.size) closetSaveRemote();
   } catch { }
 }
-const clR = (() => { try { const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .95; return r; } catch { return null; } })();
-const clScene = new THREE.Scene(); clScene.add(new THREE.HemisphereLight('#fff6e8', '#9a8a90', .7)); { const d = new THREE.DirectionalLight('#ffffff', .8); d.position.set(2, 3, 4); clScene.add(d); }
+const clR = (() => { try { const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); return r; } catch { return null; } })();
+const clScene = new THREE.Scene(); clScene.add(new THREE.HemisphereLight('#fff6e8', '#9a8a90', .45)); { const d = new THREE.DirectionalLight('#ffffff', .5); d.position.set(2, 3, 4); clScene.add(d); }
 const clCam = new THREE.PerspectiveCamera(30, 1, .1, 20);
 const CL_VIEW = { top: [.75, 1.15, 3.0, .8], bot: [.7, .8, 3.0, .45], shoe: [.5, .5, 2.0, .15], hat: [.5, 1.6, 2.4, 1.45], all: [.9, 1.3, 4.4, .92] };
 const clThumbCache = new Map();
