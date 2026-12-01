@@ -3392,7 +3392,7 @@ async function loadPhotos(rec) {
 let viewing = null;
 async function openPhoto(slot) {
   const rec = inRoom; if (!rec) return; const f = RU.frames.find(x => x.slot === slot); if (!f) return;
-  const member = myHouses.has(rec.data.id); viewing = { rec, f };
+  const member = myHouses.has(rec.data.id) && !myHouses.get(rec.data.id).is_friend; viewing = { rec, f };
   $('pvImg').hidden = true; $('pvEmpty').hidden = true; $('pvCap').textContent = '';
   if (f.photo) { const url = await signedUrl(f.photo.path); if (url) { $('pvImg').src = url; $('pvImg').hidden = false; } $('pvCap').textContent = (f.photo.week ? f.photo.week + '주 · ' : '') + (f.photo.caption || ''); }
   else { $('pvEmpty').textContent = member ? '사진을 올리면 액자에 자동으로 걸려요.' : '비어 있는 액자예요.'; $('pvEmpty').hidden = false; }
@@ -3682,7 +3682,7 @@ $('memAlbum').onclick = () => { closeMemory(); openAlbum(); };
 // 앨범
 async function openAlbum() { ping('album');
   const rec = inRoom || mainRec(); if (!rec) return;
-  const member = myHouses.has(rec.data.id), mom = member && isParent(rec.data.id);
+  const member = myHouses.has(rec.data.id) && !myHouses.get(rec.data.id).is_friend, mom = member && isParent(rec.data.id);
   $('albumTitle').textContent = `${rec.data.nick}네 앨범`; $('albumAdd').hidden = !member; $('albumCap').hidden = true; $('albumAdd').textContent = '📷 사진 올리기';
   const box = $('albumGrid'); box.innerHTML = '<p class="empty">사진을 불러오는 중…</p>'; openSheet('sheetAlbum');
   let off = 0; box.innerHTML = '';
@@ -3704,7 +3704,7 @@ async function openAlbum() { ping('album');
 /* ---------- 📷 사진 올리기: 올리는 곳은 하나, 보여주는 곳(액자·추억 극장·이번 주의 한 장)은 알아서 ---------- */
 async function openUpload(opt = {}) {
   const rec = inRoom || mainRec(); if (!rec || !sb) return; const h = rec.data;
-  if (!myHouses.has(h.id)) { toast('가족만 사진을 올릴 수 있어요'); return; }
+  if (!myHouses.has(h.id) || myHouses.get(h.id).is_friend) { toast('사진은 가족만 올릴 수 있어요. 친구는 구경하고 응원할 수 있어요 💗'); return; }
   const wNow = Math.min(40, weekInfo(h.due).w), wk = opt.week || (!h.born_on && wNow >= 4 ? wNow : 0);
   const ov = popup('upl', `<header><b>📷 사진 올리기</b><button type="button" data-x>닫기</button></header>
     <p class="sub">사진은 <b>앨범 한 곳</b>에 모여요. 방 액자, 추억 극장${h.born_on ? ', 월별 성장 사진' : ', 이번 주의 한 장'}이 알아서 보여줘요.</p>
@@ -3932,6 +3932,26 @@ async function loadYardItems(ids) {
   if (!sb || !ids.length) return;
   const { data } = await sb.from('bv_gifts').select(ITEM_COLS).in('house_id', ids).eq('in_room', false).eq('stored', false).order('id').limit(3000);
   (data || []).forEach(r => { const rec = houses.get(r.house_id); if (!rec || rec.items.some(o => o.row.id === r.id)) return; rec.items.push(addItemObj(r, rec.pos)); });
+  ids.filter(id => myHouses.has(id)).forEach(id => houseFlowers(houses.get(id)).catch(() => { }));
+}
+// 🌸 오늘의 콩알을 이어서 기록한 날만큼 집 앞 꽃밭에 꽃이 피어요 (최대 14송이)
+async function houseFlowers(rec) {
+  if (!rec || !sb || !myUid) return; const id = rec.data.id, now = Date.now() + 9 * 3600000, from = new Date(now - 15 * 86400000).toISOString().slice(0, 10);
+  const { data } = await sb.from('bv_daily').select('day').eq('house_id', id).gte('day', from); const days = new Set((data || []).map(r => r.day));
+  let streak = 0; for (let k = 0; k < 15; k++) { const d = new Date(now - k * 86400000).toISOString().slice(0, 10); if (days.has(d)) streak++; else if (k > 0) break; }
+  const n = Math.min(14, streak); if (rec.flowerN === n) return; rec.flowerN = n;
+  if (rec.flowerG) { rec.g.remove(rec.flowerG); rec.flowerG = null; } if (!n) return;
+  const g = new THREE.Group(); rec.g.add(g); rec.flowerG = g;
+  const cols = ['#ff8fa8', '#f9d36b', '#c7a4f0', '#ffffff', '#ff9f6b', '#9fd2ff', '#f6a8bd'], stem = M('#5e9c5a'), leaf = M('#7fb77a');
+  mesh(new THREE.BoxGeometry(2.7, .16, .55), M('#8a6248'), -2.25, .08, D / 2 + .45, g); mesh(new THREE.BoxGeometry(2.7, .16, .55), M('#8a6248'), 2.25, .08, D / 2 + .45, g);
+  for (let i = 0; i < n; i++) {
+    const side = i % 2 ? 1 : -1, k = Math.floor(i / 2), x = side * (1.15 + k * .36), z = D / 2 + .38 + (k % 2) * .16, h = .42 + ((i * 37) % 10) / 40, c = cols[i % cols.length];
+    mesh(new THREE.CylinderGeometry(.025, .03, h, 5), stem, x, h / 2 + .1, z, g);
+    const lf = mesh(new THREE.SphereGeometry(.09, 6, 4), leaf, x + .07, .25, z, g); lf.scale.set(1, .4, .6);
+    for (let p = 0; p < 5; p++) { const a = p / 5 * Math.PI * 2; mesh(new THREE.SphereGeometry(.07, 6, 4), S(c, { emissive: c, emissiveIntensity: .15 }), x + Math.cos(a) * .08, h + .12, z + Math.sin(a) * .08, g); }
+    mesh(new THREE.SphereGeometry(.05, 6, 4), S('#f6c94a', { emissive: '#f6c94a', emissiveIntensity: .3 }), x, h + .14, z, g);
+  }
+  if (n >= 7) { const sg = signMesh([`🌸 ${streak}일째 기록 중`], 1.5, .32, '#fff8ec', '#c9614a'); sg.position.set(-3.75, .55, D / 2 + .75); g.add(sg); mesh(new THREE.CylinderGeometry(.03, .03, .45, 5), M('#8a6248'), -3.75, .22, D / 2 + .7, g); }
 }
 async function reloadHouseItems(id) {
   const rec = houses.get(id); if (!rec) return;
@@ -4985,7 +5005,7 @@ async function dailySection(h) {
         else ({ error } = await sb.from('bv_daily').insert({ house_id: id, mood: k, note, week: born ? null : weekInfo(h.due).w }));
         if (error) throw error;
         if (!todayMine) { try { await sb.from('bv_famchat').insert({ house_id: id, body: `🫘 오늘의 콩알 · ${born ? `${h.nick}${josa(h.nick, '는', '는')} 오늘 ` : '엄마는 오늘 '}${m[1]} ${m[2]}${note ? ` · “${note}”` : ''}`.slice(0, 300) }); } catch { } }
-        hearts(me.g.position, 5); toast(todayMine ? '오늘 기록을 바꿨어요' : `${m[1]} 기록했어요! 가족에게도 알렸어요`, 2400); ping('daily');
+        hearts(me.g.position, 5); toast(todayMine ? '오늘 기록을 바꿨어요' : `${m[1]} 기록했어요! 가족에게도 알렸어요 · 집 앞에 꽃이 하나 피었어요 🌸`, 2600); ping('daily'); const hr = houses.get(id); if (hr) { hr.flowerN = -1; houseFlowers(hr).catch(() => { }); }
         const hint = ov.querySelector('#dHint'); if (hint) hint.textContent = '✓ 오늘 기록했어요'; const last = ov.querySelector('.dstrip span:last-child'); if (last && last.firstChild) last.firstChild.textContent = m[1];
       } catch (er) { toast(errText(er, '기록하지 못했어요')); }
     });
@@ -5178,7 +5198,7 @@ $('mapC').addEventListener('click', e => {
 
 /* ---------- 위 카드 ---------- */
 function refreshCard() {
-  { const homeZ = zone === 'village' || zone === 'room'; $('bGift').hidden = !homeZ; $('bDecor').hidden = !homeZ; $('bMail').hidden = true; $('bPhoto').hidden = !(zone === 'room' && inRoom && myHouses.has(inRoom.data.id)); }
+  { const homeZ = zone === 'village' || zone === 'room'; $('bGift').hidden = !homeZ; $('bDecor').hidden = !homeZ; $('bMail').hidden = true; $('bPhoto').hidden = !(zone === 'room' && inRoom && myHouses.has(inRoom.data.id) && !myHouses.get(inRoom.data.id).is_friend); }
   $('bikeBtn').hidden = zone === 'room' || zone === 'shop' || zone === 'cafe';
   if (zone === 'aqua') { $('bPlazaT').textContent = '거리로'; $('cardTitle').textContent = '콩알 아쿠아리움 🐋'; const sh = aquaShow(); $('cardLine').textContent = sh.on ? '🦭 지금 물개 공연 중이에요!' : `메인 수조 · 해저 터널 · 해파리관 · 펭귄 · 물개 공연 ${sh.next}분 뒤`; $('cardSize').hidden = true; resize(); return; }
   if (zone === 'hotel' || zone === 'hroom') { $('bPlazaT').textContent = '거리로'; $('cardTitle').textContent = '콩알 그랜드 호텔 🏨'; $('cardLine').textContent = zone === 'hroom' ? (HR.lounge ? '40층 스카이 라운지' : `${HR.f}층 · ${HR.no}`) : HT.mode === 'hall' ? `${HT.floor}층 객실 복도` : '1층 로비 · 엘리베이터로 올라가요'; $('cardSize').hidden = true; resize(); return; }
