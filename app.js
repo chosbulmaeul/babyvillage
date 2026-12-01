@@ -31,12 +31,46 @@ async function ensureAuth() {
   const { data: s } = await sb.auth.getSession();
   if (s && s.session) {   // 저장된 계정이 서버에서 지워졌으면(초기화 등) 새로 시작해요
     const { data: u, error: ue } = await sb.auth.getUser();
-    if (u && u.user) { myUid = u.user.id; return myUid; }
+    if (u && u.user) { myUid = u.user.id; authFrom(u.user); return myUid; }
     if (ue && (ue.status === 401 || ue.status === 403 || /not.*found|does not exist|invalid/i.test(ue.message || ''))) { try { await sb.auth.signOut({ scope: 'local' }); } catch { } }
     else { myUid = s.session.user.id; return myUid; }   // 잠깐 연결이 안 될 때는 그대로 써요
   }
   const { data, error } = await sb.auth.signInAnonymously();
-  if (error) throw error; myUid = data.user.id; return myUid;
+  if (error) throw error; myUid = data.user.id; authFrom(data.user); return myUid;
+}
+/* ---------- 💬 카카오 연결: 사진을 올리기 전에 계정을 지켜요 (지금 쓰던 기록은 그대로 이어져요) ---------- */
+const AUTH = { anon: true, kakao: false, name: '' }, KAKAO = { ready: null };
+function authFrom(user) { if (!user) return; AUTH.anon = !!user.is_anonymous; AUTH.kakao = (user.identities || []).some(i => i.provider === 'kakao'); const md = user.user_metadata || {}; AUTH.name = md.name || md.full_name || md.nickname || md.preferred_username || ''; }
+async function kakaoReady() {
+  if (KAKAO.ready !== null) return KAKAO.ready;
+  try { const r = await fetch(SB_URL + '/auth/v1/settings', { headers: { apikey: SB_KEY } }); const j = await r.json(); KAKAO.ready = !!(j.external && j.external.kakao); } catch { KAKAO.ready = false; }
+  return KAKAO.ready;
+}
+async function kakaoConnect(after, fresh) {
+  try { localStorage.setItem('bv_after_login', after || 'hi'); } catch { }
+  const redirectTo = location.origin + location.pathname;
+  if (!fresh && myUid && AUTH.anon) { const { error } = await sb.auth.linkIdentity({ provider: 'kakao', options: { redirectTo } }); if (error) toast(errText(error, '카카오 연결을 시작하지 못했어요')); return; }
+  const { error } = await sb.auth.signInWithOAuth({ provider: 'kakao', options: { redirectTo } }); if (error) toast(errText(error, '카카오 로그인을 시작하지 못했어요'));
+}
+// 사진을 올리려는 순간: 아직 카카오 연결 전이면 먼저 지켜요
+function openProtect(after) {
+  const ov = popup('protect', `<header><b>🔒 앨범 지키기</b><button type="button" data-x>닫기</button></header><div class="protect"><div class="big">📷💛</div><p><b>사진은 다시 찍을 수 없으니까요.</b><br>카카오로 한 번만 연결해 주세요.</p><ul><li>폰을 바꾸거나 인터넷 기록을 지워도 <b>앨범이 그대로</b> 남아요</li><li>지금까지 만든 집, 대화, 기록도 <b>모두 그대로</b> 이어져요</li><li>카카오 이름과 프로필만 받아요. 다른 사람에게 보이지 않아요</li></ul><button type="button" class="kakao" id="pkGo"><span aria-hidden="true">💬</span> 카카오로 연결하기</button><p class="fine" style="margin-top:8px">사진 올리기를 뺀 모든 기능은 연결 없이도 쓸 수 있어요.</p></div>`);
+  ov.querySelector('#pkGo').onclick = () => { ping('kakao_try'); kakaoConnect(after); };
+}
+// 카카오에서 돌아왔을 때
+async function kakaoReturn() {
+  const q = new URLSearchParams(location.search + '&' + location.hash.replace(/^#/, '')), code = q.get('error_code') || '', err = q.get('error_description') || q.get('error') || '';
+  let after = ''; try { after = localStorage.getItem('bv_after_login') || ''; localStorage.removeItem('bv_after_login'); } catch { }
+  if (err) { history.replaceState(null, '', location.pathname);
+    if (/identity_already_exists|already.*linked|already been linked/i.test(code + ' ' + err)) {
+      const ov = popup('kexist', `<header><b>💬 이미 연결된 카카오 계정이에요</b><button type="button" data-x>닫기</button></header><p class="sub">이 카카오 계정은 이미 콩알집에 쓰던 기록이 있어요. 그 계정으로 로그인하면 <b>예전 집과 앨범</b>이 보여요.</p><p class="sub">${myHouses.size ? '⚠️ 이 기기에서 방금 새로 만든 집은 카카오 계정에 옮겨지지 않아요.' : ''}</p><button type="button" class="kakao" id="keGo">💬 그 계정으로 로그인</button>`);
+      ov.querySelector('#keGo').onclick = () => kakaoConnect('hi', true); return;
+    }
+    if (after) toast('카카오 연결을 마치지 못했어요. 다시 한 번 해 주세요', 3500); return;
+  }
+  if (!after) return;
+  const { data } = await sb.auth.getUser(); if (data && data.user) authFrom(data.user);
+  if (AUTH.kakao) { ping('kakao_ok'); toast(`💬 카카오 연결 완료${AUTH.name ? ` · ${clean(AUTH.name)}님` : ''}! 이제 앨범이 안전하게 지켜져요`, 3800); if (after === 'upload') setTimeout(() => { if (mainRec()) openUpload(); }, 2600); }
 }
 
 /* ---------- 주수 ---------- */
@@ -3705,6 +3739,7 @@ async function openAlbum() { ping('album');
 async function openUpload(opt = {}) {
   const rec = inRoom || mainRec(); if (!rec || !sb) return; const h = rec.data;
   if (!myHouses.has(h.id) || myHouses.get(h.id).is_friend) { toast('사진은 가족만 올릴 수 있어요. 친구는 구경하고 응원할 수 있어요 💗'); return; }
+  if (AUTH.anon && await kakaoReady()) { openProtect('upload'); return; }
   const wNow = Math.min(40, weekInfo(h.due).w), wk = opt.week || (!h.born_on && wNow >= 4 ? wNow : 0);
   const ov = popup('upl', `<header><b>📷 사진 올리기</b><button type="button" data-x>닫기</button></header>
     <p class="sub">사진은 <b>앨범 한 곳</b>에 모여요. 방 액자, 추억 극장${h.born_on ? ', 월별 성장 사진' : ', 이번 주의 한 장'}이 알아서 보여줘요.</p>
@@ -5063,7 +5098,9 @@ async function deleteHouseFully(id) { await wipeStorageFolder(id); const { error
 function openMyData() { ping('mydata');
   if (!sb || !myUid) { toast('잠시 후 다시 눌러 주세요'); return; }
   const rows = [...myHouses.entries()].map(([id, m]) => { const r = houses.get(id), nick = r ? r.data.nick : '우리 아기'; return m.is_mom ? `<button type="button" data-del="${id}" data-nick="${clean(nick)}">🗑 ${clean(nick)}네 집과 모든 기록 지우기</button>` : `<button type="button" data-leave="${id}">🚪 ${clean(nick)}네 집에서 나가기</button>`; }).join('');
-  const ov = popup('mydata', `<header><b>⚙️ 내 정보 관리</b><button type="button" data-x>닫기</button></header><p class="sub">지운 기록은 되돌릴 수 없어요. 소중한 사진은 먼저 휴대폰에 저장해 두세요.</p><div class="menu">${rows || '<p class="sub">아직 들어간 집이 없어요.</p>'}<button type="button" id="delMe">🧹 내 기록 모두 지우고 그만 쓰기</button></div><p class="sub" style="font-size:12px">개인정보 관련 문의: designlabs@kakao.com · <a href="legal/privacy.html" target="_blank" rel="noopener">개인정보처리방침</a></p>`);
+  const acct = AUTH.kakao ? `<p class="sub" style="background:#fff8d6;border-radius:12px;padding:8px 10px">💬 카카오 연결됨${AUTH.name ? ` · ${clean(AUTH.name)}` : ''} · 폰을 바꿔도 카카오로 로그인하면 그대로예요</p>` : `<button type="button" class="kakao" id="mdKakao" style="margin-bottom:8px">💬 카카오로 연결해서 앨범 지키기</button>`;
+  const ov = popup('mydata', `<header><b>⚙️ 내 정보 관리</b><button type="button" data-x>닫기</button></header>${acct}<p class="sub">지운 기록은 되돌릴 수 없어요. 소중한 사진은 먼저 휴대폰에 저장해 두세요.</p><div class="menu">${rows || '<p class="sub">아직 들어간 집이 없어요.</p>'}<button type="button" id="delMe">🧹 내 기록 모두 지우고 그만 쓰기</button></div><p class="sub" style="font-size:12px">개인정보 관련 문의: designlabs@kakao.com · <a href="legal/privacy.html" target="_blank" rel="noopener">개인정보처리방침</a></p>`);
+  { const kb = ov.querySelector('#mdKakao'); if (kb) kakaoReady().then(ok => { if (!ok) kb.remove(); else kb.onclick = () => kakaoConnect('hi'); }); }
   const sure = (b, text) => { if (b.dataset.sure) return true; b.dataset.sure = '1'; b.dataset.orig = b.textContent; b.textContent = text; b.style.borderColor = '#e2423a'; b.style.color = '#c0303a'; return false; };
   ov.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     if (!sure(b, `정말 지울까요? 사진·편지·대화가 모두 사라지고 되돌릴 수 없어요. 한 번 더 누르면 지워요`)) return;
@@ -5623,9 +5660,9 @@ async function loadMine() {
   myHouses.clear(); mainHouse = null;
   if (!sb) return;
   const { data: s } = await sb.auth.getSession(); if (!s || !s.session) return;
-  myUid = s.session.user.id;
+  myUid = s.session.user.id; authFrom(s.session.user);
   const { data } = await sb.from('bv_members').select('house_id,name,look,is_mom,is_dad,is_friend,created_at').eq('uid', myUid).order('created_at');
-  (data || []).forEach(m => myHouses.set(m.house_id, { name: m.name, look: m.look, is_mom: m.is_mom, is_dad: !!m.is_dad }));
+  (data || []).forEach(m => myHouses.set(m.house_id, { name: m.name, look: m.look, is_mom: m.is_mom, is_dad: !!m.is_dad, is_friend: !!m.is_friend }));
   const pref = store.get('bvMain');
   mainHouse = pref && myHouses.has(pref) ? pref : (data && data.length ? (data.find(m => m.is_mom) || data[0]).house_id : null);
   if (mainHouse) { const m = myHouses.get(mainHouse); myName = m.name || myName; myLook = LEGACY[m.look] || m.look || myLook; }
@@ -5971,6 +6008,8 @@ batchRoot(() => AIR.g, () => zone === 'air'); batchRoot(() => BEACH.g, () => zon
   if (mainHouse) { const { data } = await sb.from('bv_houses').select('village').eq('id', mainHouse).maybeSingle(); if (data) village = data.village; }
   const m = location.hash.match(/^#i-([a-z0-9]{8,40})$/);
   if (m && await showInvite(m[1])) return;
-  if (mainHouse) await enterWorld(mainHouse); else showScreen('intro');
+  if (mainHouse) await enterWorld(mainHouse); else { showScreen('intro'); kakaoReady().then(ok => { $('kakaoLogin').hidden = !ok || !AUTH.anon; }); }
+  kakaoReturn().catch(() => { });
 })();
+$('kakaoLogin').onclick = () => kakaoConnect('hi', true);
 addEventListener('hashchange', () => { const m = location.hash.match(/^#i-([a-z0-9]{8,40})$/); if (m) showInvite(m[1]); });
