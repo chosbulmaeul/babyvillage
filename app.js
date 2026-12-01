@@ -4756,6 +4756,9 @@ $('mailForm').onsubmit = async e => {
 let emoteSeq = 0, myEmote = '', saySeq = 0, mySay = '';
 $('bEmo').onclick = () => { $('emo').hidden = !$('emo').hidden; };
 $('emo').onclick = e => { const b = e.target.closest('button[data-e]'); if (!b) return; $('emo').hidden = true; resetMove(); doEmote(me, b.dataset.e); emoteSeq++; myEmote = b.dataset.e; pushMe(true); };
+/* 폰 키보드가 올라오면 한마디 입력줄을 키보드 바로 위로 */
+if (window.visualViewport) { const kb = () => { const v = window.visualViewport; const h = Math.max(0, window.innerHeight - v.height - v.offsetTop); document.documentElement.style.setProperty('--kb', (h > 60 ? h : 0) + 'px'); }; visualViewport.addEventListener('resize', kb); visualViewport.addEventListener('scroll', kb); }
+$('bSay').onclick = () => { $('say').classList.remove('mini'); $('sayIn').focus(); };   // 키보드가 바로 뜨도록 같은 터치 안에서 focus
 $('sayOpen').onclick = () => { $('say').classList.remove('mini'); setTimeout(() => $('sayIn').focus(), 30); };
 $('sayIn').addEventListener('blur', () => setTimeout(() => { if (!$('sayIn').value.trim() && document.activeElement !== $('sayIn')) $('say').classList.add('mini'); }, 250));
 $('say').onsubmit = e => { e.preventDefault(); setTimeout(() => $('say').classList.add('mini'), 50); const t = $('sayIn').value.trim().slice(0, 40); if (!t) return; say(me, t); logSay('나', t, true); mySay = t; saySeq++; pushMe(true); $('sayIn').value = ''; $('sayIn').blur(); };
