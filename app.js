@@ -5481,7 +5481,7 @@ let famOpen = null, talkSub = null;
 const nowIso = () => new Date().toISOString();
 function seenSave() { try { localStorage.setItem('bv_seen', JSON.stringify(SEEN)); } catch { } }
 function markSeen(k) { SEEN[k] = nowIso(); seenSave(); UNREAD.set(k, 0); talkBadge(); }
-function talkBadge() { let n = 0; UNREAD.forEach(v => n += v); const b = $('talkBadge'); b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n); if (!$('sheetTalk').hidden) drawTalk(); }
+function talkBadge() { let n = 0; UNREAD.forEach(v => n += v); ['talkBadge', 'talkBadgeD'].forEach(id => { const b = $(id); if (!b) return; b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n); }); if (!$('sheetTalk').hidden) drawTalk(); }
 function bump(k) { UNREAD.set(k, (UNREAD.get(k) || 0) + 1); talkBadge(); }
 function notifyPop(text, onTap) { const pop = $('wPop'); pop.innerHTML = ''; pop.append(text); const sm = document.createElement('small'); sm.textContent = '눌러서 보기'; pop.appendChild(sm); pop.hidden = false; pop.onclick = () => { pop.hidden = true; onTap(); }; clearTimeout(pop.t); pop.t = setTimeout(() => { pop.hidden = true; }, 8000); }
 async function talkInit() {
@@ -5553,7 +5553,7 @@ $('famMore').onclick = () => {
 };
 $('momLeave').onclick = () => { try { localStorage.setItem('bv_momleave_' + village, '1'); } catch { } UNREAD.set('mom:' + village, 0); talkBadge(); closeSheets(); toast('사랑방에서 나왔어요. 💬 대화에서 언제든 다시 들어갈 수 있어요', 3200); };
 $('famMail').onclick = () => { const r = famOpen && houses.get(famOpen); if (!r) return; closeSheets(); openMail(r); };
-$('bTalk').onclick = openTalk;
+$('bTalk').onclick = openTalk; $('bTalkD').onclick = openTalk;
 /* 차단 · 신고 */
 async function blockUser(uid, name) {
   if (!uid || uid === myUid) return;

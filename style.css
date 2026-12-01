@@ -411,9 +411,11 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 .protect ul{text-align:left;margin:8px 0 12px;padding-left:20px;font-size:14px;line-height:1.7}
 .nm i.admin{background:linear-gradient(135deg,#f6d36b,#e8a640);color:#4a3200;font-weight:700;box-shadow:0 0 10px rgba(246,211,107,.8)}
 /* 한마디: 폰에서는 아래 버튼(꾸미기 옆) → 누르면 키보드 바로 위 입력줄 */
-#bSay{display:none}
+#bSay,#bTalkD{display:none}
+#bTalkD{position:relative}#talkBadgeD{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;border-radius:10px;background:#e2423a;color:#fff;font:700 11px/19px var(--font-body);font-style:normal;padding:0 5px;text-align:center}
 @media (max-width:560px){
-  #bSay{display:flex}
+  #bSay,#bTalkD{display:flex}
+  #bTalk{display:none}
   #say{top:auto;bottom:calc(var(--kb,0px) + 10px + env(safe-area-inset-bottom,0px));z-index:40;background:rgba(255,248,238,.97);padding:6px;border-radius:18px;box-shadow:0 6px 20px rgba(58,47,69,.18)}
   #say input{height:42px;font-size:16px;background:#fff}
   #say>button:not(#sayOpen){padding:0 16px;font-size:15px}
