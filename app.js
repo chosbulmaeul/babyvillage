@@ -5302,8 +5302,14 @@ function joinChannel(name) {
   c.on('broadcast', { event: 'photo' }, ({ payload }) => { if (payload && inRoom && inRoom.data.id === payload.h) dressRoom(inRoom); });
   c.on('broadcast', { event: 'mail' }, ({ payload }) => { if (payload && myHouses.has(payload.h)) { const r = houses.get(payload.h); if (r) toast(`${r.data.nick}네 우편함에 새 편지가 왔어요`); } });
   c.on('broadcast', { event: 'house' }, () => loadVillage());
-  c.subscribe(s => { if (ch === c && s === 'SUBSCRIBED') { chReady = true; lastSent = ''; pushMe(true); } });
+  c.subscribe((s, err) => { window.__bvch = { name, s, err: err ? String(err.message || err) : '' }; if (ch !== c) return;
+    if (s === 'SUBSCRIBED') { chReady = true; lastSent = ''; pushMe(true); }
+    else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED') { chReady = false; clearTimeout(chRetry); chRetry = setTimeout(() => { if (ch === c && chName === name) joinChannel(name); }, 4000); }   // 끊기면 다시 붙어요
+  });
 }
+let chRetry = 0;
+// 화면을 다시 켰을 때 연결이 끊겨 있으면 다시 붙어요
+document.addEventListener('visibilitychange', () => { if (!document.hidden && chName && (!ch || !chReady)) joinChannel(chName); });
 
 /* ---------- 귓속말: 캐릭터를 누르면 두 사람만 보는 대화 ---------- */
 let wOpen = null, wSub = null;
@@ -5660,7 +5666,10 @@ async function loadMine() {
   myHouses.clear(); mainHouse = null;
   if (!sb) return;
   const { data: s } = await sb.auth.getSession(); if (!s || !s.session) return;
-  myUid = s.session.user.id; authFrom(s.session.user);
+  { const { data: u, error: ue } = await sb.auth.getUser();   // 서버에서 지워진 계정이면 새로 시작해요 (실시간 연결도 막혀요)
+    if (!(u && u.user) && ue && (ue.status === 401 || ue.status === 403 || /not.*found|does not exist|invalid|missing/i.test(ue.message || ''))) { try { await sb.auth.signOut({ scope: 'local' }); } catch { } return; }
+    if (u && u.user) authFrom(u.user); }
+  myUid = s.session.user.id; if (!AUTH.kakao) authFrom(s.session.user);
   const { data } = await sb.from('bv_members').select('house_id,name,look,is_mom,is_dad,is_friend,created_at').eq('uid', myUid).order('created_at');
   (data || []).forEach(m => myHouses.set(m.house_id, { name: m.name, look: m.look, is_mom: m.is_mom, is_dad: !!m.is_dad, is_friend: !!m.is_friend }));
   const pref = store.get('bvMain');
