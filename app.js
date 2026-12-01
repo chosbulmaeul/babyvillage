@@ -3945,13 +3945,13 @@ async function houseFlowers(rec) {
   const cols = ['#ff8fa8', '#f9d36b', '#c7a4f0', '#ffffff', '#ff9f6b', '#9fd2ff', '#f6a8bd'], stem = M('#5e9c5a'), leaf = M('#7fb77a');
   mesh(new THREE.BoxGeometry(2.7, .16, .55), M('#8a6248'), -2.25, .08, D / 2 + .45, g); mesh(new THREE.BoxGeometry(2.7, .16, .55), M('#8a6248'), 2.25, .08, D / 2 + .45, g);
   for (let i = 0; i < n; i++) {
-    const side = i % 2 ? 1 : -1, k = Math.floor(i / 2), x = side * (1.15 + k * .36), z = D / 2 + .38 + (k % 2) * .16, h = .42 + ((i * 37) % 10) / 40, c = cols[i % cols.length];
-    mesh(new THREE.CylinderGeometry(.025, .03, h, 5), stem, x, h / 2 + .1, z, g);
-    const lf = mesh(new THREE.SphereGeometry(.09, 6, 4), leaf, x + .07, .25, z, g); lf.scale.set(1, .4, .6);
-    for (let p = 0; p < 5; p++) { const a = p / 5 * Math.PI * 2; mesh(new THREE.SphereGeometry(.07, 6, 4), S(c, { emissive: c, emissiveIntensity: .15 }), x + Math.cos(a) * .08, h + .12, z + Math.sin(a) * .08, g); }
-    mesh(new THREE.SphereGeometry(.05, 6, 4), S('#f6c94a', { emissive: '#f6c94a', emissiveIntensity: .3 }), x, h + .14, z, g);
+    const side = i % 2 ? 1 : -1, k = Math.floor(i / 2), x = side * (1.15 + k * .34), z = D / 2 + .38 + (k % 2) * .16, h = .62 + ((i * 37) % 10) / 30, c = cols[i % cols.length];
+    mesh(new THREE.CylinderGeometry(.035, .04, h, 5), stem, x, h / 2 + .1, z, g);
+    const lf = mesh(new THREE.SphereGeometry(.13, 6, 4), leaf, x + .1, .32, z, g); lf.scale.set(1, .4, .6);
+    for (let p = 0; p < 5; p++) { const a = p / 5 * Math.PI * 2; mesh(new THREE.SphereGeometry(.1, 6, 4), S(c, { emissive: c, emissiveIntensity: .18 }), x + Math.cos(a) * .12, h + .14, z + Math.sin(a) * .12, g); }
+    mesh(new THREE.SphereGeometry(.075, 6, 4), S('#f6c94a', { emissive: '#f6c94a', emissiveIntensity: .3 }), x, h + .17, z, g);
   }
-  if (n >= 7) { const sg = signMesh([`🌸 ${streak}일째 기록 중`], 1.5, .32, '#fff8ec', '#c9614a'); sg.position.set(-3.75, .55, D / 2 + .75); g.add(sg); mesh(new THREE.CylinderGeometry(.03, .03, .45, 5), M('#8a6248'), -3.75, .22, D / 2 + .7, g); }
+  if (n >= 7) { const sg = signMesh([`🌸 ${streak}일째 기록 중`], 1.9, .42, '#fff8ec', '#c9614a'); sg.position.set(0, 2.55, D / 2 + .12); g.add(sg); }
 }
 async function reloadHouseItems(id) {
   const rec = houses.get(id); if (!rec) return;
