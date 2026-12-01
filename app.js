@@ -5298,7 +5298,7 @@ function myState() {
 function pushMe(force) {
   if (!ch || !chReady || !me) return;
   const now = performance.now(); if (!force && now - lastPush < 200) return;
-  const st = myState(), s = JSON.stringify(st); if (s === lastSent) return;
+  const st = myState(); st.ts = Math.floor(Date.now() / 10000) * 10; const s = JSON.stringify(st); if (s === lastSent) return;   // ts: 10초마다 살아 있다는 표시
   lastPush = now; lastSent = s; ch.track(st).catch(() => {});
 }
 function broadcast(event, payload) { if (ch && chReady) ch.send({ type: 'broadcast', event, payload }).catch(() => {}); }
@@ -5312,10 +5312,13 @@ function joinChannel(name) {
     const ps = c.presenceState(), seen = new Set();
     for (const [k, arr] of Object.entries(ps)) {
       if (k === myKey || !arr || !arr.length) continue; const s = arr[arr.length - 1]; if (typeof s.x !== 'number') continue;
+      if (s.u && myUid && s.u === myUid) continue;   // 같은 계정으로 다른 기기에서 들어온 나는 안 그려요
+      if (s.ts && Math.abs(Date.now() / 1000 - s.ts) > 120) continue;   // 오래 소식 없는 유령은 빼요
+      if (s.u && Object.entries(ps).some(([k2, a2]) => k2 !== k && k2 !== myKey && a2 && a2.length && a2[a2.length - 1].u === s.u && (a2[a2.length - 1].ts || 0) > (s.ts || 0))) continue;   // 같은 사람이 여러 번 잡히면 가장 최근 것만
       seen.add(k); let v = peers.get(k);
       const fam = s.h && myHouses.has(s.h);
       if (!v || v.k !== s.k || v.name !== s.n) { if (v) dropPerson(v.p); const p = makePerson({ name: String(s.n || '이웃').slice(0, 12), look: s.k, belly: !!s.b, cls: fam ? 'fam' : '' }); p.g.position.set(s.x, 0, s.z); v = { p, k: s.k, name: s.n, es: s.es, ss: s.ss }; peers.set(k, v); }
-      v.u = typeof s.u === 'string' ? s.u : ''; if (v.u && ADMINS.has(v.u) && !v.p.admin) adminLook(v.p, v.name); v.tx = s.x; v.tz = s.z; v.tr = s.r; v.rm = s.rm || ''; v.sw = s.sw || ''; v.p.sitH = typeof s.st === 'number' ? Math.min(40, Math.max(0, s.st)) : 0; if (!!s.bk !== v.p.riding) setRiding(v.p, !!s.bk);
+      v.u = typeof s.u === 'string' ? s.u : ''; v.ts = s.ts || 0; if (v.u && ADMINS.has(v.u) && !v.p.admin) adminLook(v.p, v.name); v.tx = s.x; v.tz = s.z; v.tr = s.r; v.rm = s.rm || ''; v.sw = s.sw || ''; v.p.sitH = typeof s.st === 'number' ? Math.min(40, Math.max(0, s.st)) : 0; if (!!s.bk !== v.p.riding) setRiding(v.p, !!s.bk);
       if (s.es !== v.es) { v.es = s.es; if (['wave', 'jump', 'heart', 'dance'].includes(s.e)) doEmote(v.p, s.e); }
       if (s.ss !== v.ss) { v.ss = s.ss; if (typeof s.s === 'string' && s.s && !BLOCK.has(v.u)) { say(v.p, s.s.slice(0, 40)); if (v.p.g.visible) logSay(v.name || '이웃', s.s.slice(0, 40), false); } }
     }
@@ -5332,6 +5335,7 @@ function joinChannel(name) {
   });
 }
 let chRetry = 0;
+setInterval(() => { if (ch && chReady && me) pushMe(true); const now = Date.now() / 1000; for (const [k, v] of peers) if (v.ts && now - v.ts > 120) { dropPerson(v.p); peers.delete(k); } }, 10000);
 // 화면을 다시 켰을 때 연결이 끊겨 있으면 다시 붙어요
 document.addEventListener('visibilitychange', () => { if (!document.hidden && chName && (!ch || !chReady)) joinChannel(chName); });
 
