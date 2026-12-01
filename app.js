@@ -5300,23 +5300,30 @@ function myState() {
   return { n: myName.slice(0, 12), k: myLook, b: [...myHouses.values()].some(v => v.is_mom) ? 1 : 0, h: mainHouse || '', x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: +me.g.rotation.y.toFixed(2), rm: curRm(), e: myEmote, es: emoteSeq, s: mySay, ss: saySeq, sw: swinging ? swinging.data.id : '', st: me.sitH || 0, bk: me.riding ? 1 : 0, u: myUid || '' };
 }
 function curRm() { return zone === 'room' && inRoom ? inRoom.data.id : zone === 'shop' && curShop ? 'shop:' + curShop.id : zone === 'cafe' ? 'cafe:' + village : ROOF.on && ROOF.door ? 'roof:' + ROOF.door.shop.n : zone === 'hotel' ? 'hotel:' + (HT.mode === 'hall' ? HT.floor : 'lobby') : zone === 'hroom' ? 'hotel:' + HR.no : zone === 'aqua' ? 'aqua' : ''; }
-/* 실시간 보내기: 걷는 위치는 가벼운 broadcast(0.25초마다), 이름·옷·장소 같은 정보는 presence(바뀔 때 + 10초마다).
-   presence를 너무 자주 보내면 서버가 연결을 끊어서 캐릭터가 깜빡였어요. */
-let lastMeta = '', lastTrack = 0, lastMv = '', lastMvT = 0, lastTrackPos = '';
+/* 실시간 보내기
+   - presence(누가 어디에 있는지): 이름·옷·장소가 바뀔 때만, 최소 4초 간격 + 1분마다.
+     presence를 몇 초에 여러 번 보내면 서버가 연결을 끊어서 캐릭터가 깜빡였어요.
+   - broadcast: 걷기 위치(0.25초), 인사·말풍선, 살아 있다는 신호(10초) */
+let lastMeta = '', lastTrack = -1e9, lastMv = '', lastMvT = 0, lastAct = '', lastHb = 0, trackTimer = 0;
+function slowMeta() { const st = myState(); const { x, z, r, e, es, s, ss, ...meta } = st; return { st, meta }; }
+function doTrack() {
+  clearTimeout(trackTimer); trackTimer = 0; if (!ch || !chReady || !me) return;
+  const { st, meta } = slowMeta(); lastMeta = JSON.stringify(meta); lastTrack = performance.now();
+  meta.ts = Math.floor(Date.now() / 10000) * 10; ch.track({ ...meta, x: st.x, z: st.z, r: st.r }).catch(() => {});
+}
 function pushMe(force) {
   if (!ch || !chReady || !me) return;
-  const now = performance.now(); const st = myState();
-  const { x, z, r, ...meta } = st; meta.ts = Math.floor(Date.now() / 10000) * 10;   // ts: 10초마다 살아 있다는 표시
+  const now = performance.now(); const { st, meta } = slowMeta();
   const ms = JSON.stringify(meta);
-  if (force || ms !== lastMeta) {
-    if (!force && now - lastTrack < 700) return;   // 정보가 바뀌어도 0.7초에 한 번까지만
-    lastMeta = ms; lastTrack = now; lastPush = now; lastSent = ms; lastMv = x + ',' + z + ',' + r; lastTrackPos = lastMv; lastMvT = now;
-    ch.track({ ...meta, x, z, r }).catch(() => {}); return;
+  if (ms !== lastMeta || now - lastTrack > 60000) {
+    const wait = 4000 - (now - lastTrack);
+    if (wait <= 0) doTrack(); else if (!trackTimer) trackTimer = setTimeout(doTrack, wait);
   }
-  const mv = x + ',' + z + ',' + r;
-  if (mv === lastMv && mv !== lastTrackPos && now - lastMvT > 1200 && now - lastTrack > 1200) { lastTrack = now; lastTrackPos = mv; ch.track({ ...meta, x, z, r }).catch(() => {}); return; }   // 멈추면 자리 한 번 저장 (새로 들어온 사람용)
-  if (mv === lastMv || now - lastMvT < 250) return;
-  lastMv = mv; lastMvT = now; ch.send({ type: 'broadcast', event: 'mv', payload: { k: myKey, x, z, r } }).catch(() => {});
+  const act = st.es + '|' + st.ss;
+  if (act !== lastAct) { const first = !lastAct; lastAct = act; if (!first) broadcast('act', { k: myKey, e: st.e, es: st.es, s: st.s, ss: st.ss }); }
+  const mv = st.x + ',' + st.z + ',' + st.r;
+  if (mv !== lastMv && now - lastMvT >= 250) { lastMv = mv; lastMvT = now; lastHb = now; broadcast('mv', { k: myKey, x: st.x, z: st.z, r: st.r }); return; }
+  if (now - lastHb > 10000) { lastHb = now; broadcast('mv', { k: myKey, x: st.x, z: st.z, r: st.r }); }   // 살아 있다는 신호
 }
 function broadcast(event, payload) { if (ch && chReady) ch.send({ type: 'broadcast', event, payload }).catch(() => {}); }
 function joinChannel(name) {
@@ -5340,6 +5347,9 @@ function joinChannel(name) {
     }
     for (const [k, v] of peers) if (!seen.has(k)) { dropPerson(v.p); peers.delete(k); }
   });
+  c.on('broadcast', { event: 'act' }, ({ payload: q }) => { const v = q && peers.get(q.k); if (!v) return; v.seen = Date.now();
+    if (q.es !== v.es) { v.es = q.es; if (['wave', 'jump', 'heart', 'dance'].includes(q.e)) doEmote(v.p, q.e); }
+    if (q.ss !== v.ss) { v.ss = q.ss; if (typeof q.s === 'string' && q.s && !BLOCK.has(v.u)) { say(v.p, q.s.slice(0, 40)); if (v.p.g.visible) logSay(v.name || '이웃', q.s.slice(0, 40), false); } } });
   c.on('broadcast', { event: 'mv' }, ({ payload: q }) => { const v = q && peers.get(q.k); if (!v || typeof q.x !== 'number') return; v.tx = q.x; v.tz = q.z; v.tr = q.r; v.mvT = performance.now(); v.seen = Date.now(); });
   c.on('broadcast', { event: 'gift' }, ({ payload }) => { if (payload && houses.has(payload.h)) reloadHouseItems(payload.h); });
   c.on('broadcast', { event: 'interior' }, ({ payload }) => { if (!payload) return; const r = houses.get(payload.h); if (!r) return; r.data.wall = String(payload.wall || 'cream'); r.data.floor = String(payload.floor || 'oak'); if (inRoom === r) dressRoom(r); });
@@ -5347,12 +5357,12 @@ function joinChannel(name) {
   c.on('broadcast', { event: 'mail' }, ({ payload }) => { if (payload && myHouses.has(payload.h)) { const r = houses.get(payload.h); if (r) toast(`${r.data.nick}네 우편함에 새 편지가 왔어요`); } });
   c.on('broadcast', { event: 'house' }, () => loadVillage());
   c.subscribe((s, err) => { window.__bvch = { name, s, err: err ? String(err.message || err) : '' }; if (ch !== c) return;
-    if (s === 'SUBSCRIBED') { chReady = true; lastSent = ''; pushMe(true); }
+    if (s === 'SUBSCRIBED') { chReady = true; lastMeta = ''; lastTrack = -1e9; doTrack(); }
     else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED') { chReady = false; clearTimeout(chRetry); chRetry = setTimeout(() => { if (ch === c && chName === name) joinChannel(name); }, 4000); }   // 끊기면 다시 붙어요
   });
 }
 let chRetry = 0;
-setInterval(() => { if (ch && chReady && me) pushMe(true); const now = Date.now(); for (const [k, v] of peers) if (v.seen && now - v.seen > 150000) { dropPerson(v.p); peers.delete(k); } }, 10000);   // 내 시계 기준으로 2분 반 넘게 소식 없으면 유령
+setInterval(() => { if (ch && chReady && me) pushMe(false); const now = Date.now(); for (const [k, v] of peers) if (v.seen && now - v.seen > 150000) { dropPerson(v.p); peers.delete(k); } }, 10000);   // 내 시계 기준으로 2분 반 넘게 소식 없으면 유령
 // 화면을 다시 켰을 때 연결이 끊겨 있으면 다시 붙어요
 document.addEventListener('visibilitychange', () => { if (!document.hidden && chName && (!ch || !chReady)) joinChannel(chName); });
 
