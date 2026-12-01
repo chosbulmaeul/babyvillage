@@ -4761,7 +4761,7 @@ if (window.visualViewport) { const kb = () => { const v = window.visualViewport;
 $('bSay').onclick = () => { $('say').classList.remove('mini'); $('sayIn').focus(); };   // 키보드가 바로 뜨도록 같은 터치 안에서 focus
 $('sayOpen').onclick = () => { $('say').classList.remove('mini'); setTimeout(() => $('sayIn').focus(), 30); };
 $('sayIn').addEventListener('blur', () => setTimeout(() => { if (!$('sayIn').value.trim() && document.activeElement !== $('sayIn')) $('say').classList.add('mini'); }, 250));
-$('say').onsubmit = e => { e.preventDefault(); setTimeout(() => $('say').classList.add('mini'), 50); const t = $('sayIn').value.trim().slice(0, 40); if (!t) return; say(me, t); logSay('나', t, true); mySay = t; saySeq++; pushMe(true); $('sayIn').value = ''; $('sayIn').blur(); };
+$('say').onsubmit = e => { e.preventDefault(); setTimeout(() => $('say').classList.add('mini'), 50); const t = $('sayIn').value.trim().slice(0, 40); if (!t) return; say(me, t); logSay('나', t, true, sayPlace()); mySay = t; saySeq++; pushMe(true); allSay(t); $('sayIn').value = ''; $('sayIn').blur(); };
 
 // 캐릭터 고르기 (집 짓기·초대 입장·내 모습 바꾸기 공용)
 const pickers = {};
@@ -5346,13 +5346,13 @@ function joinChannel(name) {
       if (!v || v.k !== s.k || v.name !== s.n) { if (v) dropPerson(v.p); const p = makePerson({ name: String(s.n || '이웃').slice(0, 12), look: s.k, belly: !!s.b, cls: fam ? 'fam' : '' }); p.g.position.set(s.x, 0, s.z); v = { p, k: s.k, name: s.n, es: s.es, ss: s.ss }; peers.set(k, v); }
       v.u = typeof s.u === 'string' ? s.u : ''; v.ts = s.ts || 0; v.seen = Date.now(); if (v.u && ADMINS.has(v.u) && !v.p.admin) adminLook(v.p, v.name); if (!moved) { v.tx = s.x; v.tz = s.z; v.tr = s.r; } v.rm = s.rm || ''; v.sw = s.sw || ''; v.p.sitH = typeof s.st === 'number' ? Math.min(40, Math.max(0, s.st)) : 0; if (!!s.bk !== v.p.riding) setRiding(v.p, !!s.bk);
       if (s.es !== v.es) { v.es = s.es; if (['wave', 'jump', 'heart', 'dance'].includes(s.e)) doEmote(v.p, s.e); }
-      if (s.ss !== v.ss) { v.ss = s.ss; if (typeof s.s === 'string' && s.s && !BLOCK.has(v.u)) { say(v.p, s.s.slice(0, 40)); if (v.p.g.visible) logSay(v.name || '이웃', s.s.slice(0, 40), false); } }
+      if (s.ss !== v.ss) { v.ss = s.ss; if (typeof s.s === 'string' && s.s && !BLOCK.has(v.u)) { say(v.p, s.s.slice(0, 40)); } }
     }
     for (const [k, v] of peers) if (!seen.has(k)) { dropPerson(v.p); peers.delete(k); }
   });
   c.on('broadcast', { event: 'act' }, ({ payload: q }) => { const v = q && peers.get(q.k); if (!v) return; v.seen = Date.now();
     if (q.es !== v.es) { v.es = q.es; if (['wave', 'jump', 'heart', 'dance'].includes(q.e)) doEmote(v.p, q.e); }
-    if (q.ss !== v.ss) { v.ss = q.ss; if (typeof q.s === 'string' && q.s && !BLOCK.has(v.u)) { say(v.p, q.s.slice(0, 40)); if (v.p.g.visible) logSay(v.name || '이웃', q.s.slice(0, 40), false); } } });
+    if (q.ss !== v.ss) { v.ss = q.ss; if (typeof q.s === 'string' && q.s && !BLOCK.has(v.u)) { say(v.p, q.s.slice(0, 40)); } } });
   c.on('broadcast', { event: 'mv' }, ({ payload: q }) => { const v = q && peers.get(q.k); if (!v || typeof q.x !== 'number') return; v.tx = q.x; v.tz = q.z; v.tr = q.r; v.mvT = performance.now(); v.seen = Date.now(); });
   c.on('broadcast', { event: 'gift' }, ({ payload }) => { if (payload && houses.has(payload.h)) reloadHouseItems(payload.h); });
   c.on('broadcast', { event: 'interior' }, ({ payload }) => { if (!payload) return; const r = houses.get(payload.h); if (!r) return; r.data.wall = String(payload.wall || 'cream'); r.data.floor = String(payload.floor || 'oak'); if (inRoom === r) dressRoom(r); });
@@ -5588,12 +5588,38 @@ function userMenu(uid, name, place, quote) {
 $('wMore').onclick = () => { if (!wOpen) return; const w = wOpen, last = [...$('wList').querySelectorAll('.m:not(.me)')].pop(); const ov = popup('umenu', `<header><b>${clean(w.name || '이웃')}</b><button type="button" data-x>닫기</button></header><div class="menu"><button type="button" data-a="l">🚪 대화 나가기 (내 화면에서 지우기)</button><button type="button" data-a="b">🚫 차단하기</button><button type="button" data-a="r">🚨 신고하기</button></div>`); ov.querySelector('[data-a="l"]').onclick = async () => { ov.remove(); const { error } = await sb.from('bv_whisper_hide').upsert({ other: w.uid, at: new Date().toISOString() }); if (error) { toast('나가지 못했어요'); return; } WCONV.delete(w.uid); UNREAD.set('w:' + w.uid, 0); talkBadge(); closeSheets(); toast('대화방에서 나왔어요. 상대가 다시 말을 걸면 새로 시작돼요', 3200); }; ov.querySelector('[data-a="b"]').onclick = () => { ov.remove(); blockUser(w.uid, w.name); }; ov.querySelector('[data-a="r"]').onclick = () => { ov.remove(); reportUser(w.uid, w.name, '귓속말', last ? last.textContent : ''); }; };
 /* 한마디 기록 */
 const SAYLOG = []; let sayLogT = 0;
-function logSay(name, text, mine) {
-  if (!text) return; SAYLOG.push({ name: clean(name || '이웃').slice(0, 12), text: clean(text).slice(0, 60), mine }); if (SAYLOG.length > 30) SAYLOG.shift();
+function logSay(name, text, mine, place, uid, quiet) {
+  if (!text) return; SAYLOG.push({ name: clean(name || '이웃').slice(0, 12), text: clean(text).slice(0, 60), mine, place: place ? clean(place).slice(0, 20) : '', uid: uid || '' }); if (SAYLOG.length > 40) SAYLOG.shift();
+  if (quiet) return;
   const box = $('sayLog'); if (!box) return; drawSayLog(); box.hidden = $('say').hidden; box.classList.remove('dim'); clearTimeout(sayLogT); sayLogT = setTimeout(() => box.classList.add('dim'), 20000);
 }
-function drawSayLog() { const box = $('sayLog'), open = box.classList.contains('open'); box.innerHTML = ''; SAYLOG.slice(open ? -30 : -3).forEach(m => { const p = document.createElement('p'); if (m.mine) p.className = 'me'; const b = document.createElement('b'); b.textContent = m.name; p.appendChild(b); p.append(m.text); box.appendChild(p); }); box.scrollTop = box.scrollHeight; }
+function drawSayLog() { const box = $('sayLog'), open = box.classList.contains('open'); box.innerHTML = ''; SAYLOG.slice(open ? -40 : -3).forEach(m => { const p = document.createElement('p'); if (m.mine) p.className = 'me'; if (m.place) { const i = document.createElement('i'); i.textContent = m.place; p.appendChild(i); } const b = document.createElement('b'); b.textContent = m.name; if (m.uid && !m.mine && open) { b.className = 'who'; b.onclick = ev => { ev.stopPropagation(); userMenu(m.uid, m.name, '전체 채팅', m.text); }; } p.appendChild(b); p.append(m.text); box.appendChild(p); }); box.scrollTop = box.scrollHeight; }
 $('sayLog').onclick = () => { const box = $('sayLog'); box.classList.toggle('open'); box.classList.remove('dim'); drawSayLog(); clearTimeout(sayLogT); sayLogT = setTimeout(() => { box.classList.remove('open'); box.classList.add('dim'); drawSayLog(); }, 20000); };
+/* 🌏 마을 전체 채팅: 어디서 말하든 모두의 대화 목록에 떠요 (말풍선은 같은 곳에 있는 사람만) */
+let gch = null, gHist = false;
+function sayPlace() {
+  if (zone === 'room' && inRoom) return '🏠 ' + String(inRoom.data.nick || '').slice(0, 8) + '네 집';
+  if (zone === 'shop' && curShop) return '🛍️ ' + String(curShop.name || '가게').slice(0, 10);
+  if (ROOF.on) return '🌿 옥상';
+  return ({ cafe: '☕ 카페', hotel: '🏨 호텔', hroom: '🏨 호텔', aqua: '🐠 아쿠아리움', zoo: '🦒 동물원', air: '✈️ 공항', fly: '✈️ 비행기', beach: '🏖️ 해변', plaza: '🌳 콩알 거리' })[zone] || '🏡 마을';
+}
+function allSay(t) {
+  const pl = sayPlace();
+  if (gch) gch.send({ type: 'broadcast', event: 'say', payload: { u: myUid || '', n: myName.slice(0, 12), pl, t } }).catch(() => {});
+  (async () => { try { if (!myUid) await ensureAuth(); if (sb && myUid) await sb.from('bv_saylog').insert({ name: myName.slice(0, 12), place: pl, body: t }); } catch { } })();
+}
+async function subAll() {
+  if (!sb || gch) return;
+  if (!gHist) try {   // 들어오면 최근 대화 20개
+    gHist = true;
+    const { data } = await sb.from('bv_saylog').select('uid,name,place,body,created_at').order('created_at', { ascending: false }).limit(20);
+    (data || []).reverse().forEach(m => { if (!BLOCK.has(m.uid)) logSay(m.uid === myUid ? '나' : m.name, m.body, m.uid === myUid, m.place, m.uid, true); });
+    if (SAYLOG.length) { const box = $('sayLog'); drawSayLog(); box.hidden = $('say').hidden; box.classList.add('dim'); }
+  } catch { }
+  const c = sb.channel('bv-all', { config: { broadcast: { self: false } } }); gch = c;
+  c.on('broadcast', { event: 'say' }, ({ payload: q }) => { if (!q || typeof q.t !== 'string' || BLOCK.has(q.u)) return; logSay(q.n || '이웃', q.t.slice(0, 40), false, q.pl, q.u); });
+  c.subscribe(st => { if ((st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') && gch === c) { setTimeout(() => { if (gch === c) { sb.removeChannel(c); gch = null; subAll(); } }, 5000); } });
+}
 /* 소원 편집 (추억 극장) */
 async function openWishEdit() { ping('wish_edit');
   const rec = inRoom; if (!rec || !sb) return; const hid = rec.data.id, parent = isParent(hid);
@@ -5829,7 +5855,7 @@ async function enterWorld(houseId, first) {
   if (rec) { me.g.position.set(rec.pos.x + .8, 0, rec.pos.z + D / 2 + (first ? 5 : 8.6)); me.g.rotation.y = Math.PI; }
   else { me.g.position.set(0, 0, 33); me.g.rotation.y = Math.PI; }
   camYaw = 0; camSnap = true; showScreen(null); refreshCard();
-  joinChannel('bv-' + village); subWhispers(); talkInit(); setTimeout(dailyNews, 3000); ping('visit');
+  joinChannel('bv-' + village); subWhispers(); talkInit(); subAll(); setTimeout(dailyNews, 3000); ping('visit');
   if (!rec) { setTimeout(() => goPlaza(), 150); setTimeout(() => toast('바닥을 톡 누르면 걸어가요. 화면을 끌면 돌아가요', 3600), 1800); }
   else if (first) setTimeout(() => toast('화면을 손가락으로 끌면 돌려 볼 수 있어요', 3000), 4200);
 }
