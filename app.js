@@ -3840,6 +3840,22 @@ function makePerson(o) {
   const P0 = { g, ...parts, el, walk: 0, emote: null, emoteT: 0, bubbleT: 0, sitH: 0, riding: false, bike: null, bikeColor: OUTFITS[parseLook(o.look).out][0] }; PEOPLE.add(P0); return P0;
 }
 const PEOPLE = new Set();
+/* ---------- 👑 운영자 캐릭터: 천사 날개 · 금빛 링 · 조금 더 크게 ---------- */
+const ADMINS = new Set();
+async function loadAdmins() { if (!sb) return; try { const { data } = await sb.rpc('bv_admin_uids'); ADMINS.clear(); (data || []).forEach(r => ADMINS.add(typeof r === 'string' ? r : r.bv_admin_uids || Object.values(r)[0])); } catch { } if (me && myUid && ADMINS.has(myUid)) adminLook(me, myName); for (const v of peers.values()) if (ADMINS.has(v.u)) adminLook(v.p, v.name); }
+const RESERVED_NAME = /(운영|관리자|관리인|콩알집|콩알팀|admin|manager|staff|운영진|매니저)/i;
+const reservedName = n => RESERVED_NAME.test(String(n || '').replace(/[\s·ㆍ_.\-!?~]/g, ''));
+let WING_GEO = null;
+function adminLook(p, name) {
+  if (!p || p.admin) return; p.admin = true; p.g.scale.setScalar(1.25);
+  if (!WING_GEO) { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.quadraticCurveTo(.15, .5, .55, .7); sh.quadraticCurveTo(.85, .78, 1.05, .62);
+    sh.quadraticCurveTo(.95, .5, .98, .42); sh.quadraticCurveTo(.8, .38, .86, .24); sh.quadraticCurveTo(.66, .22, .7, .06); sh.quadraticCurveTo(.5, .08, .5, -.08); sh.quadraticCurveTo(.3, -.04, .22, -.2); sh.quadraticCurveTo(.08, -.1, 0, 0);
+    WING_GEO = new THREE.ShapeGeometry(sh, 10); }
+  const wm = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff1cc', emissiveIntensity: .45, side: THREE.DoubleSide, roughness: .55 }), wm2 = new THREE.MeshStandardMaterial({ color: '#fff3e0', emissive: '#ffe0a8', emissiveIntensity: .35, side: THREE.DoubleSide, roughness: .6 });
+  p.wings = [1, -1].map(sd => { const w = new THREE.Group(); w.position.set(sd * .1, 1.02, -.2); const a = new THREE.Mesh(WING_GEO, wm); a.scale.set(sd * 1.3, 1.3, 1); w.add(a); const b = new THREE.Mesh(WING_GEO, wm2); b.scale.set(sd * .72, .72, 1); b.position.set(sd * .04, .04, .02); w.add(b); p.g.add(w); return w; });
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(.24, .04, 8, 28), new THREE.MeshBasicMaterial({ color: '#ffd75e', toneMapped: false })); halo.rotation.x = Math.PI / 2; halo.position.y = SEASON === 'xmas' ? 1.02 : .62; (p.head || p.g).add(halo); p.halo = halo;
+  const tag = p.el && p.el.querySelector('i'); if (tag) { tag.textContent = '👑 ' + clean(name || '운영자'); tag.classList.add('admin'); }
+}
 function dropPerson(p) { PEOPLE.delete(p); if (p.g.parent) p.g.parent.remove(p.g); p.el.remove(); }
 // 멀리 있는 사람은 그리지 않아요 (이름표도 원래 멀면 숨어요)
 function personLOD() { const c = camera.position; for (const p of PEOPLE) { if (me && p.g === me.g) continue; if (!p.g.parent) { if (!p.el.isConnected) { PEOPLE.delete(p); continue; } if (p.lodOff) { p.lodOff = false; p.g.traverse(o => o.layers.enable(0)); } continue; } const e = p.g.matrixWorld.elements, d = Math.hypot(e[12] - c.x, e[13] - c.y, e[14] - c.z); if (!p.lodOff && d > 58) { p.lodOff = true; p.g.traverse(o => o.layers.disable(0)); } else if (p.lodOff && d < 52) { p.lodOff = false; p.g.traverse(o => o.layers.enable(0)); } } }
@@ -3855,6 +3871,7 @@ function makeBike(col) {
 }
 function setRiding(p, on) { if (on && !p.bike) { p.bike = makeBike(p.bikeColor); p.g.add(p.bike); } if (p.bike) p.bike.visible = on; p.riding = on; }
 function animPerson(p, dt, moving) {
+  if (p.wings) { const t = performance.now() / 1000, a = Math.sin(t * 2.4) * .25; p.wings[0].rotation.y = -.5 - a; p.wings[1].rotation.y = .5 + a; if (p.halo) p.halo.position.y = (SEASON === 'xmas' ? 1.02 : .62) + Math.sin(t * 2) * .03; }
   if (p.riding) {
     p.walk += dt * (moving ? 13 : 0); const s2 = Math.sin(p.walk) * .55;
     p.legs[0].rotation.x = -1.15 + s2; p.legs[1].rotation.x = -1.15 - s2;
@@ -4764,7 +4781,7 @@ function rebuildMe() {
   const wasRiding = me && me.riding, pos = me ? me.g.position.clone() : null, ry = me ? me.g.rotation.y : Math.PI;
   if (me) dropPerson(me);
   const mom = [...myHouses.values()].some(v => v.is_mom);
-  me = makePerson({ name: myName, look: myLook, belly: mom, cls: 'me' }); me.look = myLook; me.name = myName;
+  me = makePerson({ name: myName, look: myLook, belly: mom, cls: 'me' }); me.look = myLook; me.name = myName; if (myUid && ADMINS.has(myUid)) adminLook(me, myName);
   if (pos) me.g.position.copy(pos); me.g.rotation.y = ry;
   if (wasRiding) setRiding(me, true);
 }
@@ -5291,7 +5308,7 @@ function joinChannel(name) {
       seen.add(k); let v = peers.get(k);
       const fam = s.h && myHouses.has(s.h);
       if (!v || v.k !== s.k || v.name !== s.n) { if (v) dropPerson(v.p); const p = makePerson({ name: String(s.n || '이웃').slice(0, 12), look: s.k, belly: !!s.b, cls: fam ? 'fam' : '' }); p.g.position.set(s.x, 0, s.z); v = { p, k: s.k, name: s.n, es: s.es, ss: s.ss }; peers.set(k, v); }
-      v.u = typeof s.u === 'string' ? s.u : ''; v.tx = s.x; v.tz = s.z; v.tr = s.r; v.rm = s.rm || ''; v.sw = s.sw || ''; v.p.sitH = typeof s.st === 'number' ? Math.min(40, Math.max(0, s.st)) : 0; if (!!s.bk !== v.p.riding) setRiding(v.p, !!s.bk);
+      v.u = typeof s.u === 'string' ? s.u : ''; if (v.u && ADMINS.has(v.u) && !v.p.admin) adminLook(v.p, v.name); v.tx = s.x; v.tz = s.z; v.tr = s.r; v.rm = s.rm || ''; v.sw = s.sw || ''; v.p.sitH = typeof s.st === 'number' ? Math.min(40, Math.max(0, s.st)) : 0; if (!!s.bk !== v.p.riding) setRiding(v.p, !!s.bk);
       if (s.es !== v.es) { v.es = s.es; if (['wave', 'jump', 'heart', 'dance'].includes(s.e)) doEmote(v.p, s.e); }
       if (s.ss !== v.ss) { v.ss = s.ss; if (typeof s.s === 'string' && s.s && !BLOCK.has(v.u)) { say(v.p, s.s.slice(0, 40)); if (v.p.g.visible) logSay(v.name || '이웃', s.s.slice(0, 40), false); } }
     }
@@ -5712,7 +5729,7 @@ function makeChips() { const n = clean($('mNick').value.trim()) || '콩이'; nam
 function joinChips() { const n = invitePeek && invitePeek.nick ? clean(invitePeek.nick) : '콩이'; nameChips($('jNameChips'), $('jName'), joinDad ? [`${n} 아빠`] : joinFriend ? [`${n} 엄마 친구`, `${n} 아빠 친구`, `${n} 이웃`] : [`${n} 외할머니`, `${n} 외할아버지`, `${n} 친할머니`, `${n} 친할아버지`, `${n} 이모`, `${n} 삼촌`, `${n} 고모`]); }
 $('mStyle').onclick = e => { const b = e.target.closest('button[data-v]'); if (!b) return; $('mStyle').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
 $('makeForm').onsubmit = async e => {
-  e.preventDefault(); const btn = $('makeBtn'); btn.disabled = true; btn.textContent = '집 짓는 중…';
+  e.preventDefault(); if ((reservedName($('mName').value) || reservedName($('mNick').value)) && !ADMINS.has(myUid)) { toast('운영자로 오해할 수 있는 이름은 쓸 수 없어요. 다른 이름표를 골라 주세요', 3200); return; } const btn = $('makeBtn'); btn.disabled = true; btn.textContent = '집 짓는 중…';
   try {
     await ensureAuth();
     const nick = clean($('mNick').value.trim()).slice(0, 10), due = $('mDue').value, style = $('mStyle').querySelector('[aria-pressed=true]').dataset.v;
@@ -5745,7 +5762,7 @@ async function showInvite(code) {
   joinChips(); showScreen('join'); setTimeout(() => drawPreview(document.querySelector('.lookpick[data-for=join]'), pickers.join), 50); return true;
 }
 $('joinForm').onsubmit = async e => {
-  e.preventDefault(); const btn = $('joinBtn'); btn.disabled = true; btn.textContent = '들어가는 중…';
+  e.preventDefault(); if (reservedName($('jName').value) && !ADMINS.has(myUid)) { toast('운영자로 오해할 수 있는 이름은 쓸 수 없어요. 다른 이름표를 골라 주세요', 3200); return; } const btn = $('joinBtn'); btn.disabled = true; btn.textContent = '들어가는 중…';
   try {
     await ensureAuth();
     let name = clean($('jName').value.trim()); if (!name && joinDad) name = '아빠'; if (/^(아빠|엄마|할머니|할아버지|외할머니|외할아버지|친할머니|친할아버지|삼촌|외삼촌|이모|고모|이모부|고모부|큰아빠|작은아빠|큰엄마|작은엄마|언니|누나|오빠|형|동생|친구|가족)$/.test(name) && invitePeek && invitePeek.nick) name = `${invitePeek.nick} ${name}`; name = name.slice(0, 12); const look = lookStr(pickers.join);
@@ -6018,7 +6035,7 @@ batchRoot(() => AIR.g, () => zone === 'air'); batchRoot(() => BEACH.g, () => zon
   const m = location.hash.match(/^#i-([a-z0-9]{8,40})$/);
   if (m && await showInvite(m[1])) return;
   if (mainHouse) await enterWorld(mainHouse); else { showScreen('intro'); kakaoReady().then(ok => { $('kakaoLogin').hidden = !ok || !AUTH.anon; }); }
-  kakaoReturn().catch(() => { });
+  kakaoReturn().catch(() => { }); loadAdmins();
 })();
 $('kakaoLogin').onclick = () => kakaoConnect('hi', true);
 addEventListener('hashchange', () => { const m = location.hash.match(/^#i-([a-z0-9]{8,40})$/); if (m) showInvite(m[1]); });

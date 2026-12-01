@@ -409,3 +409,4 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 .protect{text-align:center}
 .protect .big{font-size:44px;margin:4px 0}
 .protect ul{text-align:left;margin:8px 0 12px;padding-left:20px;font-size:14px;line-height:1.7}
+.nm i.admin{background:linear-gradient(135deg,#f6d36b,#e8a640);color:#4a3200;font-weight:700;box-shadow:0 0 10px rgba(246,211,107,.8)}
