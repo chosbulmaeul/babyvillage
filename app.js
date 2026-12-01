@@ -5297,13 +5297,26 @@ const peers = new Map();
 const myKey = Math.random().toString(36).slice(2, 10);
 function myState() {
   const p = me.g.position;
-  return { n: myName.slice(0, 12), k: myLook, b: [...myHouses.values()].some(v => v.is_mom) ? 1 : 0, h: mainHouse || '', x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: +me.g.rotation.y.toFixed(2), rm: zone === 'room' && inRoom ? inRoom.data.id : zone === 'shop' && curShop ? 'shop:' + curShop.id : zone === 'cafe' ? 'cafe:' + village : '', e: myEmote, es: emoteSeq, s: mySay, ss: saySeq, sw: swinging ? swinging.data.id : '', st: me.sitH || 0, bk: me.riding ? 1 : 0, u: myUid || '' };
+  return { n: myName.slice(0, 12), k: myLook, b: [...myHouses.values()].some(v => v.is_mom) ? 1 : 0, h: mainHouse || '', x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: +me.g.rotation.y.toFixed(2), rm: curRm(), e: myEmote, es: emoteSeq, s: mySay, ss: saySeq, sw: swinging ? swinging.data.id : '', st: me.sitH || 0, bk: me.riding ? 1 : 0, u: myUid || '' };
 }
+function curRm() { return zone === 'room' && inRoom ? inRoom.data.id : zone === 'shop' && curShop ? 'shop:' + curShop.id : zone === 'cafe' ? 'cafe:' + village : ROOF.on && ROOF.door ? 'roof:' + ROOF.door.shop.n : zone === 'hotel' ? 'hotel:' + (HT.mode === 'hall' ? HT.floor : 'lobby') : zone === 'hroom' ? 'hotel:' + HR.no : zone === 'aqua' ? 'aqua' : ''; }
+/* 실시간 보내기: 걷는 위치는 가벼운 broadcast(0.25초마다), 이름·옷·장소 같은 정보는 presence(바뀔 때 + 10초마다).
+   presence를 너무 자주 보내면 서버가 연결을 끊어서 캐릭터가 깜빡였어요. */
+let lastMeta = '', lastTrack = 0, lastMv = '', lastMvT = 0, lastTrackPos = '';
 function pushMe(force) {
   if (!ch || !chReady || !me) return;
-  const now = performance.now(); if (!force && now - lastPush < 200) return;
-  const st = myState(); st.ts = Math.floor(Date.now() / 10000) * 10; const s = JSON.stringify(st); if (s === lastSent) return;   // ts: 10초마다 살아 있다는 표시
-  lastPush = now; lastSent = s; ch.track(st).catch(() => {});
+  const now = performance.now(); const st = myState();
+  const { x, z, r, ...meta } = st; meta.ts = Math.floor(Date.now() / 10000) * 10;   // ts: 10초마다 살아 있다는 표시
+  const ms = JSON.stringify(meta);
+  if (force || ms !== lastMeta) {
+    if (!force && now - lastTrack < 700) return;   // 정보가 바뀌어도 0.7초에 한 번까지만
+    lastMeta = ms; lastTrack = now; lastPush = now; lastSent = ms; lastMv = x + ',' + z + ',' + r; lastTrackPos = lastMv; lastMvT = now;
+    ch.track({ ...meta, x, z, r }).catch(() => {}); return;
+  }
+  const mv = x + ',' + z + ',' + r;
+  if (mv === lastMv && mv !== lastTrackPos && now - lastMvT > 1200 && now - lastTrack > 1200) { lastTrack = now; lastTrackPos = mv; ch.track({ ...meta, x, z, r }).catch(() => {}); return; }   // 멈추면 자리 한 번 저장 (새로 들어온 사람용)
+  if (mv === lastMv || now - lastMvT < 250) return;
+  lastMv = mv; lastMvT = now; ch.send({ type: 'broadcast', event: 'mv', payload: { k: myKey, x, z, r } }).catch(() => {});
 }
 function broadcast(event, payload) { if (ch && chReady) ch.send({ type: 'broadcast', event, payload }).catch(() => {}); }
 function joinChannel(name) {
@@ -5317,17 +5330,17 @@ function joinChannel(name) {
     for (const [k, arr] of Object.entries(ps)) {
       if (k === myKey || !arr || !arr.length) continue; const s = arr[arr.length - 1]; if (typeof s.x !== 'number') continue;
       if (s.u && myUid && s.u === myUid) continue;   // 같은 계정으로 다른 기기에서 들어온 나는 안 그려요
-      if (s.ts && Math.abs(Date.now() / 1000 - s.ts) > 120) continue;   // 오래 소식 없는 유령은 빼요
       if (s.u && Object.entries(ps).some(([k2, a2]) => k2 !== k && k2 !== myKey && a2 && a2.length && a2[a2.length - 1].u === s.u && (a2[a2.length - 1].ts || 0) > (s.ts || 0))) continue;   // 같은 사람이 여러 번 잡히면 가장 최근 것만
-      seen.add(k); let v = peers.get(k);
+      seen.add(k); let v = peers.get(k); const moved = v && v.mvT && performance.now() - v.mvT < 1500;
       const fam = s.h && myHouses.has(s.h);
       if (!v || v.k !== s.k || v.name !== s.n) { if (v) dropPerson(v.p); const p = makePerson({ name: String(s.n || '이웃').slice(0, 12), look: s.k, belly: !!s.b, cls: fam ? 'fam' : '' }); p.g.position.set(s.x, 0, s.z); v = { p, k: s.k, name: s.n, es: s.es, ss: s.ss }; peers.set(k, v); }
-      v.u = typeof s.u === 'string' ? s.u : ''; v.ts = s.ts || 0; if (v.u && ADMINS.has(v.u) && !v.p.admin) adminLook(v.p, v.name); v.tx = s.x; v.tz = s.z; v.tr = s.r; v.rm = s.rm || ''; v.sw = s.sw || ''; v.p.sitH = typeof s.st === 'number' ? Math.min(40, Math.max(0, s.st)) : 0; if (!!s.bk !== v.p.riding) setRiding(v.p, !!s.bk);
+      v.u = typeof s.u === 'string' ? s.u : ''; v.ts = s.ts || 0; v.seen = Date.now(); if (v.u && ADMINS.has(v.u) && !v.p.admin) adminLook(v.p, v.name); if (!moved) { v.tx = s.x; v.tz = s.z; v.tr = s.r; } v.rm = s.rm || ''; v.sw = s.sw || ''; v.p.sitH = typeof s.st === 'number' ? Math.min(40, Math.max(0, s.st)) : 0; if (!!s.bk !== v.p.riding) setRiding(v.p, !!s.bk);
       if (s.es !== v.es) { v.es = s.es; if (['wave', 'jump', 'heart', 'dance'].includes(s.e)) doEmote(v.p, s.e); }
       if (s.ss !== v.ss) { v.ss = s.ss; if (typeof s.s === 'string' && s.s && !BLOCK.has(v.u)) { say(v.p, s.s.slice(0, 40)); if (v.p.g.visible) logSay(v.name || '이웃', s.s.slice(0, 40), false); } }
     }
     for (const [k, v] of peers) if (!seen.has(k)) { dropPerson(v.p); peers.delete(k); }
   });
+  c.on('broadcast', { event: 'mv' }, ({ payload: q }) => { const v = q && peers.get(q.k); if (!v || typeof q.x !== 'number') return; v.tx = q.x; v.tz = q.z; v.tr = q.r; v.mvT = performance.now(); v.seen = Date.now(); });
   c.on('broadcast', { event: 'gift' }, ({ payload }) => { if (payload && houses.has(payload.h)) reloadHouseItems(payload.h); });
   c.on('broadcast', { event: 'interior' }, ({ payload }) => { if (!payload) return; const r = houses.get(payload.h); if (!r) return; r.data.wall = String(payload.wall || 'cream'); r.data.floor = String(payload.floor || 'oak'); if (inRoom === r) dressRoom(r); });
   c.on('broadcast', { event: 'photo' }, ({ payload }) => { if (payload && inRoom && inRoom.data.id === payload.h) dressRoom(inRoom); });
@@ -5339,7 +5352,7 @@ function joinChannel(name) {
   });
 }
 let chRetry = 0;
-setInterval(() => { if (ch && chReady && me) pushMe(true); const now = Date.now() / 1000; for (const [k, v] of peers) if (v.ts && now - v.ts > 120) { dropPerson(v.p); peers.delete(k); } }, 10000);
+setInterval(() => { if (ch && chReady && me) pushMe(true); const now = Date.now(); for (const [k, v] of peers) if (v.seen && now - v.seen > 150000) { dropPerson(v.p); peers.delete(k); } }, 10000);   // 내 시계 기준으로 2분 반 넘게 소식 없으면 유령
 // 화면을 다시 켰을 때 연결이 끊겨 있으면 다시 붙어요
 document.addEventListener('visibilitychange', () => { if (!document.hidden && chName && (!ch || !chReady)) joinChannel(chName); });
 
@@ -5915,7 +5928,7 @@ function frame(now) {
     if (placing && placing.ghost.userData.arrow) placing.ghost.userData.arrow.position.y = 2 + Math.sin(T * 5) * .15;
     if (marker.visible) { marker.material.opacity = .5 + Math.sin(T * 6) * .3; marker.scale.setScalar(1 + Math.sin(T * 6) * .08); }
     pushMe(false);
-    const myRm = zone === 'room' && inRoom ? inRoom.data.id : zone === 'shop' && curShop ? 'shop:' + curShop.id : zone === 'cafe' ? 'cafe:' + village : ROOF.on && ROOF.door ? 'roof:' + ROOF.door.shop.n : zone === 'hotel' ? 'hotel:' + (HT.mode === 'hall' ? HT.floor : 'lobby') : zone === 'hroom' ? 'hotel:' + HR.no : zone === 'aqua' ? 'aqua' : '';
+    const myRm = curRm();
     for (const v of peers.values()) {
       const area = Math.abs(v.tx - PLAZA.x) < 140 ? 'plaza' : Math.abs(v.tx - ZOO.x) < 160 ? 'zoo' : Math.abs(v.tx - AIR.x) < 200 ? 'air' : Math.abs(v.tx - BEACH.x) < 400 ? 'beach' : v.tx > 5000 ? 'fly' : 'village', myArea = zone === 'plaza' || zone === 'zoo' || zone === 'air' || zone === 'fly' || zone === 'beach' ? zone : 'village';
       const vis = v.rm === myRm && (zone === 'shop' || zone === 'cafe' || zone === 'hotel' || zone === 'hroom' || zone === 'aqua' || area === myArea) && !BLOCK.has(v.u); v.p.g.visible = vis;
