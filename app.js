@@ -5900,7 +5900,7 @@ async function openStudio() {
     <div class="stuprev"><canvas width="324" height="405"></canvas></div>
     <b class="stul">배경</b><div class="stuchips" data-k="bg">${STUDIO_BG.map(b => `<button type="button" data-v="${b.k}">${b.n}</button>`).join('')}</div>
     <b class="stul">포즈</b><div class="stuchips" data-k="pose">${STUDIO_POSE.map(b => `<button type="button" data-v="${b.k}">${b.n}</button>`).join('')}</div>
-    ${fam.length > 1 ? `<b class="stul">누구랑</b><div class="stuchips" data-k="fam"><button type="button" data-v="0">나만</button><button type="button" data-v="1">우리 가족 다 같이 (${Math.min(6, fam.length)}명)</button></div>` : ''}
+    <b class="stul">누구랑</b>${fam.length > 1 ? `<div class="stuchips" data-k="fam"><button type="button" data-v="0">나만</button><button type="button" data-v="1">우리 가족 다 같이 (${Math.min(6, fam.length)}명)</button></div>` : `<p class="sub">${myMemberRec() ? '아직 우리 집에 가족이 나 혼자예요. 위쪽 집 이름 옆 <b>초대</b>로 가족을 부르면 <b>우리 가족 다 같이</b> 찍을 수 있어요. 같이 접속 안 해도 돼요!' : '우리 집이 있으면 가족을 초대해서 <b>우리 가족 다 같이</b> 찍을 수 있어요.'}</p>`}
     <input type="text" class="stucap" maxlength="22" placeholder="사진 아래 문구 (비우면 주수가 들어가요)">
     <button type="button" class="stushoot">📸 찰칵, 찍기</button>`);
   ov.classList.add('closet');
