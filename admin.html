@@ -19,7 +19,7 @@ button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 const sb = supabase.createClient('https://wagwdnoqcvrumpjxypov.supabase.co', 'sb_publishable_6C1i4Rkzzqlyps9bmlrhWQ_nyXk-atm');
-const NAMES = { plaza: '콩알 거리', air: '공항', fly: '비행기', beach: '별빛 해변', zoo: '동물원', hotel: '호텔', aqua: '아쿠아리움', shop: '가게 구경', theater: '추억 극장', video: '추억 영상 만들기', album: '앨범 열기', famchat: '가족 대화', momchat: '엄마들 사랑방', whisper: '귓속말', firsts: '처음 기록', wish_edit: '소원 편집', inquiry: '입점 문의 창', mydata: '내 정보 관리', baby: '아기 안아 주기', dog: '강아지 쓰다듬기', tour: '처음 안내', greencafe: '꽃 온실 카페 입장', weekbook: '이번 주의 한 장', board: '게시판' };
+const NAMES = { closet_shop: '옷가게', closet: '옷장', plaza: '콩알 거리', air: '공항', fly: '비행기', beach: '별빛 해변', zoo: '동물원', hotel: '호텔', aqua: '아쿠아리움', shop: '가게 구경', theater: '추억 극장', video: '추억 영상 만들기', album: '앨범 열기', famchat: '가족 대화', momchat: '엄마들 사랑방', whisper: '귓속말', firsts: '처음 기록', wish_edit: '소원 편집', inquiry: '입점 문의 창', mydata: '내 정보 관리', baby: '아기 안아 주기', dog: '강아지 쓰다듬기', tour: '처음 안내', greencafe: '꽃 온실 카페 입장', weekbook: '이번 주의 한 장', board: '게시판' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 (async () => {
   let { data: s } = await sb.auth.getSession();

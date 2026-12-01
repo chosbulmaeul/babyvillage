@@ -435,8 +435,7 @@ const TIER_TEXT = {
 const LOTS = [
   ['main', -1, -14, '아기옷 브랜드관', 'premium', '#e8a7b6', '배냇저고리, 우주복, 첫 신발까지. 마음에 드는 옷을 골라 가족 아기에게 선물할 수 있게 준비하고 있어요.', 24],
   ['main', -1, -26, '그림책 도서관', 'place', '#8fa6dc', '태교 동화와 첫 그림책이 가득한 조용한 도서관이에요. 창가 자리에서 쉬어 가세요.'],
-  ['main', -1, -38, '빈 가게', 'vacant', '#d8cbb8'],
-  ['main', -1, -50, '빈 가게', 'vacant', '#d8cbb8'],
+  ['main', -1, -44, '콩알 옷가게', 'closet', '#f3a6c0', '엄마 아빠 캐릭터 옷을 무료로 골라 입는 곳이에요. 상의·하의·신발·모자가 100벌 가까이 있어요.'],
   ['main', -1, -62, '사진관', 'standard', '#b3a0e0', '만삭 사진, 50일·백일 촬영. 찍은 사진은 아기 방 액자에 걸 수 있게 할 거예요.'],
   ['main', -1, 14, '카페 별빛', 'place', '#c9946c', '가족들과 만나 쉬어 가는 동네 카페예요. 옆 테라스에 앉아 이야기 나눠 보세요.'],
   ['main', -1, 26, '꽃 온실 카페', 'green', '#f6c8d4'],
@@ -659,6 +658,11 @@ function decoShop(b, st, W, Dp, H, tier) {
     const cc = Math.sign(c) * (Math.abs(c) * LOT_SC + 10);
     if (street === 'main') { x = sd * (SW + .3 + Dp / 2); z = cc; ry = sd > 0 ? -Math.PI / 2 : Math.PI / 2; }
     else { z = sd * (SW + .3 + Dp / 2); x = cc; ry = sd > 0 ? Math.PI : 0; }
+    if (tier === 'closet') { const Lw = W * 2 + 6.4, H = buildClosetShop(g, x, z, ry, Lw, Dp); const fx = Math.sin(ry), fz = Math.cos(ry);
+      shopDoors.push({ shop: { n: name, tier, t: text || '', H, bx: x, bz: z, ry, W: Lw, Dp }, x: PLAZA.x + x + fx * (Dp / 2 + 1.4), z: PLAZA.z + z + fz * (Dp / 2 + 1.4) });
+      plazaMarks.push({ n: name, x, z, w: Dp, d: Lw, tier: 'place', col });
+      [-1, 1].forEach(k => { const cx = k * Lw * .3, lz = Dp / 2 + .75; plazaMarks.push({ x: x + cx * Math.cos(ry) + lz * Math.sin(ry), z: z - cx * Math.sin(ry) + lz * Math.cos(ry), w: street === 'main' ? 1.5 : 6.6, d: street === 'main' ? 6.6 : 1.5, tier: 'case', col }); });   // 쇼윈도 진열대도 못 지나가게
+      return; }
     // 가게와 가게 사이: 작은 정원과 나무
     { const gx = street === 'main' ? sd * 15.5 : cc + 9 * Math.sign(cc), gz = street === 'main' ? cc + 9 * Math.sign(cc) : sd * 15.5;
       if (Math.abs(street === 'main' ? gz : gx) < L - 4) {
@@ -2174,6 +2178,7 @@ Object.assign(SHOP_DATA, {
   '거리 안내소': PLACE('pl-info', '거리 안내소', 'info', '#8fa6dc', '무엇을 도와드릴까요? 입점 문의도 받아요 😊', [['거리 안내도', '무료', 'card', '#8fa6dc'], ['입점 안내서', '무료', 'card', '#f0c75a']]),
   '빈 가게': PLACE('vacant', '빈 가게', 'vacant', '#d8cbb8', '여기 새 가게 자리예요. 입점 문의 환영해요!', [])
 });
+SHOP_DATA['콩알 옷가게'] = PLACE('pl-closet', '콩알 옷가게', 'closet', '#f3a6c0', '어서 오세요! 마음에 드는 옷을 골라 입어 보세요 👗', []); SHOP_DATA['콩알 옷가게'].staff = '옷가게 언니';
 Object.entries({ '육아용품 플래그십': 'stroller', '유아 가구 쇼룸': 'crib', '산후조리원 홍보관': 'postnatal', '사진관': 'studio', '키즈 헤어': 'salon', '돌잔치 홀': 'banquet', '수유·이유식': 'kitchen', '문구·선물': 'cards', '장난감 가게': 'toys', '손뜨개 공방': 'yarn' }).forEach(([n, t]) => { SHOP_DATA[n].theme = t; });
 const productIndex = {};   // 'sample:p1' -> { shop, p }
 for (const [shopName, sd] of Object.entries(SHOP_DATA)) { sd.name = shopName; sd.products.forEach(p => { productIndex[sd.id + ':' + p.key] = { shop: sd, p }; }); }
@@ -2273,6 +2278,26 @@ const THEMES = {
     for (let k = 0; k < 6; k++) { TC2(R, -2.4 + k * .55, 1.02, 1.2, .2, .22, .12, '#fbf6ee'); TS(R, -2.4 + k * .55, 1.16, 1.2, .14, ['#f3c7cf', '#e8c27a', '#c98a40'][k % 3]); }
     roundTable(R, 3.5, 2.4, '#fbf6ee', 2, '#e8c27a');
   } },
+  closet: { wall: '#fbe6ec', floor: '#efe2d6', own: true, sign: true, build(R, W, Dd) {
+    // 뒤쪽 벽: 큰 금테 거울 + 간판
+    TB(R, 0, 2.0, -Dd + .12, 3.4, 3.4, .1, '#e8c35a'); mesh(new THREE.PlaneGeometry(3.0, 3.0), S('#dfeef6', { metalness: .6, roughness: .08 }), 0, 2.0, -Dd + .18, R);
+    const sg = signMesh(['👗 콩알 옷가게', '입어 보고 마음에 들면 담아 가세요 · 모두 무료'], 4.6, .9, '#fff6f0', '#c2456e'); sg.position.set(-W + 3.2, 2.9, -Dd + .06); R.add(sg);
+    // 양쪽 벽: 옷걸이 봉에 걸린 옷들
+    const C = ['#f7b6c8', '#9edbc8', '#f6d26b', '#c9b4f0', '#a9cdf0', '#e8d2b0', '#f08aa0', '#ffffff', '#6f93c6', '#d9534f'];
+    [-1, 1].forEach(sd => { const x = sd * (W - .5); TB(R, x, 2.1, 0, .06, .06, Dd * 1.5, '#c9a24a'); [-Dd * .75, Dd * .75].forEach(z => TB(R, x, 1.05, z, .06, 2.1, .06, '#c9a24a'));
+      for (let k = 0; k < 13; k++) { const z = -Dd * .7 + k * Dd * 1.4 / 12, c = C[(k + (sd > 0 ? 3 : 0)) % C.length]; const t = TC2(R, x, 1.55, z, .1, .2, .9, c, 8); t.scale.set(.35, 1, 1); TB(R, x, 2.02, z, .02, .12, .02, '#9a9aa8'); }
+      block(x, 0, .4, Dd * .78); });
+    // 가운데: 둥근 단 위 마네킹 3명
+    TC2(R, 0, .15, .6, 2.2, 2.3, .3, '#ffffff', 28); block(0, .6, 2.2, 2.2);
+    ['2110k0ba', '0320' + '4d97', '1240' + 'e3' + '1' + '5'].forEach((look, i) => { const q = new THREE.Group(); buildBody({ look }, q); q.position.set(-1.2 + i * 1.2, .3, .6 + (i === 1 ? -.5 : 0)); q.rotation.y = (1 - i) * .4; R.add(q); });
+    // 탈의실 2칸 (커튼)
+    [-1, 1].forEach(sd => { const x = sd * (W - 2.6), z = -Dd + 1.2; TB(R, x, 1.4, z + 1.05, 1.6, 2.8, .05, sd > 0 ? '#e8789a' : '#9edbc8'); TB(R, x, 2.85, z + .5, 1.8, .1, 1.2, '#c9a24a'); TB(R, x - .85, 1.4, z + .5, .06, 2.8, 1.1, '#fff6f0'); TB(R, x + .85, 1.4, z + .5, .06, 2.8, 1.1, '#fff6f0'); block(x, z + .5, .95, .65); });
+    // 소파 · 신발 진열대 · 모자 진열대
+    TB(R, W - 2.6, .45, Dd - 2.4, 2.2, .5, .9, '#f6c1cf'); TB(R, W - 2.6, .9, Dd - 2.0, 2.2, .6, .2, '#f6c1cf'); block(W - 2.6, Dd - 2.3, 1.2, .6);
+    TB(R, -W + 2.4, .5, Dd - 2.6, 2.4, 1, .7, '#fff6f0'); for (let k = 0; k < 5; k++) { const sh = mesh(new THREE.SphereGeometry(.16, 8, 6), M(['#ffffff', '#e8534a', '#ffd43b', '#8a5a3c', '#f6a6c0'][k]), -W + 1.5 + k * .45, 1.08, Dd - 2.6, R); sh.scale.set(.8, .55, 1.4); } block(-W + 2.4, Dd - 2.6, 1.3, .45);
+    for (let k = 0; k < 4; k++) { TC2(R, -W + 1.3 + k * .75, .7, -1.2, .05, .08, 1.4, '#c9a24a', 6); const h = mesh(new THREE.SphereGeometry(.24, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M(['#e8789a', '#f6d26b', '#3e5a9a', '#d9534f'][k]), -W + 1.3 + k * .75, 1.42, -1.2, R); }
+    block(-W + 2.4, -1.2, 1.6, .3);
+  }, enter() { setTimeout(() => { if (curShop && curShop.theme === 'closet') openCloset('shop'); }, 900); } },
   flower: { wall: '#e6efe0', floor: '#c9c2b4', own: true, build(R, W, Dd) {
     for (let r = 0; r < 2; r++) for (let k = 0; k < 7; k++) { const x = -5.4 + k * 1.8, z = -Dd + 1 + r * 1.3; TC2(R, x, .35 + r * .25, z, .35, .28, .7 + r * .5, '#8a9aa8'); for (let f = 0; f < 6; f++) { const a = f / 6 * 6.28; TC2(R, x + Math.cos(a) * .15, .9 + r * .5, z + Math.sin(a) * .15, .02, .02, .7, '#5a8f4a', 4); TS(R, x + Math.cos(a) * .18, 1.28 + r * .5, z + Math.sin(a) * .18, .13, ['#e88aa0', '#f0c75a', '#f6f1ea', '#b6a6e0', '#ff9a4d'][(k + f) % 5]); } }
     block(0, -Dd + 1.6, 6.6, 1.1);
@@ -2731,6 +2756,54 @@ function enterShop(door) { ping('shop');
 }
 /* ---------- 엄마들 사랑방 안: 아늑한 카페. 사장님이 맞아 주고, 테이블에 앉아 이야기 나눠요 ---------- */
 /* ---------- 🌸 꽃 온실 카페: 콩알 거리 큰길의 엄마들 사랑방 입구 ---------- */
+/* 👗 콩알 옷가게 건물: 2칸짜리 부티크. 큰 쇼윈도에 마네킹 3명, 지붕 위 거대한 옷걸이 */
+function buildClosetShop(g, x, z, ry, Lw, Dp) {
+  const b = new THREE.Group(); b.position.set(x, 0, z); b.rotation.y = ry; g.add(b); const H = 9, fz = Dp / 2;
+  const pink = M('#f6c9d6'), cream = M('#fff6f0'), rose = M('#e8789a'), gold = S('#e8c35a', { metalness: .5, roughness: .35 });
+  mesh(new THREE.BoxGeometry(Lw, H, Dp), pink, 0, H / 2, 0, b);
+  mesh(new THREE.BoxGeometry(Lw + .4, .5, Dp + .4), cream, 0, .25, 0, b);
+  for (let i = 0; i < 2; i++) mesh(new THREE.BoxGeometry(Lw + .3, .25, .3), cream, 0, 3.5 + i * 5.3, fz + .1, b);
+  // 쇼윈도 3칸: 아치 + 마네킹
+  const looks = ['2110' + 'k' + '0' + 'b' + 'a', '0320' + '4' + 'd' + '9' + '7', '4410' + 'n' + '0' + '6' + 'g'];
+  [-1, 0, 1].forEach((k, i) => {
+    const cx = k * Lw * .3; if (k === 0) return;
+    mesh(new THREE.PlaneGeometry(6.4, 3.0), S('#fff1e0', { emissive: '#ffd9b0', emissiveIntensity: .35 }), cx, 1.85, fz + .02, b);
+    const arch = mesh(new THREE.CylinderGeometry(3.3, 3.3, .3, 24, 1, false, -Math.PI / 2, Math.PI), cream, cx, 3.35, fz + .05, b); arch.rotation.x = Math.PI / 2; arch.scale.set(1, 1, .45);
+    mesh(new THREE.CircleGeometry(3.0, 24, 0, Math.PI), S('#fff1e0', { emissive: '#ffd9b0', emissiveIntensity: .3 }), cx, 3.35, fz + .2, b).scale.set(1, .42, 1);
+    mesh(new THREE.BoxGeometry(6.6, .5, 1.5), cream, cx, .25, fz + .75, b);   // 쇼윈도 진열대 (유리 상자)
+    const glass = mesh(new THREE.BoxGeometry(6.6, 2.9, 1.5), new THREE.MeshStandardMaterial({ color: '#dff2ff', transparent: true, opacity: .18, roughness: .05, depthWrite: false }), cx, 1.95, fz + .75, b); glass.renderOrder = 2;
+    mesh(new THREE.BoxGeometry(6.7, .14, 1.6), gold, cx, 3.42, fz + .75, b);
+    [-2, 0, 2].forEach((mx, j) => { mesh(new THREE.CylinderGeometry(.45, .5, .1, 16), gold, cx + mx, .55, fz + .75, b); Promise.resolve().then(() => { const mq = new THREE.Group(); buildBody({ look: looks[(i + j) % 3] }, mq); mq.scale.setScalar(1.25); mq.position.set(cx + mx, .6, fz + .75); mq.rotation.y = (j - 1) * -.3; mq.traverse(m => { if (m.isMesh) m.castShadow = true; }); b.add(mq); }); });   // 마네킹은 스크립트가 다 읽힌 뒤에
+  });
+  // 가운데 문 + 줄무늬 차양 + 간판
+  mesh(new THREE.BoxGeometry(3.4, 3.2, .1), S('#f6dc9e', { emissive: '#d9a65a', emissiveIntensity: .45 }), 0, 1.6, fz + .04, b);
+  mesh(new THREE.BoxGeometry(3.8, .25, .3), gold, 0, 3.3, fz + .12, b); [-1, 1].forEach(sd => mesh(new THREE.BoxGeometry(.25, 3.3, .3), gold, sd * 1.8, 1.65, fz + .12, b));
+  for (let k = 0; k < 18; k++) { const aw = mesh(new THREE.BoxGeometry(Lw * .92 / 18, .12, 1.6), M(k % 2 ? '#ffffff' : '#e8789a'), -Lw * .46 + (k + .5) * Lw * .92 / 18, 4.25, fz + .7, b); aw.rotation.x = .35; }
+  for (let k = 0; k < 36; k++) mesh(new THREE.SphereGeometry(.12, 8, 6), M(k % 2 ? '#ffffff' : '#e8789a'), -Lw * .46 + (k + .5) * Lw * .92 / 36, 3.98, fz + 1.45, b);
+  const sign = signMesh(['콩알 옷가게', '엄마 아빠 옷 · 모두 무료'], 9, 1.8, '#fff6f0', '#c2456e'); sign.position.set(0, 6.2, fz + .06); b.add(sign);
+  mesh(new THREE.BoxGeometry(9.4, 2.2, .2), rose, 0, 6.2, fz - .08, b);
+  // 2층 창문
+  for (let k = -3; k <= 3; k++) if (Math.abs(k) > 1 || true) { const wx = k * Lw * .13; mesh(new THREE.PlaneGeometry(1.4, 1.7), S('#fff1e0', { emissive: '#ffd9b0', emissiveIntensity: .25 }), wx, 7.9, fz + .02, b); mesh(new THREE.BoxGeometry(1.7, .14, .35), cream, wx, 7.0, fz + .15, b); for (let f = 0; f < 4; f++) mesh(new THREE.SphereGeometry(.12, 6, 4), M(['#ffffff', '#f7a1b8', '#ffd166', '#ffffff'][f]), wx - .45 + f * .3, 7.15, fz + .25, b); }
+  // 지붕: 가리비 테두리 + 거대한 금색 옷걸이 + 원피스
+  mesh(new THREE.BoxGeometry(Lw + .6, .4, Dp + .6), rose, 0, H + .2, 0, b);
+  for (let k = 0; k < 28; k++) { const sc = mesh(new THREE.CylinderGeometry(.5, .5, .2, 12, 1, false, 0, Math.PI), cream, -Lw / 2 + (k + .5) * Lw / 28, H - .05, fz + .32, b); sc.rotation.x = Math.PI / 2; sc.rotation.y = Math.PI; }
+  const hg = new THREE.Group(); hg.position.set(0, H + .4, fz - 1.4); b.add(hg);
+  const hook = mesh(new THREE.TorusGeometry(.9, .16, 8, 20, Math.PI * 1.3), gold, 0, 6.9, 0, hg); hook.rotation.z = -.4;
+  mesh(new THREE.CylinderGeometry(.14, .14, 1.0, 8), gold, 0, 5.7, 0, hg);
+  [-1, 1].forEach(sd => { const arm = mesh(new THREE.CylinderGeometry(.16, .16, 5.2, 8), gold, sd * 2.3, 4.25, 0, hg); arm.rotation.z = sd * 1.05; });
+  mesh(new THREE.CylinderGeometry(.16, .16, 9.0, 8), gold, 0, 2.95, 0, hg).rotation.z = Math.PI / 2;
+  const dress = new THREE.Group(); dress.position.set(0, 0, 0); hg.add(dress);
+  mesh(new THREE.CylinderGeometry(1.5, 1.8, 2.2, 20), M('#e8789a'), 0, 1.6, 0, dress); mesh(new THREE.CylinderGeometry(1.8, 3.2, 2.2, 24), M('#f7a1b8'), 0, -.4, 0, dress);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; mesh(new THREE.SphereGeometry(.22, 8, 6), M('#ffffff'), Math.sin(a) * 3.1, -1.45, Math.cos(a) * 3.1, dress); }
+  mesh(new THREE.TorusGeometry(1.55, .14, 6, 20), M('#ffffff'), 0, .55, 0, dress).rotation.x = Math.PI / 2;
+  [-1, 1].forEach(sd => mesh(new THREE.SphereGeometry(.45, 10, 8), M('#ffffff'), sd * .45, .6, 1.5, dress).scale.set(1.2, .8, .5));
+  dress.position.y = 0; dress.scale.setScalar(.8); dress.position.set(0, .8, 0);
+  // 가게 앞: 화분 · 빨간 카펫 · 거울 간판
+  mesh(new THREE.BoxGeometry(3.4, .04, 3.2), M('#c2456e'), 0, .2, fz + 1.7, b);
+  [-1, 1].forEach(sd => { mesh(new THREE.CylinderGeometry(.4, .3, .7, 10), M('#ffffff'), sd * 2.3, .35, fz + .6, b); mesh(new THREE.SphereGeometry(.5, 8, 6), M('#7cbf6a'), sd * 2.3, 1.05, fz + .6, b); for (let f = 0; f < 5; f++) mesh(new THREE.SphereGeometry(.12, 6, 4), M('#f7a1b8'), sd * 2.3 + Math.sin(f * 1.3) * .4, 1.2 + (f % 2) * .2, fz + .6 + Math.cos(f * 1.3) * .4, b); });
+  shadows(b);
+  return H;
+}
 function buildGreenhouse(g, x, z, ry, W, Dp) {
   const b = new THREE.Group(); b.position.set(x, 0, z); b.rotation.y = ry; g.add(b);
   const glass = new THREE.MeshStandardMaterial({ color: '#dff3ee', transparent: true, opacity: .28, roughness: .05, metalness: .1, depthWrite: false });
@@ -3803,12 +3876,13 @@ const lookStr = l => `${l.hair}${l.hc}${l.out}${l.acc}`;
 function buildBody(o, g) {
   const L = parseLook(o.look), [topC, botC] = OUTFITS[L.out], hairC = HAIRC[L.hc];
   const skin = TN('#f6d9c8'), tm = TN(topC), bm = TN(botC), hm = TN(hairC), dark = TN('#3a2f3a');
-  const legs = [-.11, .11].map(x => { const p = new THREE.Group(); p.position.set(x, .46, 0); mesh(new THREE.CylinderGeometry(.08, .075, .36, 10), bm, 0, -.18, 0, p); const f = mesh(new THREE.SphereGeometry(.1, 10, 8), TN('#5a4a58'), 0, -.39, .04, p); f.scale.set(1, .6, 1.45); g.add(p); return p; });
+  const legParts = [], feet = [], sleeves = [];
+  const legs = [-.11, .11].map(x => { const p = new THREE.Group(); p.position.set(x, .46, 0); legParts.push(mesh(new THREE.CylinderGeometry(.08, .075, .36, 10), bm, 0, -.18, 0, p)); const f = mesh(new THREE.SphereGeometry(.1, 10, 8), TN('#5a4a58'), 0, -.39, .04, p); f.scale.set(1, .6, 1.45); feet.push(f); g.add(p); return p; });
   const body = mesh(new THREE.CylinderGeometry(.19, .27, .52, 14), tm, 0, .72, 0, g);
-  mesh(new THREE.CylinderGeometry(.275, .28, .1, 14), bm, 0, .5, 0, g);
-  if (o.belly) { const b = mesh(new THREE.SphereGeometry(.2, 14, 10), tm, 0, .68, .13, g); b.scale.set(1, 1, .9); }
+  const waist = mesh(new THREE.CylinderGeometry(.275, .28, .1, 14), bm, 0, .5, 0, g);
+  let belly = null; if (o.belly) { belly = mesh(new THREE.SphereGeometry(.2, 14, 10), tm, 0, .68, .13, g); belly.scale.set(1, 1, .9); }
   const collar = mesh(new THREE.TorusGeometry(.13, .035, 6, 16), TN('#f6efe4'), 0, .97, 0, g); collar.rotation.x = Math.PI / 2;
-  const arms = [-1, 1].map(s => { const p = new THREE.Group(); p.position.set(.25 * s, .93, 0); mesh(new THREE.CylinderGeometry(.065, .055, .38, 10), tm, 0, -.19, 0, p); mesh(new THREE.SphereGeometry(.07, 10, 8), skin, 0, -.41, 0, p); p.rotation.z = .14 * s; g.add(p); return p; });
+  const arms = [-1, 1].map(s => { const p = new THREE.Group(); p.position.set(.25 * s, .93, 0); sleeves.push(mesh(new THREE.CylinderGeometry(.065, .055, .38, 10), tm, 0, -.19, 0, p)); mesh(new THREE.SphereGeometry(.07, 10, 8), skin, 0, -.41, 0, p); p.rotation.z = .14 * s; g.add(p); return p; });
   const head = new THREE.Group(); head.position.y = 1.36; g.add(head);
   const hd = mesh(new THREE.SphereGeometry(.4, 20, 16), skin, 0, 0, 0, head); hd.scale.set(1, .95, .95);
   [-1, 1].forEach(s => mesh(new THREE.SphereGeometry(.075, 8, 6), skin, .39 * s, -.03, 0, head));
@@ -3830,12 +3904,158 @@ function buildBody(o, g) {
   if (L.hair === 4) { mesh(new THREE.SphereGeometry(.17, 12, 10), hm, 0, .42, -.12, head); }
   if (L.hair === 5) { for (let i = 0; i < 11; i++) { const th = Math.PI * .38 + i / 10 * Math.PI * 1.24, y = -.05 + (i % 2) * .12; mesh(new THREE.SphereGeometry(.14, 8, 6), hm, Math.sin(th) * .4, y, Math.cos(th) * .4, head); } [[-.15, .36, .05], [.15, .36, .05], [0, .4, -.15]].forEach(([x, y, z]) => mesh(new THREE.SphereGeometry(.15, 8, 6), hm, x, y, z, head)); }
   if (L.acc === 1) { [-1, 1].forEach(s => mesh(new THREE.TorusGeometry(.075, .014, 6, 16), TN('#4a3f55'), .14 * s, -.02, .39, head)); mesh(new THREE.BoxGeometry(.08, .014, .014), TN('#4a3f55'), 0, -.01, .4, head); }
-  if (L.acc === 2) { mesh(new THREE.CylinderGeometry(.52, .52, .04, 20), TN(topC), 0, .3, 0, head); mesh(new THREE.CylinderGeometry(.33, .38, .26, 20), TN(topC), 0, .44, 0, head); mesh(new THREE.CylinderGeometry(.385, .385, .06, 20), TN('#f6efe4'), 0, .34, 0, head); }
-  return { legs, arms, head, body };
+  const hasHat = applyFit(o, g, { body, belly, collar, waist, legs, legParts, feet, sleeves, head });
+  if (hasHat === 'cover') head.children.forEach(m => { if (m.isMesh && m.material === hm && m !== cap && m.position.y > .12) m.visible = false; });   // 모자 밖으로 삐져나오는 앞머리·정수리 숨기기
+  if (L.acc === 2 && !hasHat) { mesh(new THREE.CylinderGeometry(.52, .52, .04, 20), TN(topC), 0, .3, 0, head); mesh(new THREE.CylinderGeometry(.33, .38, .26, 20), TN(topC), 0, .44, 0, head); mesh(new THREE.CylinderGeometry(.385, .385, .06, 20), TN('#f6efe4'), 0, .34, 0, head); }
+  return { legs, arms, head, body, hasHat };
 }
+/* ---------- 👗 콩알 옷가게: 상의 · 하의 · 신발 · 모자 (각 20종 넘게) ----------
+   look 문자열 = 기존 4자리(머리·머리색·옷색·소품) + 옷 4자리(상의·하의·신발·모자, 36진수 0=기본) */
+const B36 = '0123456789abcdefghijklmnopqrstuvwxyz';
+function parseFit(look) { const s = String(look || ''); const f = s.length >= 8 ? s.slice(4, 8) : '0000'; return { top: B36.indexOf(f[0]), bot: B36.indexOf(f[1]), shoe: B36.indexOf(f[2]), hat: B36.indexOf(f[3]) }; }
+const fitStr = f => B36[f.top || 0] + B36[f.bot || 0] + B36[f.shoe || 0] + B36[f.hat || 0];
+const lookBase = look => String(LEGACY[look] || look || '3110').slice(0, 4).padEnd(4, '0');
+const withFit = (look, f) => { const s = fitStr(f); return lookBase(look) + (s === '0000' ? '' : s); };
+const patCache = new Map();
+function patTex(kind, a, b) {
+  const k = kind + a + b; if (patCache.has(k)) return patCache.get(k);
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = a; g.fillRect(0, 0, 128, 128); g.fillStyle = b; g.strokeStyle = b;
+  if (kind === 'stripe') for (let y = 0; y < 128; y += 32) g.fillRect(0, y, 128, 14);
+  if (kind === 'vstripe') for (let x = 0; x < 128; x += 32) g.fillRect(x, 0, 12, 128);
+  if (kind === 'dot') for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.beginPath(); g.arc(16 + x * 32 + (y % 2) * 16, 16 + y * 32, 7, 0, 7); g.fill(); }
+  if (kind === 'check') { g.globalAlpha = .5; for (let x = 0; x < 128; x += 32) g.fillRect(x, 0, 16, 128); for (let y = 0; y < 128; y += 32) g.fillRect(0, y, 128, 16); g.globalAlpha = 1; }
+  if (kind === 'heart' || kind === 'star' || kind === 'flower') { g.font = '26px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const ch = kind === 'heart' ? '♥' : kind === 'star' ? '★' : '✿'; for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) g.fillText(ch, 22 + x * 42 + (y % 2) * 20, 22 + y * 42); }
+  if (kind === 'knit') { g.lineWidth = 3; for (let x = 4; x < 128; x += 12) { g.beginPath(); for (let y = 0; y <= 128; y += 8) g.lineTo(x + (y / 8 % 2 ? 3 : -3), y); g.stroke(); } }
+  if (kind === 'denim') { for (let i = 0; i < 900; i++) { g.globalAlpha = Math.random() * .25; g.fillRect(Math.random() * 128, Math.random() * 128, 2, 1); } g.globalAlpha = 1; }
+  if (kind === 'pleat') { g.globalAlpha = .35; for (let x = 0; x < 128; x += 16) g.fillRect(x, 0, 3, 128); g.globalAlpha = 1; }
+  if (kind === 'argyle') { g.globalAlpha = .55; for (let x = 0; x < 128; x += 64) for (let y = 0; y < 128; y += 64) { g.beginPath(); g.moveTo(x + 32, y); g.lineTo(x + 64, y + 32); g.lineTo(x + 32, y + 64); g.lineTo(x, y + 32); g.fill(); } g.globalAlpha = 1; }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1);
+  const m = new THREE.MeshToonMaterial({ map: t, gradientMap: toonGrad }); patCache.set(k, m); return m;
+}
+const CM = (c, pat, c2) => pat ? patTex(pat, c, c2 || '#ffffff') : TN(c);
+// 상의 (full: 원피스처럼 하의를 덮어요)
+const TOPS = [null,
+  { n: '하트 티셔츠', c: '#f7b6c8', pat: 'heart', c2: '#ffffff' }, { n: '줄무늬 티셔츠', c: '#ffffff', pat: 'stripe', c2: '#3a5a8a' }, { n: '노랑 맨투맨', c: '#f6d26b' },
+  { n: '물방울 블라우스', c: '#fff6ee', pat: 'dot', c2: '#f39ab0', k: 'frill' }, { n: '민트 후드', c: '#9edbc8', k: 'hood' }, { n: '라벤더 후드', c: '#c9b4f0', k: 'hood' },
+  { n: '꽈배기 니트', c: '#e8d2b0', pat: 'knit', c2: '#d4b88e', k: 'turtle' }, { n: '딸기 니트', c: '#f08aa0', pat: 'knit', c2: '#e06d86', k: 'turtle' }, { n: '하늘 가디건', c: '#a9cdf0', k: 'cardi' },
+  { n: '분홍 가디건', c: '#f6c1cf', k: 'cardi' }, { n: '셔츠', c: '#ffffff', k: 'shirt' }, { n: '체크 셔츠', c: '#e86a5e', pat: 'check', c2: '#ffffff', k: 'shirt' },
+  { n: '세일러 블라우스', c: '#ffffff', k: 'sailor' }, { n: '청자켓', c: '#6f93c6', pat: 'denim', c2: '#2f4a78', k: 'jacket' }, { n: '베이지 코트', c: '#d9bf98', k: 'coat' },
+  { n: '빨강 더플코트', c: '#d9534f', k: 'coat' }, { n: '하늘 패딩', c: '#bcd9f5', k: 'puffer' }, { n: '노랑 우비', c: '#ffd43b', k: 'rain' },
+  { n: '꽃무늬 원피스', c: '#fde2ea', pat: 'flower', c2: '#e8789a', k: 'dress', full: 1 }, { n: '민트 원피스', c: '#bfe8d8', k: 'dress', full: 1 }, { n: '별 원피스', c: '#2f3e6e', pat: 'star', c2: '#ffe08a', k: 'dress', full: 1 },
+  { n: '임부복 원피스', c: '#f3d6e4', k: 'mama', full: 1 }, { n: '라벤더 임부복', c: '#d8ccf2', k: 'mama', full: 1 }, { n: '한복', c: '#fde3ec', k: 'hanbok', c2: '#7aa6e0', full: 1 },
+  { n: '곰돌이 잠옷', c: '#b98a64', k: 'bear', full: 1 }, { n: '아르가일 조끼', c: '#ffffff', pat: 'argyle', c2: '#9ab8a0', k: 'shirt' }
+];
+const BOTS = [null,
+  { n: '청바지', c: '#5c83bd', pat: 'denim', c2: '#2b4675' }, { n: '연청바지', c: '#a8c4e6', pat: 'denim', c2: '#6c8fbf' }, { n: '베이지 바지', c: '#d9c4a0' }, { n: '검정 바지', c: '#3a3540' },
+  { n: '와이드 슬랙스', c: '#8e8a9a', k: 'wide' }, { n: '분홍 와이드', c: '#f3c1cf', k: 'wide' }, { n: '체크 바지', c: '#e8dcc8', pat: 'check', c2: '#8a6a50' }, { n: '조거 팬츠', c: '#9aa3b5', k: 'jog' },
+  { n: '카고 바지', c: '#9a9a6a', k: 'cargo' }, { n: '반바지', c: '#7cc2a8', k: 'shorts' }, { n: '청반바지', c: '#7ea2d4', pat: 'denim', c2: '#46659a', k: 'shorts' },
+  { n: '분홍 치마', c: '#f6b5c8', k: 'skirt' }, { n: '플리츠 치마', c: '#3e4a6e', pat: 'pleat', c2: '#ffffff', k: 'skirt' }, { n: '체크 치마', c: '#d6453a', pat: 'check', c2: '#2b2a3a', k: 'skirt' },
+  { n: '데님 치마', c: '#6f93c6', pat: 'denim', c2: '#2f4a78', k: 'skirt' }, { n: '물방울 롱치마', c: '#fff0d6', pat: 'dot', c2: '#e8a05a', k: 'long' }, { n: '라벤더 롱치마', c: '#cdbdf0', k: 'long' },
+  { n: '튀튀 치마', c: '#ffd0e0', k: 'tutu' }, { n: '멜빵 바지', c: '#6f93c6', pat: 'denim', c2: '#2f4a78', k: 'overall' }, { n: '노랑 멜빵', c: '#f6d26b', k: 'overall' },
+  { n: '레깅스', c: '#2f2b36', k: 'slim' }
+];
+const SHOES = [null,
+  { n: '흰 운동화', c: '#ffffff', k: 'sneak', c2: '#f08aa0' }, { n: '파랑 운동화', c: '#6f9fe8', k: 'sneak', c2: '#ffffff' }, { n: '검정 운동화', c: '#2f2b36', k: 'sneak', c2: '#ffffff' },
+  { n: '하이탑', c: '#e8534a', k: 'high', c2: '#ffffff' }, { n: '노랑 장화', c: '#ffd43b', k: 'rain' }, { n: '분홍 장화', c: '#f6a6c0', k: 'rain' }, { n: '갈색 부츠', c: '#8a5a3c', k: 'boot' },
+  { n: '털부츠', c: '#d9b48f', k: 'ugg', c2: '#fff6ea' }, { n: '빨강 메리제인', c: '#d9534f', k: 'mary' }, { n: '검정 메리제인', c: '#2f2b36', k: 'mary' }, { n: '리본 플랫', c: '#f6c1cf', k: 'flat', c2: '#e8789a' },
+  { n: '로퍼', c: '#5a3a28', k: 'loafer' }, { n: '샌들', c: '#e8c88a', k: 'sandal' }, { n: '토끼 슬리퍼', c: '#ffd6e2', k: 'bunny' }, { n: '곰 슬리퍼', c: '#b98a64', k: 'bears' },
+  { n: '형광 러닝화', c: '#b6ff5a', k: 'sneak', c2: '#ff4fa0' }, { n: '보라 하이탑', c: '#a98ae0', k: 'high', c2: '#fff27a' }, { n: '줄무늬 양말', c: '#ffffff', k: 'socks', c2: '#e8534a' },
+  { n: '반짝이 구두', c: '#e8c35a', k: 'mary' }, { n: '민트 장화', c: '#8fd8c0', k: 'rain' }
+];
+const HATS = [null,
+  { n: '방울 비니', c: '#e8789a', k: 'beanie', c2: '#ffffff' }, { n: '노랑 비니', c: '#f6d26b', k: 'beanie', c2: '#ffffff' }, { n: '버킷햇', c: '#e8dcc8', k: 'bucket' }, { n: '체크 버킷햇', c: '#ffffff', k: 'bucket', pat: 'check', c2: '#7cc2a8' },
+  { n: '야구모자', c: '#3e5a9a', k: 'cap' }, { n: '분홍 모자', c: '#f6a6c0', k: 'cap' }, { n: '베레모', c: '#d9534f', k: 'beret' }, { n: '검정 베레모', c: '#2f2b36', k: 'beret' },
+  { n: '밀짚모자', c: '#e8cf8a', k: 'straw', c2: '#e8789a' }, { n: '챙 넓은 모자', c: '#f3e4d0', k: 'floppy', c2: '#2f2b36' }, { n: '리본 머리띠', c: '#e8789a', k: 'band' }, { n: '토끼 귀', c: '#ffffff', k: 'bunny', c2: '#f7b6c8' },
+  { n: '고양이 귀', c: '#3a3540', k: 'cat', c2: '#f7b6c8' }, { n: '곰 귀', c: '#b98a64', k: 'bearh', c2: '#e8c8a8' }, { n: '왕관', c: '#f2c14e', k: 'crown' }, { n: '꽃 화관', c: '#7cbf6a', k: 'flowers' },
+  { n: '큰 리본', c: '#f08aa0', k: 'bow' }, { n: '귀마개 모자', c: '#8fa6dc', k: 'trapper', c2: '#ffffff' }, { n: '고깔모자', c: '#ffd43b', k: 'party', pat: 'stripe', c2: '#f08aa0' }, { n: '마녀 모자', c: '#6b4fa0', k: 'witch' },
+  { n: '요리사 모자', c: '#ffffff', k: 'chef' }, { n: '헤어핀', c: '#ffd43b', k: 'pins' }
+];
+const CLOSET = { top: TOPS, bot: BOTS, shoe: SHOES, hat: HATS };
+const SLOT_NAME = { top: '상의', bot: '하의', shoe: '신발', hat: '모자' };
+function applyFit(o, g, P) {
+  const F = parseFit(o.look), T = TOPS[F.top], Bt = BOTS[F.bot], Sh = SHOES[F.shoe], Ht = HATS[F.hat];
+  const skin = TN('#f6d9c8'), add = (geo, m, x, y, z, par) => mesh(geo, m, x, y, z, par || g);
+  const fz = y => { const r = .19 + (.27 - .19) * Math.min(1, Math.max(0, (.98 - y) / .52)); if (!o.belly || y < .5 || y > .86) return r; return Math.max(r, .13 + Math.sqrt(Math.max(0, .036 - (y - .68) * (y - .68))) * .95); };
+  // 상의
+  if (T) {
+    const m = CM(T.c, T.pat, T.c2); P.body.material = m; P.sleeves.forEach(s => s.material = m); if (P.belly) P.belly.material = m;
+    if (T.k === 'hood' || T.k === 'rain' || T.k === 'bear') { const hd = add(new THREE.SphereGeometry(.26, 12, 8, 0, Math.PI * 2, 0, Math.PI * .55), CM(T.c), 0, 1.02, -.2); hd.rotation.x = -1.1; if (T.k !== 'bear') [-1, 1].forEach(s => add(new THREE.CylinderGeometry(.012, .012, .2, 4), TN('#ffffff'), .06 * s, .86, fz(.86) + .01)); }
+    if (T.k === 'hood' && !o.belly) add(new THREE.BoxGeometry(.24, .12, .02), CM(T.c, null), 0, .66, fz(.66) + .012).material = TN(shade(T.c, -.12));
+    if (T.k === 'turtle') { const t = add(new THREE.TorusGeometry(.14, .06, 8, 16), m, 0, 1.0, 0); t.rotation.x = Math.PI / 2; P.collar.visible = false; }
+    if (T.k === 'cardi') { add(new THREE.BoxGeometry(.11, .5, .02), TN('#ffffff'), 0, .73, fz(.73) + .006); for (let i = 0; i < 4; i++) add(new THREE.SphereGeometry(.018, 6, 4), TN('#f6dc9e'), 0, .92 - i * .12, fz(.92 - i * .12) + .02); }
+    if (T.k === 'shirt') { [-1, 1].forEach(s => { const c = add(new THREE.BoxGeometry(.1, .06, .02), TN('#ffffff'), .06 * s, .97, .14); c.rotation.z = .5 * s; }); for (let i = 0; i < 4; i++) add(new THREE.SphereGeometry(.015, 6, 4), TN('#ffffff'), 0, .9 - i * .11, fz(.9 - i * .11) + .01); }
+    if (T.k === 'frill') { for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; add(new THREE.SphereGeometry(.045, 6, 4), TN('#ffffff'), Math.sin(a) * .16, .96, Math.cos(a) * .16); } P.collar.visible = false; }
+    if (T.k === 'sailor') { add(new THREE.BoxGeometry(.36, .22, .02), TN('#2f3e6e'), 0, .88, -.21).rotation.x = .2; [-1, 1].forEach(s => { const f = add(new THREE.BoxGeometry(.05, .2, .02), TN('#2f3e6e'), .07 * s, .88, .19); f.rotation.z = .45 * s; }); add(new THREE.SphereGeometry(.05, 8, 6), TN('#e8534a'), 0, .84, fz(.84) + .03).scale.set(1.6, .8, .6); }
+    if (T.k === 'jacket') { [-1, 1].forEach(s => { add(new THREE.BoxGeometry(.09, .07, .02), TN(T.c2), .09 * s, .82, fz(.82) + .005); const l = add(new THREE.BoxGeometry(.07, .2, .02), TN(T.c2), .07 * s, .9, fz(.9) + .004); l.rotation.z = -.35 * s; }); }
+    if (T.k === 'coat') { add(new THREE.CylinderGeometry(.285, .34, .42, 14), m, 0, .3, 0); for (let i = 0; i < 3; i++) [-1, 1].forEach(s => add(new THREE.SphereGeometry(.02, 6, 4), TN('#3a2f3a'), .06 * s, .88 - i * .14, fz(.88 - i * .14) + .01)); }
+    if (T.k === 'puffer') for (let i = 0; i < 4; i++) { const y = .56 + i * .12, t = add(new THREE.TorusGeometry(fz(y) + .005, .045, 6, 18), m, 0, y, 0); t.rotation.x = Math.PI / 2; }
+    if (T.k === 'rain') for (let i = 0; i < 3; i++) add(new THREE.SphereGeometry(.022, 6, 4), TN('#2f6ab0'), 0, .88 - i * .14, fz(.88 - i * .14) + .01);
+    if (T.k === 'dress') { add(new THREE.CylinderGeometry(.27, .44, .36, 18), m, 0, .33, 0); P.waist.material = m; }
+    if (T.k === 'mama') { const r = add(new THREE.TorusGeometry(fz(.86) + .01, .025, 6, 18), TN('#ffffff'), 0, .86, 0); r.rotation.x = Math.PI / 2; add(new THREE.SphereGeometry(.05, 8, 6), TN('#ffffff'), 0, .86, fz(.86) + .04).scale.set(1.6, .8, .6); add(new THREE.CylinderGeometry(.28, .46, .46, 18), m, 0, .27, 0); P.waist.material = m; }
+    if (T.k === 'hanbok') { const ch = TN(T.c2); add(new THREE.CylinderGeometry(fz(.86) + .02, .5, .86, 20), ch, 0, .43, 0); P.waist.material = ch; if (P.belly) P.belly.material = ch; add(new THREE.BoxGeometry(.03, .22, .02), TN('#d9534f'), .05, .82, fz(.86) + .03).rotation.z = .2; add(new THREE.BoxGeometry(.03, .18, .02), TN('#d9534f'), .1, .83, fz(.86) + .03).rotation.z = -.15; }
+    if (T.k === 'bear') { P.legParts.forEach(l => l.material = m); P.waist.material = m; add(new THREE.SphereGeometry(.13, 10, 8), TN('#ead2b4'), 0, .7, fz(.7) - .06).scale.set(1, 1.2, .5); [-1, 1].forEach(s => add(new THREE.SphereGeometry(.1, 10, 8), m, .27 * s, .38, -.05, P.head)); }
+    if (T.full && T.k !== 'bear' && T.k !== 'hanbok') P.legParts.forEach(l => l.material = skin);
+  }
+  // 하의 (원피스면 건너뛰어요)
+  if (Bt && !(T && T.full)) {
+    const m = CM(Bt.c, Bt.pat, Bt.c2); P.legParts.forEach(l => l.material = m); P.waist.material = m;
+    if (Bt.k === 'wide') P.legParts.forEach(l => l.scale.set(1.45, 1, 1.45));
+    if (Bt.k === 'slim') P.legParts.forEach(l => l.scale.set(.88, 1, .88));
+    if (Bt.k === 'jog') P.legs.forEach(l => { const t = add(new THREE.TorusGeometry(.075, .025, 6, 12), TN(shade(Bt.c, -.15)), 0, -.33, 0, l); t.rotation.x = Math.PI / 2; });
+    if (Bt.k === 'cargo') P.legs.forEach((l, i) => add(new THREE.BoxGeometry(.03, .1, .09), TN(shade(Bt.c, -.12)), (i ? 1 : -1) * .08, -.16, 0, l));
+    if (Bt.k === 'shorts') P.legs.forEach((l, i) => { P.legParts[i].material = skin; add(new THREE.CylinderGeometry(.1, .1, .15, 10), m, 0, -.06, 0, l); });
+    if (['skirt', 'long', 'tutu'].includes(Bt.k)) { P.legParts.forEach(l => l.material = skin); }
+    if (Bt.k === 'skirt') add(new THREE.CylinderGeometry(.28, .4, .24, 18), m, 0, .38, 0);
+    if (Bt.k === 'long') add(new THREE.CylinderGeometry(.28, .44, .42, 18), m, 0, .29, 0);
+    if (Bt.k === 'tutu') { add(new THREE.CylinderGeometry(.29, .46, .12, 18), m, 0, .44, 0); add(new THREE.CylinderGeometry(.3, .5, .1, 18), TN(shade(Bt.c, .08)), 0, .36, 0); }
+    if (Bt.k === 'overall') { add(new THREE.BoxGeometry(.24, .2, .02), m, 0, .66, fz(.66) + .006); [-1, 1].forEach(s => add(new THREE.BoxGeometry(.035, .32, .02), m, .08 * s, .84, fz(.84) + .008)); [-1, 1].forEach(s => add(new THREE.SphereGeometry(.02, 6, 4), TN('#f2c14e'), .08 * s, .74, fz(.74) + .03)); }
+  }
+  // 신발
+  if (Sh) {
+    const m = TN(Sh.c); P.feet.forEach(f => f.material = m);
+    P.legs.forEach((l, i) => {
+      if (['sneak', 'high'].includes(Sh.k)) { add(new THREE.BoxGeometry(.17, .025, .27), TN('#ffffff'), 0, -.445, .04, l); add(new THREE.BoxGeometry(.012, .035, .13), TN(Sh.c2), (i ? 1 : -1) * .1, -.39, .03, l); }
+      if (Sh.k === 'high') add(new THREE.CylinderGeometry(.09, .1, .12, 10), m, 0, -.31, 0, l);
+      if (Sh.k === 'rain') add(new THREE.CylinderGeometry(.095, .1, .24, 10), TN(Sh.c), 0, -.25, 0, l);
+      if (Sh.k === 'boot') add(new THREE.CylinderGeometry(.09, .1, .16, 10), m, 0, -.29, 0, l);
+      if (Sh.k === 'ugg') { add(new THREE.CylinderGeometry(.095, .1, .16, 10), m, 0, -.29, 0, l); const t = add(new THREE.TorusGeometry(.095, .035, 6, 12), TN(Sh.c2), 0, -.2, 0, l); t.rotation.x = Math.PI / 2; }
+      if (Sh.k === 'mary') { const s = add(new THREE.TorusGeometry(.07, .012, 4, 10, Math.PI), TN(shade(Sh.c, -.2)), 0, -.36, .05, l); s.rotation.y = Math.PI / 2; }
+      if (Sh.k === 'flat') add(new THREE.SphereGeometry(.035, 6, 4), TN(Sh.c2), 0, -.37, .15, l).scale.set(1.6, .7, .6);
+      if (Sh.k === 'loafer') add(new THREE.BoxGeometry(.13, .02, .03), TN('#d9b48f'), 0, -.36, .1, l);
+      if (Sh.k === 'sandal') { P.feet[i].material = skin; for (let k = 0; k < 2; k++) add(new THREE.BoxGeometry(.17, .02, .03), m, 0, -.37, .0 + k * .09, l); add(new THREE.BoxGeometry(.19, .025, .3), m, 0, -.445, .04, l); }
+      if (Sh.k === 'bunny') [-1, 1].forEach(s => add(new THREE.SphereGeometry(.035, 6, 4), m, .035 * s, -.31, .1, l).scale.set(.7, 1.8, .6));
+      if (Sh.k === 'bears') [-1, 1].forEach(s => add(new THREE.SphereGeometry(.03, 6, 4), m, .05 * s, -.33, .06, l));
+      if (Sh.k === 'socks') { P.feet[i].material = TN('#ffffff'); add(new THREE.CylinderGeometry(.085, .085, .18, 10), patTex('stripe', '#ffffff', Sh.c2), 0, -.27, 0, l); }
+    });
+  }
+  // 모자
+  if (Ht) {
+    const H = P.head, m = CM(Ht.c, Ht.pat, Ht.c2), c2 = TN(Ht.c2 || '#ffffff');
+    if (Ht.k === 'beanie' || Ht.k === 'trapper') { add(new THREE.SphereGeometry(.45, 16, 10, 0, Math.PI * 2, 0, Math.PI * .5), m, 0, .1, -.02, H); const t = add(new THREE.TorusGeometry(.44, .06, 6, 20), Ht.k === 'beanie' ? m : c2, 0, .12, -.02, H); t.rotation.x = Math.PI / 2; if (Ht.k === 'beanie') add(new THREE.SphereGeometry(.12, 10, 8), c2, 0, .58, -.02, H); else [-1, 1].forEach(s => add(new THREE.BoxGeometry(.06, .3, .2), c2, .43 * s, -.05, -.02, H)); }
+    if (Ht.k === 'bucket') { add(new THREE.CylinderGeometry(.36, .43, .3, 16), m, 0, .36, -.02, H); add(new THREE.CylinderGeometry(.6, .6, .03, 20), m, 0, .22, -.02, H); }
+    if (Ht.k === 'cap') { add(new THREE.SphereGeometry(.45, 16, 10, 0, Math.PI * 2, 0, Math.PI * .5), m, 0, .12, -.02, H); add(new THREE.BoxGeometry(.42, .03, .3), m, 0, .14, .44, H).rotation.x = -.15; add(new THREE.SphereGeometry(.04, 6, 4), m, 0, .57, -.02, H); }
+    if (Ht.k === 'beret') { const b = add(new THREE.SphereGeometry(.42, 16, 8), m, .06, .34, -.04, H); b.scale.set(1.05, .38, 1.05); b.rotation.z = -.2; add(new THREE.CylinderGeometry(.02, .02, .08, 6), m, .02, .52, -.04, H); }
+    if (Ht.k === 'straw' || Ht.k === 'floppy') { add(new THREE.CylinderGeometry(.34, .4, .3, 16), m, 0, .38, -.02, H); add(new THREE.CylinderGeometry(Ht.k === 'floppy' ? .78 : .66, Ht.k === 'floppy' ? .78 : .66, .03, 24), m, 0, .25, -.02, H).rotation.x = Ht.k === 'floppy' ? .12 : 0; add(new THREE.CylinderGeometry(.405, .405, .08, 16), c2, 0, .28, -.02, H); }
+    if (Ht.k === 'band' || Ht.k === 'bunny' || Ht.k === 'cat' || Ht.k === 'bearh') { const b = add(new THREE.TorusGeometry(.42, .03, 6, 20, Math.PI), m, 0, .02, .05, H); b.rotation.y = Math.PI / 2; b.rotation.x = -.35; }
+    if (Ht.k === 'band') { [-1, 1].forEach(s => add(new THREE.SphereGeometry(.08, 8, 6), m, .24 + .08 * s, .36, .12, H).scale.set(1.3, .8, .6)); add(new THREE.SphereGeometry(.04, 6, 4), m, .24, .36, .15, H); }
+    if (Ht.k === 'bunny') [-1, 1].forEach(s => { const e = add(new THREE.SphereGeometry(.08, 10, 8), m, .16 * s, .64, .05, H); e.scale.set(.7, 2.6, .5); e.rotation.z = -.15 * s; add(new THREE.SphereGeometry(.05, 8, 6), c2, .16 * s, .64, .085, H).scale.set(.6, 2.4, .3); });
+    if (Ht.k === 'cat') [-1, 1].forEach(s => { const e = add(new THREE.ConeGeometry(.12, .2, 4), m, .24 * s, .46, .04, H); e.rotation.z = -.35 * s; });
+    if (Ht.k === 'bearh') [-1, 1].forEach(s => { add(new THREE.SphereGeometry(.11, 10, 8), m, .27 * s, .38, .02, H); add(new THREE.SphereGeometry(.06, 8, 6), c2, .27 * s, .38, .08, H); });
+    if (Ht.k === 'crown') { add(new THREE.CylinderGeometry(.24, .24, .12, 12, 1, true), m, 0, .46, -.02, H); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(new THREE.ConeGeometry(.05, .14, 4), m, Math.sin(a) * .24, .58, -.02 + Math.cos(a) * .24, H); } add(new THREE.SphereGeometry(.04, 6, 4), TN('#e8534a'), 0, .47, .22, H); }
+    if (Ht.k === 'flowers') for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; add(new THREE.SphereGeometry(i % 2 ? .05 : .065, 6, 4), i % 2 ? m : TN(['#f7a1b8', '#ffd166', '#ffffff', '#c9b4f0'][i / 2 % 4 | 0]), Math.sin(a) * .4, .26, -.02 + Math.cos(a) * .4, H); }
+    if (Ht.k === 'bow') { [-1, 1].forEach(s => add(new THREE.SphereGeometry(.12, 10, 8), m, .13 * s, .36, -.3, H).scale.set(1.3, .9, .5)); add(new THREE.SphereGeometry(.06, 8, 6), m, 0, .36, -.32, H); }
+    if (Ht.k === 'party') { add(new THREE.ConeGeometry(.2, .5, 16), m, .05, .62, -.02, H).rotation.z = -.12; add(new THREE.SphereGeometry(.06, 8, 6), TN('#ffffff'), .08, .88, -.02, H); }
+    if (Ht.k === 'witch') { add(new THREE.CylinderGeometry(.66, .66, .03, 24), m, 0, .27, -.02, H); const c = add(new THREE.ConeGeometry(.3, .7, 16), m, 0, .62, -.06, H); c.rotation.x = -.2; add(new THREE.CylinderGeometry(.31, .31, .07, 16), TN('#f2c14e'), 0, .32, -.02, H); }
+    if (Ht.k === 'chef') { add(new THREE.CylinderGeometry(.34, .34, .22, 16), m, 0, .36, -.02, H); [[0, .62, 0, .28], [-.18, .56, 0, .2], [.18, .56, 0, .2], [0, .56, .15, .2], [0, .56, -.18, .2]].forEach(([x, y, z, r]) => add(new THREE.SphereGeometry(r, 10, 8), m, x, y, z - .02, H)); }
+    if (Ht.k === 'pins') [[.22, .3, .25], [.3, .2, .2], [-.24, .3, .24]].forEach(([x, y, z], i) => add(new THREE.SphereGeometry(.05, 6, 4), TN(['#ffd43b', '#f08aa0', '#7cc2a8'][i]), x, y, z, H).scale.set(1.4, .6, .5));
+  }
+  return Ht ? (['beanie', 'trapper', 'bucket', 'cap', 'straw', 'floppy', 'witch', 'chef', 'beret'].includes(Ht.k) ? 'cover' : true) : false;
+}
+function shade(hex, amt) { const c = new THREE.Color(hex); const h = {}; c.getHSL(h); c.setHSL(h.h, h.s, Math.max(0, Math.min(1, h.l + amt))); return '#' + c.getHexString(); }
+
 function makePerson(o) {
   const g = new THREE.Group(); const parts = buildBody(o, g);
-  if (SEASON === 'xmas' && parts.head) { const hat = new THREE.Group(); mesh(new THREE.ConeGeometry(.34, .6, 14), TN('#e2423a'), 0, .3, 0, hat); const br = mesh(new THREE.TorusGeometry(.33, .07, 8, 18), TN('#ffffff'), 0, 0, 0, hat); br.rotation.x = Math.PI / 2; mesh(new THREE.SphereGeometry(.09, 8, 6), TN('#ffffff'), .12, .58, 0, hat); hat.position.set(0, .3, -.04); hat.rotation.set(-.25, 0, -.18); parts.head.add(hat); }
+  if (SEASON === 'xmas' && parts.head && !parts.hasHat) { const hat = new THREE.Group(); mesh(new THREE.ConeGeometry(.34, .6, 14), TN('#e2423a'), 0, .3, 0, hat); const br = mesh(new THREE.TorusGeometry(.33, .07, 8, 18), TN('#ffffff'), 0, 0, 0, hat); br.rotation.x = Math.PI / 2; mesh(new THREE.SphereGeometry(.09, 8, 6), TN('#ffffff'), .12, .58, 0, hat); hat.position.set(0, .3, -.04); hat.rotation.set(-.25, 0, -.18); parts.head.add(hat); }
   g.traverse(m => { if (m.isMesh) m.castShadow = true; });
   scene.add(g);
   const el = document.createElement('div'); el.className = 'nm'; el.innerHTML = '<u></u><i></i>';
@@ -4786,7 +5006,7 @@ function drawPreview(el, st) {
 document.querySelectorAll('.lookpick').forEach(el => mountPicker(el, el.dataset.for === 'make' ? '0000' : el.dataset.for === 'join' ? '4320' : myLook));
 $('bLook').onclick = () => { $('emo').hidden = true; mountPicker(document.querySelector('.lookpick[data-for=edit]'), myLook); openSheet('sheetLook'); };
 $('saveLook').onclick = async () => {
-  const L = lookStr(pickers.edit); closeSheets(); if (L === myLook) return;
+  const L = lookStr(pickers.edit) + (fitStr(parseFit(myLook)) === '0000' ? '' : fitStr(parseFit(myLook))); closeSheets(); if (L === myLook) return;
   myLook = L; for (const v of myHouses.values()) v.look = L;
   if (myUid && myHouses.size) await sb.from('bv_members').update({ look: L }).eq('uid', myUid);
   rebuildMe(); pushMe(true); toast('새 모습이 됐어요');
@@ -5192,7 +5412,7 @@ function drawMap() {
     g.textAlign = 'center';
     plazaMarks.forEach(m => {
       const [x, y] = P(m.x, m.z);
-      if (m.tier) { g.fillStyle = m.tier === 'premium' ? '#3a3f52' : m.tier === 'vacant' ? '#d9cfc0' : m.col; g.fillRect(x - m.w * k / 2, y - m.d * k / 2, m.w * k, m.d * k); if (m.tier !== 'vacant') { g.fillStyle = m.tier === 'premium' ? '#fff' : '#2b2a3a'; g.font = font(m.tier === 'place' ? 17 : 16, m.tier === 'place' ? 700 : 400); const words = m.n.split(' '); words.forEach((w2, wi) => g.fillText(w2, x, y + 6 + (wi - (words.length - 1) / 2) * 18)); } }
+      if (m.tier) { g.fillStyle = m.tier === 'premium' ? '#3a3f52' : m.tier === 'vacant' ? '#d9cfc0' : m.col; g.fillRect(x - m.w * k / 2, y - m.d * k / 2, m.w * k, m.d * k); if (m.tier !== 'vacant' && m.n) { g.fillStyle = m.tier === 'premium' ? '#fff' : '#2b2a3a'; g.font = font(m.tier === 'place' ? 17 : 16, m.tier === 'place' ? 700 : 400); const words = m.n.split(' '); words.forEach((w2, wi) => g.fillText(w2, x, y + 6 + (wi - (words.length - 1) / 2) * 18)); } }
       else { g.fillStyle = '#2b2a3a'; g.font = font(22, 700); g.fillText(m.n, x, y + (m.kind === 'fountain' ? -34 : 8)); }
     });
     const [gx, gy] = P(0, PLAZA.r - 2); g.fillStyle = '#c9614a'; g.font = font(20, 700); g.fillText('마을로 가는 문', gx, gy - 6);
@@ -5553,7 +5773,8 @@ $('famMore').onclick = () => {
 };
 $('momLeave').onclick = () => { try { localStorage.setItem('bv_momleave_' + village, '1'); } catch { } UNREAD.set('mom:' + village, 0); talkBadge(); closeSheets(); toast('사랑방에서 나왔어요. 💬 대화에서 언제든 다시 들어갈 수 있어요', 3200); };
 $('famMail').onclick = () => { const r = famOpen && houses.get(famOpen); if (!r) return; closeSheets(); openMail(r); };
-$('bTalk').onclick = openTalk; $('bTalkD').onclick = openTalk;
+$('bTalk').onclick = openTalk; $('bCloset').onclick = () => openCloset(zone === 'shop' && curShop && curShop.theme === 'closet' ? 'shop' : 'closet'); $('closetGo').onclick = () => openCloset('shop');
+setInterval(() => { const on = zone === 'shop' && !!curShop && curShop.theme === 'closet'; if ($('closetGo').hidden === on) $('closetGo').hidden = !on; }, 500); $('bTalkD').onclick = openTalk;
 /* 차단 · 신고 */
 async function blockUser(uid, name) {
   if (!uid || uid === myUid) return;
@@ -5619,6 +5840,72 @@ async function subAll() {
   const c = sb.channel('bv-all', { config: { broadcast: { self: false } } }); gch = c;
   c.on('broadcast', { event: 'say' }, ({ payload: q }) => { if (!q || typeof q.t !== 'string' || BLOCK.has(q.u)) return; logSay(q.n || '이웃', q.t.slice(0, 40), false, q.pl, q.u); });
   c.subscribe(st => { if ((st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') && gch === c) { setTimeout(() => { if (gch === c) { sb.removeChannel(c); gch = null; subAll(); } }, 5000); } });
+}
+/* ---------- 👗 옷가게 · 옷장 화면 ----------
+   옷가게: 모든 옷을 입어 보고 무료로 담아요 · 옷장(어디서나): 담아 둔 옷만 갈아입어요 */
+const CLS = { owned: new Set(), mode: 'shop', slot: 'top', try: null, rot: -.3 };
+const CL_KEY = { top: 't', bot: 'b', shoe: 's', hat: 'h' };
+function closetLoadLocal() { try { const j = JSON.parse(localStorage.getItem('bv_closet') || '{}'); (j.owned || []).forEach(k => CLS.owned.add(k)); return j.fit || ''; } catch { return ''; } }
+function closetSaveLocal() { try { localStorage.setItem('bv_closet', JSON.stringify({ owned: [...CLS.owned], fit: fitStr(parseFit(myLook)) })); } catch { } }
+async function closetSaveRemote() { if (!sb || !myUid) return; try { await sb.from('bv_closet').upsert({ uid: myUid, owned: [...CLS.owned].join(','), fit: fitStr(parseFit(myLook)) }); } catch { } }
+async function closetInit() {
+  const lf = closetLoadLocal();
+  if (lf && lf !== '0000' && fitStr(parseFit(myLook)) === '0000') { myLook = lookBase(myLook) + lf; if (me) { rebuildMe(); pushMe(true); } }
+  if (!sb || !myUid) return;
+  try {
+    const { data } = await sb.from('bv_closet').select('owned,fit').eq('uid', myUid).maybeSingle();
+    if (data) { String(data.owned || '').split(',').filter(Boolean).forEach(k => CLS.owned.add(k)); if (data.fit && data.fit !== fitStr(parseFit(myLook))) { myLook = lookBase(myLook) + (data.fit === '0000' ? '' : data.fit); rebuildMe(); pushMe(true); } closetSaveLocal(); }
+    else if (CLS.owned.size) closetSaveRemote();
+  } catch { }
+}
+const clR = (() => { try { const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .95; return r; } catch { return null; } })();
+const clScene = new THREE.Scene(); clScene.add(new THREE.HemisphereLight('#fff6e8', '#9a8a90', .7)); { const d = new THREE.DirectionalLight('#ffffff', .8); d.position.set(2, 3, 4); clScene.add(d); }
+const clCam = new THREE.PerspectiveCamera(30, 1, .1, 20);
+const CL_VIEW = { top: [.75, 1.15, 3.0, .8], bot: [.7, .8, 3.0, .45], shoe: [.5, .5, 2.0, .15], hat: [.5, 1.6, 2.4, 1.45], all: [.9, 1.3, 4.4, .92] };
+const clThumbCache = new Map();
+function clRender(look, view, w, h, rot) {
+  if (!clR) return null; clR.setSize(w, h, false); clCam.aspect = w / h; const v = CL_VIEW[view]; clCam.position.set(v[0], v[1], v[2]); clCam.lookAt(0, v[3], 0); clCam.updateProjectionMatrix();
+  const g = new THREE.Group(); buildBody({ look, belly: [...myHouses.values()].some(x => x.is_mom) }, g); g.rotation.y = rot == null ? -.3 : rot; clScene.add(g); clR.render(clScene, clCam); clScene.remove(g); return clR.domElement;
+}
+function clThumb(look, slot) { const k = look + slot; if (clThumbCache.has(k)) return clThumbCache.get(k); const c = clRender(look, slot, 132, 150); if (!c) return ''; const u = c.toDataURL('image/png'); clThumbCache.set(k, u); return u; }
+function openCloset(mode) {
+  CLS.mode = mode; CLS.try = parseFit(myLook); CLS.rot = -.3; ping(mode === 'shop' ? 'closet_shop' : 'closet');
+  const ov = popup('closetPop', `<header><b>${mode === 'shop' ? '👗 콩알 옷가게' : '🧺 내 옷장'}</b><button type="button" data-x>닫기</button></header>
+    <p class="sub">${mode === 'shop' ? '마음에 드는 옷을 눌러 입어 보세요. 모든 옷이 무료예요! 담은 옷은 어디서든 <b>옷장</b>에서 갈아입을 수 있어요.' : '옷가게에서 담아 온 옷이에요. 더 많은 옷은 콩알 거리 <b>콩알 옷가게</b>에 있어요.'}</p>
+    <div class="clprev"><button type="button" class="clrot" data-r="-1" aria-label="왼쪽으로 돌리기">⟲</button><canvas width="240" height="300"></canvas><button type="button" class="clrot" data-r="1" aria-label="오른쪽으로 돌리기">⟳</button></div>
+    <div class="cltabs">${Object.keys(SLOT_NAME).map(k => `<button type="button" data-slot="${k}">${SLOT_NAME[k]}</button>`).join('')}</div>
+    <div class="clgrid"></div>
+    <div class="clbtns"><button type="button" class="clreset">처음 옷으로</button><button type="button" class="clsave">${mode === 'shop' ? '담고 입기' : '이렇게 입기'}</button></div>`);
+  ov.classList.add('closet');
+  const draw = () => {
+    const look = lookBase(myLook) + fitStr(CLS.try), c = ov.querySelector('.clprev canvas'), src = clRender(look, 'all', 240, 300, CLS.rot);
+    if (src) { const x = c.getContext('2d'); x.clearRect(0, 0, 240, 300); x.drawImage(src, 0, 0); }
+    ov.querySelectorAll('.cltabs button').forEach(b => b.classList.toggle('on', b.dataset.slot === CLS.slot));
+    const list = CLOSET[CLS.slot], grid = ov.querySelector('.clgrid'); grid.innerHTML = '';
+    list.forEach((it, i) => {
+      const key = CL_KEY[CLS.slot] + i, own = !i || CLS.owned.has(key); if (mode !== 'shop' && !own) return;
+      const f = { ...CLS.try }; f[CLS.slot] = i; const b = document.createElement('button'); b.type = 'button'; b.className = 'clit' + (CLS.try[CLS.slot] === i ? ' on' : '');
+      const img = document.createElement('img'); img.alt = ''; img.src = clThumb(lookBase(myLook) + fitStr(f), CLS.slot); b.appendChild(img);
+      const nm = document.createElement('span'); nm.textContent = i ? it.n : '기본'; b.appendChild(nm);
+      if (mode === 'shop' && i) { const t = document.createElement('em'); t.textContent = own ? '담음' : '무료'; if (own) t.className = 'own'; b.appendChild(t); }
+      b.onclick = () => { CLS.try[CLS.slot] = i; draw(); };
+      grid.appendChild(b);
+    });
+    if (mode !== 'shop' && grid.children.length <= 1) { const p = document.createElement('p'); p.className = 'sub'; p.textContent = '아직 담은 옷이 없어요. 콩알 거리 콩알 옷가게에 가 보세요!'; grid.appendChild(p); }
+  };
+  ov.querySelectorAll('.cltabs button').forEach(b => b.onclick = () => { CLS.slot = b.dataset.slot; draw(); });
+  ov.querySelectorAll('.clrot').forEach(b => b.onclick = () => { CLS.rot += +b.dataset.r * .8; draw(); });
+  ov.querySelector('.clreset').onclick = () => { CLS.try = parseFit(myLook); draw(); };
+  ov.querySelector('.clsave').onclick = () => {
+    let added = 0; for (const k of Object.keys(CL_KEY)) { const i = CLS.try[k]; if (i) { const key = CL_KEY[k] + i; if (!CLS.owned.has(key)) { CLS.owned.add(key); added++; } } }
+    const L = lookBase(myLook) + (fitStr(CLS.try) === '0000' ? '' : fitStr(CLS.try)); const changed = L !== myLook;
+    myLook = L; for (const v of myHouses.values()) v.look = L;
+    if (myUid && myHouses.size) sb.from('bv_members').update({ look: L }).eq('uid', myUid).then(() => { }, () => { });
+    closetSaveLocal(); closetSaveRemote();
+    if (changed) { rebuildMe(); pushMe(true); if (me) doEmote(me, 'jump'); }
+    ov.remove(); toast(added ? `옷 ${added}벌을 옷장에 담고 갈아입었어요 👗` : changed ? '새 옷으로 갈아입었어요 ✨' : '옷장을 닫았어요');
+  };
+  draw();
 }
 /* 소원 편집 (추억 극장) */
 async function openWishEdit() { ping('wish_edit');
@@ -5855,7 +6142,7 @@ async function enterWorld(houseId, first) {
   if (rec) { me.g.position.set(rec.pos.x + .8, 0, rec.pos.z + D / 2 + (first ? 5 : 8.6)); me.g.rotation.y = Math.PI; }
   else { me.g.position.set(0, 0, 33); me.g.rotation.y = Math.PI; }
   camYaw = 0; camSnap = true; showScreen(null); refreshCard();
-  joinChannel('bv-' + village); subWhispers(); talkInit(); subAll(); setTimeout(dailyNews, 3000); ping('visit');
+  joinChannel('bv-' + village); subWhispers(); talkInit(); subAll(); closetInit(); setTimeout(dailyNews, 3000); ping('visit');
   if (!rec) { setTimeout(() => goPlaza(), 150); setTimeout(() => toast('바닥을 톡 누르면 걸어가요. 화면을 끌면 돌아가요', 3600), 1800); }
   else if (first) setTimeout(() => toast('화면을 손가락으로 끌면 돌려 볼 수 있어요', 3000), 4200);
 }
