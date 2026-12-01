@@ -25,6 +25,10 @@ function ping(kind) { if (PINGED.has(kind) || typeof sb === 'undefined' || !sb |
 const SB_URL = 'https://wagwdnoqcvrumpjxypov.supabase.co';
 const SB_KEY = 'sb_publishable_6C1i4Rkzzqlyps9bmlrhWQ_nyXk-atm';   // 공개용 키. 실제 권한은 DB의 RLS가 정해요
 const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
+/* 오류 자동 수집: 같은 오류는 한 번만, 한 화면에서 최대 8개 */
+{ const seen = new Set(); const send = (msg, src) => { try { msg = String(msg || '').slice(0, 400); if (!sb || !msg || seen.size >= 8 || seen.has(msg)) return; if (/ResizeObserver|Script error\.?$|extension:\/\//i.test(msg + ' ' + src)) return; seen.add(msg); sb.rpc('bv_log_error', { p_msg: msg, p_src: String(src || '').slice(0, 300), p_ua: navigator.userAgent.slice(0, 200) }).then(() => { }, () => { }); } catch { } };
+  window.addEventListener('error', e => send(e.message, (e.filename || '').split('/').pop() + ':' + e.lineno + ':' + e.colno));
+  window.addEventListener('unhandledrejection', e => { const r = e.reason; send(r && (r.message || r.toString && r.toString()) || 'promise', r && r.stack ? String(r.stack).split('\n')[1] || '' : ''); }); }
 let myUid = null;
 async function ensureAuth() {
   if (myUid) return myUid;

@@ -11,6 +11,7 @@ h1{font:400 26px "Jua",sans-serif;margin:0}h2{font:400 18px "Jua",sans-serif;mar
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
 svg text{fill:var(--muted);font-size:10px}
+button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:4px 8px;margin:2px;cursor:pointer}
 </style></head><body><main>
 <h1>📊 콩알집 이용 현황</h1><p class="muted" id="sub">불러오는 중…</p>
 <div id="out"></div>
@@ -34,6 +35,23 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
   h += `<h2>최근 14일 방문자</h2><div class="card"><svg viewBox="0 0 ${W} ${H + 24}" width="100%">${D.map((x, i) => { const bh = x.visitors / max * H; return `<rect x="${i * bw + 6}" y="${H - bh}" width="${bw - 12}" height="${bh}" rx="4" fill="var(--a)"/><text x="${i * bw + bw / 2}" y="${H + 14}" text-anchor="middle">${esc(String(x.day).slice(5))}</text><text x="${i * bw + bw / 2}" y="${H - bh - 4}" text-anchor="middle">${x.visitors || ''}</text>`; }).join('')}</svg></div>`;
   h += `<h2>날짜별</h2><div class="card"><table><tr><th>날짜</th><th>방문자</th><th>새 집</th><th>새 가족·친구</th><th>사진</th><th>대화</th></tr>${D.slice().reverse().map(x => `<tr><td>${esc(x.day)}</td><td>${x.visitors}</td><td>${x.houses}</td><td>${x.joins}</td><td>${x.photos}</td><td>${x.talks}</td></tr>`).join('')}</table></div>`;
   h += `<h2>많이 쓰는 기능 (쓴 사람 수)</h2><div class="card"><table><tr><th>기능</th><th>오늘</th><th>7일</th><th>30일</th></tr>${F.length ? F.map(f => `<tr><td>${esc(NAMES[f.kind] || f.kind)}</td><td>${f.today || 0}</td><td>${f.d7 || 0}</td><td>${f.d30 || 0}</td></tr>`).join('') : '<tr><td colspan="4">아직 모인 기록이 없어요. 오늘부터 쌓여요.</td></tr>'}</table></div>`;
-  document.getElementById('out').innerHTML = h;
+  document.getElementById('out').innerHTML = h + '<div id="mod"></div>';
+  loadMod();
 })();
+const KIND = { abuse: '욕설·비방', spam: '도배·광고', sexual: '음란', privacy: '개인정보', etc: '기타' };
+async function loadMod() {
+  const box = document.getElementById('mod');
+  const { data, error } = await sb.rpc('bv_admin_mod');
+  if (error) { box.innerHTML = '<h2>신고 · 오류</h2><p class="muted">불러오지 못했어요: ' + esc(error.message) + '</p>'; return; }
+  const R = data.reports || [], B = data.bans || [], E = data.errors || [];
+  let h = `<h2>🚨 신고 (${R.length})</h2><div class="card">`;
+  h += R.length ? `<table><tr><th>언제</th><th>이유</th><th>장소</th><th style="text-align:left">내용</th><th>누적</th><th></th></tr>${R.map(r => `<tr><td>${esc(String(r.created_at).slice(5, 16).replace('T', ' '))}</td><td>${esc(KIND[r.kind] || r.kind)}</td><td>${esc(r.place)}</td><td style="text-align:left;white-space:normal;min-width:220px">${esc(r.quote)}${r.note ? '<br><span class="muted">메모: ' + esc(r.note) + '</span>' : ''}</td><td>${r.n}</td><td>${r.target ? `<button data-purge="${esc(r.target)}">글 지우기</button> <button data-ban="${esc(r.target)}" data-on="${r.banned ? 0 : 1}">${r.banned ? '정지 풀기' : '이용 정지'}</button> ` : ''}<button data-done="${r.id}">처리 완료</button></td></tr>`).join('')}</table>` : '<p class="muted">들어온 신고가 없어요 🙂</p>';
+  h += `</div><p class="muted">글 지우기: 그 사람이 사랑방·귓속말·소원·게시판·응원에 남긴 글을 모두 지워요(가족 앨범은 그대로). 이용 정지: 새 글·사진·가입을 막아요.</p>`;
+  if (B.length) h += `<h2>⛔ 이용 정지 (${B.length})</h2><div class="card"><table><tr><th>언제</th><th style="text-align:left">메모</th><th></th></tr>${B.map(b => `<tr><td>${esc(String(b.created_at).slice(0, 10))}</td><td style="text-align:left">${esc(b.note || '')}</td><td><button data-ban="${esc(b.uid)}" data-on="0">정지 풀기</button></td></tr>`).join('')}</table></div>`;
+  h += `<h2>🐞 최근 7일 오류 (${E.length})</h2><div class="card">${E.length ? `<table><tr><th style="text-align:left">오류</th><th>횟수</th><th>사람</th><th>마지막</th></tr>${E.map(e => `<tr><td style="text-align:left;white-space:normal;min-width:260px">${esc(e.msg)}<br><span class="muted">${esc(e.src)} · ${esc(String(e.ua || '').slice(0, 70))}</span></td><td>${e.n}</td><td>${e.users}</td><td>${esc(String(e.last).slice(5, 16).replace('T', ' '))}</td></tr>`).join('')}</table>` : '<p class="muted">오류가 없어요 🙂</p>'}</div>`;
+  box.innerHTML = h;
+  box.querySelectorAll('[data-purge]').forEach(b => b.onclick = async () => { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = '한 번 더 누르면 지워요'; return; } const { data, error } = await sb.rpc('bv_admin_purge', { p_uid: b.dataset.purge }); b.textContent = error ? '실패: ' + error.message : `지움 (사랑방 ${data.chat}, 귓속말 ${data.whispers}, 소원 ${data.temple}, 게시판 ${data.board})`; b.disabled = true; });
+  box.querySelectorAll('[data-ban]').forEach(b => b.onclick = async () => { const on = b.dataset.on === '1'; if (on && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = '한 번 더 누르면 정지'; return; } const { error } = await sb.rpc('bv_admin_ban', { p_uid: b.dataset.ban, p_on: on, p_note: on ? '신고 처리' : null }); if (error) { b.textContent = '실패: ' + error.message; return; } loadMod(); });
+  box.querySelectorAll('[data-done]').forEach(b => b.onclick = async () => { const { error } = await sb.rpc('bv_admin_del_report', { p_id: +b.dataset.done }); if (error) { b.textContent = '실패'; return; } loadMod(); });
+}
 </script></body></html>
