@@ -5077,13 +5077,13 @@ async function dailyNews(force) {
   if (!force) { let tourOk = true; try { tourOk = localStorage.getItem('bv_tour') === '1'; } catch { } if (!tourOk || document.querySelector('.bpop') || !$('memView').hidden || zone === 'fly') { setTimeout(dailyNews, 5000); return; } }
   const r = mainRec(); if (!r || !myHouses.has(r.data.id) || !sb || !myUid) return; const h = r.data, id = h.id;
   const today = kstDay(); if (!force && newsShown === id + today) return;
-  if (!force) { let td = ''; try { td = localStorage.getItem('bv_tour_day') || ''; } catch { } if (td === today) { newsShown = id + today; return; } }
+  if (!force) { let td = '', nd = ''; try { td = localStorage.getItem('bv_tour_day') || ''; nd = localStorage.getItem('bv_news_day_' + id) || ''; } catch { } if (td === today || nd === today) { newsShown = id + today; return; } }
   let st = {}; try { st = JSON.parse(localStorage.getItem('bv_news_' + id) || '{}') || {}; } catch { }
   const bi = bornInfo(h), wl = bi ? null : weekLine(h);
   const weekNew = wl && st.w !== wl.w, monthNew = bi && st.m !== bi.months, mile = bi && [100, 200, 365].includes(bi.days) && st.mile !== bi.days;
   const fam = await familyNews(id, st.last);
   const dly = await dailySection(h);   // 오늘의 콩알은 매일 한 번 보여줘요
-  newsShown = id + today;
+  newsShown = id + today; try { localStorage.setItem('bv_news_day_' + id, today); } catch { }
   let top = '';
   if (bi) { top = mile ? `<div class="nw big">🎉</div><b class="nt">오늘은 ${clean(h.nick)}의 ${bi.days === 100 ? '백일' : bi.days === 365 ? '첫 돌' : '200일'}이에요!</b><p>태어나 줘서 고마워. 가족 모두 축하해 주세요.</p>`
       : `<div class="nw big">👶</div><b class="nt">${clean(h.nick)} 태어난 지 ${bi.days}일째</b><p>${MONTH_DEV[Math.min(12, Math.max(1, bi.months + 1))]}</p>${bi.next ? `<small>${bi.next[1]}까지 ${bi.next[0] - bi.days}일 남았어요</small>` : ''}`; }
