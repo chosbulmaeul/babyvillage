@@ -5877,7 +5877,7 @@ function studioRender(W = 1080, H = 1350) {
   const n = people.length, gap = n > 3 ? .72 : .85;
   people.forEach((p, i) => { const g = new THREE.Group(); const parts = buildBody({ look: p.look, belly: p.belly }, g); posePerson(parts, STU.pose, p.belly); g.traverse(m => { if (m.isMesh) m.castShadow = true; }); g.position.set((i - (n - 1) / 2) * gap, 0, (i % 2) * .15); g.rotation.y = -((i - (n - 1) / 2) * gap) * .15; sc.add(g); });
   const cam = new THREE.PerspectiveCamera(26, PW / PH, .1, 50); const span = Math.max(1, n * gap * .55);
-  cam.position.set(0, 1.15 + span * .12, 4.3 + span * 1.3); cam.lookAt(0, .92 + span * .08, 0);
+  cam.position.set(0, 1.15 + (n - 1) * .1, 4.3 + (n - 1) * 1.65); cam.lookAt(0, .9, 0);
   { const D = 14, hh = 2 * D * Math.tan(THREE.MathUtils.degToRad(13)) * 1.04, bg = new THREE.Mesh(new THREE.PlaneGeometry(hh * PW / PH, hh), new THREE.MeshBasicMaterial({ map: studioBgTex(STU.bg), toneMapped: false, depthWrite: false })); bg.position.set(0, 0, -D); bg.renderOrder = -1; cam.add(bg); sc.add(cam); }   // 배경은 카메라에 붙여서 화면을 꽉 채워요
   stuR.render(sc, cam);
   // 액자 (폴라로이드) + 문구
