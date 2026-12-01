@@ -424,7 +424,7 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 #sayLog p i{font-style:normal;font-size:11px;opacity:.75;margin-right:5px;white-space:nowrap}
 #sayLog.open p b.who{text-decoration:underline dotted;cursor:pointer}
 /* 👗 옷가게 · 옷장 */
-#closetGo{position:fixed;left:max(18px,env(safe-area-inset-left,0px));bottom:calc(200px + env(safe-area-inset-bottom,0px));z-index:30;border:0;border-radius:999px;background:#e8789a;color:#fff;font:700 16px/1 "Jua",sans-serif;padding:13px 20px;box-shadow:0 8px 20px rgba(194,69,110,.35);cursor:pointer}
+#closetGo{position:fixed;left:50%;transform:translateX(-50%);white-space:nowrap;bottom:calc(200px + env(safe-area-inset-bottom,0px));z-index:4;border:0;border-radius:999px;background:#e8789a;color:#fff;font:700 16px/1 "Jua",sans-serif;padding:13px 20px;box-shadow:0 8px 20px rgba(194,69,110,.35);cursor:pointer}
 .bpop.closet .bp2{width:min(520px,100%);max-height:92vh;gap:8px}
 .clprev{display:flex;align-items:center;justify-content:center;gap:6px;background:linear-gradient(#fff1f5,#fbf8f2);border-radius:16px}
 .clprev canvas{width:180px;height:225px}

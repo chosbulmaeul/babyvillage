@@ -2180,6 +2180,8 @@ Object.assign(SHOP_DATA, {
 });
 SHOP_DATA['콩알 옷가게'] = PLACE('pl-closet', '콩알 옷가게', 'closet', '#f3a6c0', '어서 오세요! 마음에 드는 옷을 골라 입어 보세요 👗', []); SHOP_DATA['콩알 옷가게'].staff = '옷가게 언니';
 Object.entries({ '육아용품 플래그십': 'stroller', '유아 가구 쇼룸': 'crib', '산후조리원 홍보관': 'postnatal', '사진관': 'studio', '키즈 헤어': 'salon', '돌잔치 홀': 'banquet', '수유·이유식': 'kitchen', '문구·선물': 'cards', '장난감 가게': 'toys', '손뜨개 공방': 'yarn' }).forEach(([n, t]) => { SHOP_DATA[n].theme = t; });
+// 아직 실제 입점한 가게가 없어요: 예시 가게의 가격·쿠폰은 숨겨서 진짜 판매로 오해하지 않게 (입점하면 real: true)
+for (const sd of Object.values(SHOP_DATA)) if (!sd.real) { delete sd.coupon; (sd.products || []).forEach(p => { p.price = ''; }); }
 const productIndex = {};   // 'sample:p1' -> { shop, p }
 for (const [shopName, sd] of Object.entries(SHOP_DATA)) { sd.name = shopName; sd.products.forEach(p => { productIndex[sd.id + ':' + p.key] = { shop: sd, p }; }); }
 // 상품 그림 (가게마다 다른 모양)
@@ -3453,7 +3455,7 @@ function openProduct(sd, p) {
   viewingProd = { sd, p };
   const c = productCanvas(p, 512, 600); $('prodImg').src = c.toDataURL('image/png');
   $('prodBrand').textContent = sd.brand + (sd.sample ? ' · 예시 상품' : '');
-  $('prodName').textContent = p.name; $('prodPrice').textContent = p.price || ''; $('prodDesc').textContent = p.desc || '';
+  $('prodName').textContent = p.name; $('prodPrice').textContent = p.price || (sd.real ? '' : '구경용 예시예요 · 실제로 팔지 않아요'); $('prodDesc').textContent = p.desc || '';
   const url = storeUrl(sd, p), a = $('prodStore');
   if (url) { a.href = url; a.removeAttribute('aria-disabled'); a.textContent = '스토어에서 보기'; } else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); a.textContent = sd.sample ? '스토어 링크 자리 (예시)' : '준비 중이에요'; }
   $('prodDecor').hidden = !p.decor;
