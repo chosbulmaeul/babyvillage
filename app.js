@@ -4214,16 +4214,40 @@ async function refreshWeekBook(rec) {
   if (!last) { drawWeekCover(null, 0, rec.data.born_on ? 0 : wk); if (myHouses.has(rec.data.id)) setTimeout(() => { if (zone === 'room' && WBOOK.rec === rec) toastOnce('wbook', '📖 오른쪽 안쪽에 반짝이는 \'이번 주의 한 장\' 책이 있어요. 한 주에 사진 한 장이면 돼요!', 4500); }, 4800); return; }
   const url = await signedUrl(last.path); const img = url ? await loadImg(url) : null; if (WBOOK.rec === rec) drawWeekCover(img, new Set(rows.map(r => r.slot_week)).size, rec.data.born_on ? 0 : wk);
 }
+// 주차를 누르면: 그 주에 올린 사진 전부 · 대표 사진 고르기 · 잘못 올린 사진 지우기
+async function openWeekDetail(rec, w) {
+  const h = rec.data, id = h.id, can = myHouses.has(id), par = isParent(id), nowW = Math.min(40, weekInfo(h.due).w), last = h.born_on ? 40 : Math.max(4, nowW);
+  const ov = popup('wbook', `<header><button type="button" class="ghost" id="wdBack" style="min-height:36px;padding:0 12px">← 주수</button><b style="flex:1;text-align:center">📖 ${w}주의 사진</b><button type="button" data-x>닫기</button></header><p class="sub">⭐ 표시가 <b>${w}주의 한 장</b>이에요. 다른 사진을 대표로 고르거나, 잘못 올린 사진은 지울 수 있어요.</p><div class="wdgrid" id="wdGrid"><p class="sub">불러오는 중…</p></div>${can && w <= last ? '<div class="nb" style="margin-top:10px"><button type="button" class="primary" id="wdUp" style="width:100%">📷 이 주에 사진 올리기</button></div>' : ''}`);
+  ov.querySelector('#wdBack').onclick = () => { ov.remove(); openWeekBook(); };
+  const up = ov.querySelector('#wdUp'); if (up) up.onclick = () => { ov.remove(); openUpload({ week: w, after: () => openWeekDetail(rec, w) }); };
+  const { data, error } = await sb.from('bv_album').select('id,path,caption,week,slot_week,owner,created_at').eq('house_id', id).or(`slot_week.eq.${w},week.eq.${w}`).order('created_at', { ascending: false }).limit(100);
+  const G = ov.querySelector('#wdGrid'); if (error) { G.innerHTML = '<p class="sub">불러오지 못했어요</p>'; return; }
+  const rows = data || []; G.innerHTML = rows.length ? '' : `<p class="sub" style="grid-column:1/-1">${w}주에 올린 사진이 아직 없어요.${can && w <= last ? ' 아래 버튼으로 한 장 남겨 보세요.' : ''}</p>`;
+  const repId = (rows.find(r => r.slot_week === w) || {}).id;
+  const refresh = () => { memBuild(rec); loadPhotos(rec); try { refreshWeekBook(rec); } catch { } broadcast('photo', { h: id }); };
+  rows.forEach(r => {
+    const f = document.createElement('figure'); f.className = 'wdph' + (r.id === repId ? ' rep' : '');
+    const img = document.createElement('img'); img.alt = r.caption || `${w}주 사진`; img.loading = 'lazy'; signedUrl(r.path).then(u => { if (u) img.src = u; });
+    img.onclick = () => { if (!img.src) return; $('pvImg').src = img.src; $('pvImg').hidden = false; $('pvEmpty').hidden = true; $('pvCap').textContent = r.caption || `${w}주 사진`; $('pvPick').hidden = true; $('pvRemove').hidden = true; $('pvCapIn').hidden = true; $('photoView').hidden = false; };
+    const cap = document.createElement('figcaption'); cap.textContent = (r.id === repId ? '⭐ 이번 주의 한 장' : '') + (r.caption && r.caption !== `${w}주의 한 장` ? (r.id === repId ? ' · ' : '') + r.caption : ''); f.append(img, cap);
+    const act = document.createElement('div'); act.className = 'wdact';
+    if (can && r.id !== repId) { const b = document.createElement('button'); b.type = 'button'; b.textContent = '⭐ 대표로'; b.onclick = async () => { const { error: e2 } = await sb.rpc('bv_set_week_photo', { p_id: r.id, p_week: w }); if (e2) { toast(errText(e2, '고르지 못했어요')); return; } toast(`⭐ ${w}주의 한 장을 바꿨어요`); refresh(); openWeekDetail(rec, w); }; act.appendChild(b); }
+    if (can && r.id === repId) { const b = document.createElement('button'); b.type = 'button'; b.textContent = '대표에서 빼기'; b.onclick = async () => { const { error: e2 } = await sb.rpc('bv_set_week_photo', { p_id: r.id, p_week: null }); if (e2) { toast(errText(e2, '빼지 못했어요')); return; } toast('대표에서 뺐어요. 사진은 앨범에 그대로 있어요'); refresh(); openWeekDetail(rec, w); }; act.appendChild(b); }
+    if (r.owner === myUid || par) { const x = document.createElement('button'); x.type = 'button'; x.className = 'del'; x.textContent = '🗑 지우기'; x.onclick = async () => { if (x.dataset.sure !== '1') { x.dataset.sure = '1'; x.textContent = '정말 지울까요?'; setTimeout(() => { if (x.isConnected) { x.dataset.sure = ''; x.textContent = '🗑 지우기'; } }, 3500); return; }
+        const { error: e2 } = await sb.from('bv_album').delete().eq('id', r.id); if (e2) { toast('지우지 못했어요'); return; } sb.storage.from('bv-photos').remove([r.path]); toast('사진을 지웠어요'); refresh(); openWeekDetail(rec, w); }; act.appendChild(x); }
+    if (act.children.length) f.appendChild(act); G.appendChild(f);
+  });
+}
 async function openWeekBook() { ping('weekbook');
   const rec = inRoom; if (!rec || !sb) return; const h = rec.data, id = h.id, mm = myHouses.get(id), can = !!mm, nowW = Math.min(40, weekInfo(h.due).w), last = h.born_on ? 40 : Math.max(4, nowW);
   const ov = popup('wbook', `<header><b>📖 ${clean(h.nick)} · 이번 주의 한 장</b><button type="button" data-x>닫기</button></header><p class="sub">그 주를 대표하는 사진 한 장이면 돼요. 배 사진, 초음파, 그날의 일상 무엇이든 좋아요. 빈칸이 있어도 괜찮아요.</p><div class="wkgrid" id="wkGrid"></div><div class="nb" style="display:flex;gap:8px"><button type="button" class="go2" id="wkPlay" style="flex:1">▶ 모아 보기</button></div><input type="file" id="wkFile" accept="image/*" hidden>`);
   const G = ov.querySelector('#wkGrid'), rows = await weekBookRows(id), by = new Map(); rows.forEach(r => { if (!by.has(r.slot_week)) by.set(r.slot_week, r); });
   let pick = 0; const file = ov.querySelector('#wkFile');
+  const cnt = new Map(); { const { data: al } = await sb.from('bv_album').select('week,slot_week').eq('house_id', id).limit(2000); (al || []).forEach(a => { const ks = new Set([a.week, a.slot_week].filter(Boolean)); ks.forEach(k => cnt.set(k, (cnt.get(k) || 0) + 1)); }); }
   for (let w = 4; w <= 40; w++) {
-    const r = by.get(w), b = document.createElement('button'); b.type = 'button'; b.className = 'wk' + (w === nowW && !h.born_on ? ' now' : '') + (w > last ? ' later' : ''); b.innerHTML = `<span>${w}주</span>`;
+    const r = by.get(w), n = cnt.get(w) || 0, b = document.createElement('button'); b.type = 'button'; b.className = 'wk' + (w === nowW && !h.born_on ? ' now' : '') + (w > last ? ' later' : ''); b.innerHTML = `<span>${w}주</span>${n ? `<em class="wkn">📷${n}</em>` : ''}`;
     if (r) signedUrl(r.path).then(u => { if (u) { b.style.backgroundImage = `url("${u}")`; b.classList.add('has'); } });
-    b.onclick = () => { if (r) { signedUrl(r.path).then(u => { if (u) { $('pvImg').src = u; $('pvImg').hidden = false; $('pvEmpty').hidden = true; $('pvCap').textContent = `${w}주의 한 장`; $('pvPick').hidden = true; $('pvRemove').hidden = true; $('pvCapIn').hidden = true; $('photoView').hidden = false; } }); return; }
-      if (!can) { toast('가족이 남긴 사진을 기다려요'); return; } if (w > last) { toast('아직 오지 않은 주예요'); return; } ov.remove(); openUpload({ week: w, after: () => openWeekBook() }); };
+    b.onclick = () => { if (w > last && !n) { toast('아직 오지 않은 주예요'); return; } ov.remove(); openWeekDetail(rec, w); };
     G.appendChild(b);
   }
   file.onchange = async () => { const f = file.files[0]; file.value = ''; if (!f || !pick) return; const w = pick; toast(`${w}주 사진을 올리는 중…`);

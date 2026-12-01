@@ -375,3 +375,13 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 .bd-post .act{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .bd-post .act button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 10px;font:13px var(--font-body);color:var(--ink);cursor:pointer}
 .bd-post .act button.on{background:#fff1c8}
+.wk{position:relative}
+.wk .wkn{position:absolute;top:4px;right:5px;font-style:normal;font-size:11px;background:rgba(255,255,255,.9);border-radius:999px;padding:1px 5px;color:#7a5a66}
+.wdgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-height:58vh;overflow:auto}
+.wdph{margin:0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px;min-width:0}
+.wdph.rep{border:2px solid #e8a07a;box-shadow:0 0 0 3px #fbe1d3}
+.wdph img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block;cursor:zoom-in;background:#f3ece2}
+.wdph figcaption{font-size:12px;margin:5px 2px 0;min-height:16px;color:#7a5a66}
+.wdact{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap}
+.wdact button{flex:1;min-width:0;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 4px;font:12px var(--font-body);color:var(--ink);cursor:pointer;white-space:nowrap}
+.wdact button.del{color:#c0504a}
