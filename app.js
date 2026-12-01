@@ -4912,6 +4912,87 @@ async function familyNews(id, since) {
   const [a, l, w, c] = await Promise.all([q('bv_album', x => x.neq('owner', myUid)), q('bv_letters'), q('bv_wishes', x => x.neq('owner', myUid)), q('bv_famchat', x => x.neq('uid', myUid))].map(p => p.then(r => r.count || 0).catch(() => 0)));
   return { a, l, w, c, n: a + l + w + c };
 }
+/* ---------- 🫘 오늘의 콩알: 아기의 한마디 · 엄마의 하루 기록 · 가족 응원 ---------- */
+const BABY_SAYS = {
+  4: ['엄마, 나 여기 왔어! 아직 아주 작은 씨앗이지만 열심히 자리 잡는 중이야 🌱', '엄마 몸속이 포근해. 천천히, 같이 준비하자!'],
+  5: ['엄마, 내 심장이 될 곳이 생기고 있대. 두근두근 준비 중!', '아직 콩알보다 작지만 매일매일 자라고 있어.'],
+  6: ['엄마! 내 심장이 콩닥콩닥 뛰기 시작했어 💓', '오늘도 콩닥콩닥. 엄마 심장 소리랑 박자 맞춰 볼게.'],
+  7: ['팔이랑 다리가 될 싹이 쏙 나왔어! 나중에 엄마 꼭 안아 줄 거야.', '엄마, 입덧 힘들지? 내가 열심히 자라는 중이라 그래. 고마워.'],
+  8: ['손가락, 발가락 모양이 생기고 있어. 꼼지락꼼지락 연습 중!', '엄마, 오늘은 맛있는 거 조금이라도 먹자. 나도 같이 냠냠.'],
+  9: ['이제 꼬리가 없어지고 점점 아기 모습이 돼 가! 신기하지?', '엄마 목소리가 좋아. 아직 잘은 안 들리지만 느껴져.'],
+  10: ['중요한 몸속 기관들이 거의 다 자리를 잡았어. 이제 쑥쑥 클 일만 남았어!', '엄마, 나 이제 금귤만 해졌대 🍊'],
+  11: ['손을 폈다 오므렸다 할 수 있어. 엄마 손 잡을 연습!', '오늘 딸꾹질을 했는지도 몰라. 엄마는 아직 못 느끼겠지만 히힛.'],
+  12: ['손톱이 자라기 시작했어. 딸꾹질도 할 줄 알아!', '엄마, 이번 주는 조금 덜 힘들었으면 좋겠다. 내가 응원할게!'],
+  13: ['세상에 하나뿐인 내 지문이 생기고 있어 🖐️', '엄마, 이제 레몬만큼 컸어 🍋 새콤달콤!'],
+  14: ['얼굴 근육이 움직여. 찡그렸다 웃었다 표정 연습 중!', '엄마가 웃으면 나도 따라 웃고 있을지도 몰라 😊'],
+  15: ['빛을 조금씩 느낄 수 있어. 엄마 배에 손전등 비추면 꼼지락할지도!', '엄마, 나 요즘 꽤 바빠. 쑥쑥 크느라고!'],
+  16: ['엄마, 나 이제 아보카도만 해 🥑 이리저리 굴러다니는 중!', '귀가 자라고 있어. 조금 있으면 엄마 목소리 잘 들을 수 있어.'],
+  17: ['조금씩 살이 붙고 있어. 포동포동해질 준비!', '엄마, 오늘 노래 한 곡 불러 줄래? 나 듣고 있을게 🎵'],
+  18: ['엄마, 나 하품 연습했어 🥱 이제 엄마 목소리도 조금씩 들려!', '쿵쿵, 엄마 심장 소리가 제일 좋은 자장가야.'],
+  19: ['오늘 엄마 배를 톡 찼는데 느꼈어? 아직 살짝일 수도 있어!', '엄마, 나 이제 망고만 해 🥭'],
+  20: ['벌써 절반이야! 엄마 정말 수고 많았어 🎉', '오늘은 아빠 목소리도 들려줘. 누군지 궁금해!'],
+  21: ['손가락 빨기 연습 중이야. 쪽쪽 👶', '엄마가 먹는 음식 맛을 조금씩 느낄 수 있대. 오늘 뭐 먹었어?'],
+  22: ['눈썹이랑 속눈썹이 생겼어. 나 누구 닮았을까?', '엄마, 바나나만큼 컸어 🍌 발차기도 세졌지?'],
+  23: ['소리에 깜짝깜짝 놀라기도 해. 큰 소리는 살살 부탁해!', '엄마 배를 쓰다듬으면 나도 기분이 좋아져.'],
+  24: ['얼굴이 거의 다 완성됐어. 아주 귀엽대 (내 생각엔) 😚', '엄마, 오늘은 발 올리고 푹 쉬자.'],
+  25: ['잠잘 때랑 깨어 있을 때가 생겼어. 지금은 깨어 있어!', '엄마, 내 딸꾹질 느껴져? 톡톡톡 리듬!'],
+  26: ['눈을 살짝 뜨기 시작했어 👀 아직은 깜깜하지만!', '엄마 목소리가 이제 확실히 들려. 많이 얘기해 줘.'],
+  27: ['꿈을 꿀지도 모른대. 무슨 꿈 꿀까? 엄마 꿈!', '엄마, 이제 양배추만 해 🥬 이번 주 진짜 고생했어.'],
+  28: ['엄마, 빛이 오면 눈을 깜빡여. 세상 구경 연습 중!', '임신 후기 시작! 엄마, 무리하지 말고 천천히 가자.'],
+  29: ['머리가 쑥쑥 자라고 있어. 똑똑해지는 중 🧠', '엄마 배가 좁아지기 시작했어. 꼼지락할 때 이해해 줘!'],
+  30: ['엄마, 30주야! 이제 숨쉬기 연습도 열심히 해.', '엄마가 웃을 때 배가 흔들리는 거 재밌어 😄'],
+  31: ['살이 포동포동 붙고 있어. 볼살 준비 완료!', '엄마, 허리 아프지? 오늘은 따뜻한 데서 쉬자.'],
+  32: ['손톱이 손끝까지 자랐어. 태어나면 손톱 깎아 줘야 해!', '엄마, 나 이제 거의 다 컸어. 조금만 더!'],
+  33: ['뼈가 단단해지고 있어. 머리만 말랑말랑!', '엄마, 내 이름 부르는 연습 해 줄래?'],
+  34: ['엄마 배 속이 꽉 찼어. 그래도 여기가 제일 좋아.', '바깥 소리가 점점 궁금해져. 나 곧 만나러 갈게!'],
+  35: ['엄마, 이제 멜론만 해 🍈 무거워서 미안해!', '오늘도 숨쉬기 연습, 빨기 연습, 다 했어!'],
+  36: ['곧 나갈 자세를 잡는 중이야. 머리를 아래로 쏙!', '엄마, 출산 가방 챙겼어? 나 만날 준비 같이 하자 🎒'],
+  37: ['이제 언제 만나도 괜찮을 만큼 자랐대! 두근두근.', '엄마, 무서워하지 마. 나도 열심히 할게.'],
+  38: ['엄마 얼굴이 너무 궁금해. 곧 보자!', '오늘도 엄마 배 속에서 꼬물꼬물. 조금만 기다려 줘.'],
+  39: ['엄마, 나 다 준비됐어! 이제 엄마 품이 기다려져.', '아빠한테도 전해 줘. 곧 만나자고 💛'],
+  40: ['엄마, 드디어 만날 날이야! 그동안 품어 줘서 고마워 💛', '조금 늦어도 괜찮아. 나 천천히, 건강하게 갈게.'],
+};
+const BORN_SAYS = ['엄마, 오늘도 안아 줘서 고마워. 엄마 냄새가 제일 좋아 💛', '오늘 나 조금 더 컸어. 엄마는 알아챘어?', '엄마 목소리 들으면 마음이 편해져. 많이 불러 줘.', '아빠 품도 좋아! 오늘은 아빠랑도 놀자.', '엄마, 나 때문에 많이 피곤하지? 고마워. 사랑해.', '세상엔 신기한 게 너무 많아. 오늘은 뭐 보여 줄 거야?', '오늘 웃은 거 봤어? 엄마 보고 웃은 거야 😊'];
+const MOODS_P = [['good', '😊', '좋아요'], ['sick', '🤢', '입덧'], ['tired', '😴', '피곤해요'], ['kick', '💓', '태동'], ['hard', '🥲', '힘들어요']];
+const MOODS_B = [['good', '😊', '잘 놀았어요'], ['sleep', '😴', '잘 잤어요'], ['eat', '🍼', '잘 먹었어요'], ['cry', '😭', '많이 울었어요'], ['first', '🌟', '처음 한 일']];
+function moodOf(k, born) { return (born ? MOODS_B : MOODS_P).find(m => m[0] === k) || ['', '🫘', k]; }
+function babySays(h) { const dn = Math.floor((Date.now() + 9 * 3600000) / 86400000); if (h.born_on) return BORN_SAYS[dn % BORN_SAYS.length]; const w = Math.max(4, Math.min(40, weekInfo(h.due).w)), L = BABY_SAYS[w] || [WEEK_DEV[w] || '엄마, 오늘도 쑥쑥 크는 중이야!']; return L[dn % L.length]; }
+async function dailySection(h) {
+  const id = h.id, born = !!h.born_on, mm = myHouses.get(id) || {}, logger = born ? isParent(id) : !!mm.is_mom, today = kstDay();
+  const from = new Date(Date.now() + 9 * 3600000 - 13 * 86400000).toISOString().slice(0, 10);
+  let rows = [], hts = [];
+  try { const { data } = await sb.from('bv_daily').select('id,uid,mood,note,day').eq('house_id', id).gte('day', from).order('day'); rows = data || [];
+    if (rows.length) { const { data: hs } = await sb.from('bv_daily_hearts').select('daily_id,uid,name').in('daily_id', rows.map(r => r.id)); hts = hs || []; } } catch { }
+  const mine = rows.filter(r => r.uid === myUid), todayMine = mine.find(r => r.day === today);
+  const parentToday = rows.filter(r => r.day === today && r.uid !== myUid).pop();
+  let streak = 0; { const days = new Set(mine.map(r => r.day)); for (let k = 0; k < 14; k++) { const d = new Date(Date.now() + 9 * 3600000 - k * 86400000).toISOString().slice(0, 10); if (days.has(d)) streak++; else if (k > 0) break; } }
+  const strip = logger ? `<div class="dstrip">${Array.from({ length: 7 }, (_, i) => { const d = new Date(Date.now() + 9 * 3600000 - (6 - i) * 86400000).toISOString().slice(0, 10), r = mine.find(x => x.day === d); return `<span title="${d}">${r ? moodOf(r.mood, born)[1] : '·'}<i>${Number(d.slice(8))}</i></span>`; }).join('')}</div>` : '';
+  const heartLine = r => { const hs = hts.filter(x => x.daily_id === r.id && x.uid !== myUid); return hs.length ? `<p class="dheart">💗 ${hs.map(x => clean(x.name || '가족')).slice(0, 4).join(', ')}${hs.length > 4 ? ` 외 ${hs.length - 4}명` : ''}이 응원했어요</p>` : ''; };
+  let body = '';
+  if (logger) {
+    const opts = (born ? MOODS_B : MOODS_P).map(([k, e, t]) => `<button type="button" data-mood="${k}"${todayMine && todayMine.mood === k ? ' class="on"' : ''}>${e}<span>${t}</span></button>`).join('');
+    body = `<p class="dq">${born ? `오늘 ${clean(h.nick)}${josa(h.nick, '는', '는')} 어땠어요?` : '오늘 엄마는 어때요?'}</p><div class="dmood">${opts}</div><input class="dnote" id="dNote" maxlength="80" placeholder="한 줄 메모 (선택) · 예: 오늘 처음 발차기!" value="${todayMine ? clean(todayMine.note || '') : ''}">${todayMine ? `<p class="dsaved">✓ 오늘 기록했어요${streak > 1 ? ` · 🌸 ${streak}일째 이어서 기록 중` : ''}</p>${heartLine(todayMine)}` : `<p class="dsaved" id="dHint">누르면 가족 대화방에도 소식이 가요</p>`}${!todayMine && mine.length ? (() => { const y = mine[mine.length - 1]; return heartLine(y); })() : ''}${strip}`;
+  } else if (parentToday) {
+    const m = moodOf(parentToday.mood, born), given = hts.some(x => x.daily_id === parentToday.id && x.uid === myUid);
+    body = `<p class="dq">${born ? `오늘 ${clean(h.nick)}${josa(h.nick, '는', '는')}` : '오늘 엄마는'} <b>${m[1]} ${m[2]}</b>${born ? '' : '래요'}</p>${parentToday.note ? `<p class="dmemo">“${clean(parentToday.note)}”</p>` : ''}<button type="button" class="go2 dcheer" id="dCheer"${given ? ' disabled' : ''}>${given ? '💗 응원했어요' : '💗 응원 보내기'}</button>${heartLine(parentToday)}`;
+  } else body = `<p class="dq" style="opacity:.75">${born ? '오늘 기록을 기다리고 있어요' : '엄마의 오늘 기록을 기다리고 있어요'}</p>`;
+  const html = `<div class="dly"><div class="dsay"><span class="dbean">🫘</span><b>${clean(babySays(h))}</b></div>${body}</div>`;
+  const bind = ov => {
+    ov.querySelectorAll('[data-mood]').forEach(b => b.onclick = async () => {
+      const k = b.dataset.mood, note = clean((ov.querySelector('#dNote') || {}).value || '').trim().slice(0, 80), m = moodOf(k, born); ov.querySelectorAll('[data-mood]').forEach(x => x.classList.toggle('on', x === b));
+      try { await ensureAuth(); let error;
+        if (todayMine) ({ error } = await sb.from('bv_daily').update({ mood: k, note }).eq('id', todayMine.id));
+        else ({ error } = await sb.from('bv_daily').insert({ house_id: id, mood: k, note, week: born ? null : weekInfo(h.due).w }));
+        if (error) throw error;
+        if (!todayMine) { try { await sb.from('bv_famchat').insert({ house_id: id, body: `🫘 오늘의 콩알 · ${born ? `${h.nick}${josa(h.nick, '는', '는')} 오늘 ` : '엄마는 오늘 '}${m[1]} ${m[2]}${note ? ` · “${note}”` : ''}`.slice(0, 300) }); } catch { } }
+        hearts(me.g.position, 5); toast(todayMine ? '오늘 기록을 바꿨어요' : `${m[1]} 기록했어요! 가족에게도 알렸어요`, 2400); ping('daily');
+        const hint = ov.querySelector('#dHint'); if (hint) hint.textContent = '✓ 오늘 기록했어요'; const last = ov.querySelector('.dstrip span:last-child'); if (last && last.firstChild) last.firstChild.textContent = m[1];
+      } catch (er) { toast(errText(er, '기록하지 못했어요')); }
+    });
+    const ch = ov.querySelector('#dCheer'); if (ch) ch.onclick = async () => { ch.disabled = true; try { await ensureAuth(); const { error } = await sb.from('bv_daily_hearts').insert({ daily_id: parentToday.id, name: (myName || '가족').slice(0, 16) }); if (error) throw error; ch.textContent = '💗 응원했어요'; hearts(me.g.position, 8); toast('💗 응원을 보냈어요'); ping('cheer'); } catch (er) { ch.disabled = false; toast(errText(er, '보내지 못했어요')); } };
+  };
+  return { html, bind };
+}
 let newsShown = '';
 async function dailyNews(force) {
   if (!force) { let tourOk = true; try { tourOk = localStorage.getItem('bv_tour') === '1'; } catch { } if (!tourOk || document.querySelector('.bpop') || !$('memView').hidden || zone === 'fly') { setTimeout(dailyNews, 5000); return; } }
@@ -4922,16 +5003,17 @@ async function dailyNews(force) {
   const bi = bornInfo(h), wl = bi ? null : weekLine(h);
   const weekNew = wl && st.w !== wl.w, monthNew = bi && st.m !== bi.months, mile = bi && [100, 200, 365].includes(bi.days) && st.mile !== bi.days;
   const fam = await familyNews(id, st.last);
-  if (!force && !weekNew && !monthNew && !mile && !(fam && fam.n)) { st.last = new Date().toISOString(); try { localStorage.setItem('bv_news_' + id, JSON.stringify(st)); } catch { } return; }
+  const dly = await dailySection(h);   // 오늘의 콩알은 매일 한 번 보여줘요
   newsShown = id + today;
   let top = '';
   if (bi) { top = mile ? `<div class="nw big">🎉</div><b class="nt">오늘은 ${clean(h.nick)}의 ${bi.days === 100 ? '백일' : bi.days === 365 ? '첫 돌' : '200일'}이에요!</b><p>태어나 줘서 고마워. 가족 모두 축하해 주세요.</p>`
       : `<div class="nw big">👶</div><b class="nt">${clean(h.nick)} 태어난 지 ${bi.days}일째</b><p>${MONTH_DEV[Math.min(12, Math.max(1, bi.months + 1))]}</p>${bi.next ? `<small>${bi.next[1]}까지 ${bi.next[0] - bi.days}일 남았어요</small>` : ''}`; }
-  else if (wl) top = `<div class="nw big">${wl.e}</div><b class="nt">${wl.w}주 ${clean(h.nick)}${josa(h.nick, '는', '는')} ${wl.fruit}만 해요</b><p>${wl.dev}</p><small>💡 이번 주 가족 할 일 · ${wl.tip}</small>`;
+  else if (wl) top = weekNew || force ? `<div class="nw big">${wl.e}</div><b class="nt">${wl.w}주 ${clean(h.nick)}${josa(h.nick, '는', '는')} ${wl.fruit}만 해요</b><p>${wl.dev}</p><small>💡 이번 주 가족 할 일 · ${wl.tip}</small>` : `<p class="nwk">${wl.e} ${wl.w}주 · ${clean(h.nick)}${josa(h.nick, '는', '는')} ${wl.fruit}만 해요</p>`;
+  top = dly.html + top;
   const famHtml = fam && fam.n ? `<div class="nf"><b>지난번 이후 가족이 남긴 것</b><div class="nfr">${fam.a ? `<button type="button" data-n="album">📷 사진 ${fam.a}</button>` : ''}${fam.l ? `<button type="button" data-n="mail">💌 편지 ${fam.l}</button>` : ''}${fam.w ? `<button type="button" data-n="wish">✨ 소원 ${fam.w}</button>` : ''}${fam.c ? `<button type="button" data-n="chat">💬 대화 ${fam.c}</button>` : ''}</div></div>` : '';
-  const ov = popup('news', `<header><b>🌟 ${clean(h.nick)}네 오늘의 소식</b><button type="button" data-x>닫기</button></header><div class="news">${top}${famHtml}<p class="fine">${bi ? '' : '주수별 이야기는 일반적인 정보예요. 아기마다 조금씩 달라요.'}</p><div class="nb">${bi ? '<button type="button" class="ghost2" id="newsPhoto">📸 이번 달 성장 사진</button>' : ''}${wl && weekNew ? '<button type="button" class="ghost2" id="newsWeek">📖 이번 주 한 장</button>' : ''}${(wl || bi) ? '<button type="button" class="ghost2" id="newsShare">📢 가족 대화방에 알리기</button>' : ''}<button type="button" class="go2" id="newsOk">좋아요</button></div></div>`);
+  const ov = popup('news', `<header><b>🫘 오늘의 콩알 · ${clean(h.nick)}</b><button type="button" data-x>닫기</button></header><div class="news">${top}${famHtml}<p class="fine">${bi ? '' : '주수별 이야기는 일반적인 정보예요. 아기마다 조금씩 달라요.'}</p><div class="nb">${bi ? '<button type="button" class="ghost2" id="newsPhoto">📸 이번 달 성장 사진</button>' : ''}${wl && weekNew ? '<button type="button" class="ghost2" id="newsWeek">📖 이번 주 한 장</button>' : ''}${(wl || bi) ? '<button type="button" class="ghost2" id="newsShare">📢 가족 대화방에 알리기</button>' : ''}<button type="button" class="go2" id="newsOk">좋아요</button></div></div>`);
   const done = () => { st.last = new Date().toISOString(); if (wl) st.w = wl.w; if (bi) { st.m = bi.months; if (mile) st.mile = bi.days; } try { localStorage.setItem('bv_news_' + id, JSON.stringify(st)); } catch { } ov.remove(); };
-  ov.querySelector('#newsOk').onclick = done; ov.querySelector('[data-x]').onclick = done;
+  ov.querySelector('#newsOk').onclick = done; ov.querySelector('[data-x]').onclick = done; dly.bind(ov);
   ov.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { done(); const k = b.dataset.n; if (k === 'chat') openFam(id); else if (k === 'album') { goRoomAnd(id, () => openAlbum()); } else if (k === 'mail') { goRoomAnd(id, () => $('bMail') && $('bMail').click()); } else if (k === 'wish') toast('광장 가운데 별 분수에서 가족의 소원을 볼 수 있어요', 3200); });
   { const nw = ov.querySelector('#newsWeek'); if (nw) nw.onclick = () => { done(); goRoomAnd(id, () => openWeekBook()); }; }
   { const np = ov.querySelector('#newsPhoto'); if (np) np.onclick = () => { done(); goRoomAnd(id, () => { openUpload(); toast(`${bi.months}개월 ${h.nick} 사진을 올려 주세요. 매달 같은 자리에서 찍으면 크는 게 한눈에 보여요 📸`, 4200); }); }; }

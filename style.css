@@ -385,3 +385,21 @@ form.w button{border:0;border-radius:14px;background:var(--night);color:var(--pa
 .wdact{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap}
 .wdact button{flex:1;min-width:0;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 4px;font:12px var(--font-body);color:var(--ink);cursor:pointer;white-space:nowrap}
 .wdact button.del{color:#c0504a}
+.dly{background:linear-gradient(180deg,#fff6e8,#fff);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px;text-align:left}
+.dsay{display:flex;gap:10px;align-items:flex-start;background:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 1px 4px rgba(90,62,78,.08)}
+.dsay .dbean{font-size:28px;line-height:1}
+.dsay b{font-weight:400;font-size:15px;line-height:1.5;color:#5a3e4e}
+.dq{margin:12px 2px 6px;font-size:15px}
+.dmood{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.dmood button{display:flex;flex-direction:column;align-items:center;gap:2px;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:8px 2px;font-size:24px;cursor:pointer;min-width:0}
+.dmood button span{font:11px var(--font-body);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.dmood button.on{border-color:#e8a07a;background:#fff1e6;box-shadow:0 0 0 3px #fbe1d3}
+.dnote{width:100%;box-sizing:border-box;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:14px var(--font-body);background:#fff;color:var(--ink)}
+.dsaved{margin:6px 2px 0;font-size:12px;color:#8a6a76}
+.dheart{margin:6px 2px 0;font-size:13px;color:#c9614a}
+.dmemo{margin:0 2px 8px;font-size:14px;color:#6a5060}
+.dcheer{width:100%}
+.dstrip{display:flex;justify-content:space-between;margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}
+.dstrip span{display:flex;flex-direction:column;align-items:center;font-size:18px;min-width:0;flex:1}
+.dstrip i{font-style:normal;font-size:10px;color:#a08890}
+.nwk{margin:4px 0 8px;font-size:14px;color:#6a5060}
