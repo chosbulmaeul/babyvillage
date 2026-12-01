@@ -40,6 +40,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 })();
 const KIND = { abuse: '욕설·비방', spam: '도배·광고', sexual: '음란', privacy: '개인정보', etc: '기타' };
 async function loadMod() {
+  sb.rpc('bv_admin_cleanup').then(() => { }, () => { });
   const box = document.getElementById('mod');
   const { data, error } = await sb.rpc('bv_admin_mod');
   if (error) { box.innerHTML = '<h2>신고 · 오류</h2><p class="muted">불러오지 못했어요: ' + esc(error.message) + '</p>'; return; }
