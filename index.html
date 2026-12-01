@@ -66,14 +66,15 @@
     <label>출산 예정일<input id="mDue" type="date" required></label>
     <div class="lbl">집 모양</div>
     <div class="choices" id="mStyle">
-      <button type="button" data-v="mushroom" aria-pressed="true"><i style="background:#e2826b"></i>버섯집</button>
-      <button type="button" data-v="cloud" aria-pressed="false"><i style="background:#dfe4f4"></i>구름집</button>
-      <button type="button" data-v="star" aria-pressed="false"><i style="background:#7482c8"></i>별집</button>
-      <button type="button" data-v="forest" aria-pressed="false"><i style="background:#5a8f64"></i>숲속집</button>
+      <button type="button" data-v="mushroom" aria-pressed="true"><i class="th" data-th="house:mushroom" style="background-color:#e2826b"></i>버섯집</button>
+      <button type="button" data-v="cloud" aria-pressed="false"><i class="th" data-th="house:cloud" style="background-color:#dfe4f4"></i>구름집</button>
+      <button type="button" data-v="star" aria-pressed="false"><i class="th" data-th="house:star" style="background-color:#7482c8"></i>별집</button>
+      <button type="button" data-v="forest" aria-pressed="false"><i class="th" data-th="house:forest" style="background-color:#5a8f64"></i>숲속집</button>
     </div>
     <div class="lbl">어디에 살까요?</div>
     <div class="choices places" id="mPlace"></div>
     <label>내 이름표<input id="mName" maxlength="12" placeholder="콩이 엄마"></label>
+    <div class="namechips" id="mNameChips"></div>
     <div class="lookpick" data-for="make"></div>
     <p class="fine" id="makeLane"></p>
     <button class="primary" id="makeBtn">집 짓기</button>
@@ -89,6 +90,7 @@
     <p class="lead" id="jLine"></p>
     <div class="choices places" id="joinRole"><button type="button" data-r="dad" aria-pressed="false">👨 아빠예요<span>엄마처럼 꾸미고 사진 정리</span></button><button type="button" data-r="fam" aria-pressed="true">👪 가족이에요<span>할머니 · 이모 · 삼촌</span></button><button type="button" data-r="friend" aria-pressed="false">👋 친구·지인이에요<span>축하하러 놀러 왔어요</span></button></div>
     <label>내 이름표<input id="jName" maxlength="12" placeholder="외할머니" required></label>
+    <div class="namechips" id="jNameChips"></div>
     <div class="lookpick" data-for="join"></div>
     <button class="primary" id="joinBtn">놀러 가기</button>
     <p class="fine">로그인 없이 들어가요. 가족 대화방은 가족만 볼 수 있어요.</p>
@@ -137,7 +139,7 @@
   <p class="sub">지도에서 가고 싶은 곳을 누르면 바로 가요. 마을에서는 장소를 누르면 크게 보여요.</p>
   <canvas id="mapC" width="680" height="680" aria-label="지도"></canvas>
   <button class="primary" type="button" id="goPlazaMap">콩알 거리로 가기</button>
-  <div class="lrow"><button type="button" id="bSound" aria-pressed="true" aria-label="배경음악 끄기">♪ 배경음악</button><button type="button" id="newsAgain">🌟 오늘의 소식</button><button type="button" id="installBtn">📲 홈 화면에 추가</button><button type="button" id="tourAgain">처음 안내</button><button type="button" id="inqBtn">🏪 입점 문의</button><button type="button" id="myDataBtn">⚙️ 내 정보 관리</button><a href="legal/terms.html" target="_blank" rel="noopener" class="lnk">이용약관</a><a href="legal/privacy.html" target="_blank" rel="noopener" class="lnk">개인정보처리방침</a></div>
+  <div class="lrow"><button type="button" id="bSound" aria-pressed="true" aria-label="배경음악 끄기">♪ 배경음악</button><button type="button" id="boardBtn">📢 게시판 · 제안</button><button type="button" id="newsAgain">🌟 오늘의 소식</button><button type="button" id="installBtn">📲 홈 화면에 추가</button><button type="button" id="tourAgain">처음 안내</button><button type="button" id="inqBtn">🏪 입점 문의</button><button type="button" id="myDataBtn">⚙️ 내 정보 관리</button><a href="legal/terms.html" target="_blank" rel="noopener" class="lnk">이용약관</a><a href="legal/privacy.html" target="_blank" rel="noopener" class="lnk">개인정보처리방침</a></div>
   <div id="laneBox"><p class="sub">같은 해에 태어날 아기들이 한 마을에 살아요. 가고 싶은 곳을 눌러요.</p><div class="lanes" id="laneList"></div><p class="sub" style="margin-top:6px">집 찾기 · 이름을 누르면 바로 가요</p><div class="hlist" id="houseList"></div></div>
 </div>
 <div class="sheet" id="sheetMom" hidden>
@@ -208,6 +210,7 @@
 </div>
 <div id="prodView" hidden>
   <div class="pv">
+    <button type="button" id="prodX" class="pvx" aria-label="닫기">✕</button>
     <img id="prodImg" alt="상품 사진">
     <p id="prodBrand" class="kicker"></p>
     <h2 id="prodName"></h2>

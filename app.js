@@ -221,11 +221,12 @@ if (SEASON === 'xmas') {
   SNOW.pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: .35, map: new THREE.CanvasTexture(fl), transparent: true, depthWrite: false, color: '#ffffff' })); SNOW.pts.frustumCulled = false; scene.add(SNOW.pts);
 }
 function snowFrame(dt) {
-  if (!SNOW.pts) return; const out = zone === 'room' || zone === 'shop' || zone === 'cafe' || zone === 'beach' || zone === 'fly' || zone === 'hotel' || zone === 'hroom' || zone === 'aqua' || (zone === 'air' && me && me.g.position.z - AIR.z < 45); SNOW.pts.visible = !out; if (out) return;
-  const a = SNOW.pts.geometry.attributes.position.array, c = camera.position;
+  if (!SNOW.pts) return; const inHotel = zone === 'hotel' || zone === 'hroom', out = zone === 'room' || zone === 'shop' || zone === 'cafe' || zone === 'beach' || zone === 'fly' || zone === 'aqua' || (zone === 'air' && me && me.g.position.z - AIR.z < 45); SNOW.pts.visible = !out; if (out) return;
+  const a = SNOW.pts.geometry.attributes.position.array, c = camera.position, HX = PLAZA.x + HOTEL.lx, HZ = PLAZA.z + HOTEL.lz;
   for (let i = 0; i < SNOW.n; i++) { let x = a[i * 3], y = a[i * 3 + 1], z = a[i * 3 + 2]; y -= dt * (1.2 + (i % 5) * .25); x += Math.sin(T + i) * dt * .3;
     if (y < c.y - 12 || y < 0) { y = c.y + 18 + Math.random() * 4; x = c.x + (Math.random() - .5) * 70; z = c.z + (Math.random() - .5) * 70; }
     if (Math.abs(x - c.x) > 36) x = c.x + (Math.random() - .5) * 70; if (Math.abs(z - c.z) > 36) z = c.z + (Math.random() - .5) * 70;
+    if (inHotel && Math.abs(x - HX) < HOTEL.W / 2 + 1 && Math.abs(z - HZ) < HOTEL.D / 2 + 1) y = -999;   // 호텔 안에는 눈이 안 와요 (창밖만)
     a[i * 3] = x; a[i * 3 + 1] = y; a[i * 3 + 2] = z; }
   SNOW.pts.geometry.attributes.position.needsUpdate = true;
 }
@@ -903,8 +904,8 @@ function rideFrame(dt) {
   }
 }
 
-/* 야외 무대: 매시 정각과 30분에 3분 동안 자장가 공연과 불꽃놀이 */
-function showState() { const d = new Date(), m = d.getMinutes(), on = m % 30 < 3, sec = (m % 30) * 60 + d.getSeconds(); const nx = new Date(d); nx.setSeconds(0, 0); nx.setMinutes(m < 30 ? 30 : 60); return { on, sec, next: `${nx.getHours() % 24}:${String(nx.getMinutes()).padStart(2, '0')}` }; }
+/* 야외 무대: 15분마다(정각·15분·30분·45분) 3분 동안 자장가 공연과 불꽃놀이 */
+function showState() { const d = new Date(), m = d.getMinutes(), on = m % 15 < 3, sec = (m % 15) * 60 + d.getSeconds(); const nx = new Date(d); nx.setSeconds(0, 0); nx.setMinutes((Math.floor(m / 15) + 1) * 15); return { on, sec, next: `${nx.getHours() % 24}:${String(nx.getMinutes()).padStart(2, '0')}` }; }
 const fwGeo = new THREE.BufferGeometry(), FW_N = 7000, fwPos = new Float32Array(FW_N * 3), fwCol = new Float32Array(FW_N * 3), fwVel = new Float32Array(FW_N * 3), fwLife = new Float32Array(FW_N), fwMax = new Float32Array(FW_N), fwBase = new Float32Array(FW_N * 3), fwKind = new Uint8Array(FW_N);
 fwPos.fill(-999);
 fwGeo.setAttribute('position', new THREE.BufferAttribute(fwPos, 3)); fwGeo.setAttribute('color', new THREE.BufferAttribute(fwCol, 3));
@@ -988,7 +989,7 @@ function stageScreen(dt, st) {
   const gr = x.createLinearGradient(0, 0, W, H); gr.addColorStop(0, st.on ? `hsl(${(T * 40) % 360},60%,22%)` : '#1e1a30'); gr.addColorStop(1, st.on ? `hsl(${(T * 40 + 120) % 360},60%,18%)` : '#2b2350'); x.fillStyle = gr; x.fillRect(0, 0, W, H);
   for (let k = 0; k < 70; k++) { const px = (k * 137 + T * (st.on ? 60 : 8) * (k % 3 + 1)) % W, py = (k * 71) % H; x.fillStyle = ['#ffe9a8', '#ffc8e0', '#c8e8ff'][k % 3]; x.globalAlpha = .3 + .5 * Math.abs(Math.sin(T * 3 + k)); x.beginPath(); x.arc(px, py, 2 + k % 4, 0, 7); x.fill(); } x.globalAlpha = 1;
   x.textAlign = 'center'; x.fillStyle = '#ffffff';
-  if (!st.on) { x.font = '84px "Jua", sans-serif'; x.fillText('🎆 콩알 불꽃 공연', W / 2, 210); x.font = '52px "Jua", sans-serif'; x.fillStyle = '#ffc8e0'; x.fillText(`다음 공연 ${st.next} · 3분 동안`, W / 2, 310); x.font = '36px "Jua", sans-serif'; x.fillStyle = '#c8e8ff'; x.fillText('매시 정각과 30분에 시작해요', W / 2, 380); }
+  if (!st.on) { x.font = '84px "Jua", sans-serif'; x.fillText('🎆 콩알 불꽃 공연', W / 2, 210); x.font = '52px "Jua", sans-serif'; x.fillStyle = '#ffc8e0'; x.fillText(`다음 공연 ${st.next} · 3분 동안`, W / 2, 310); x.font = '36px "Jua", sans-serif'; x.fillStyle = '#c8e8ff'; x.fillText('15분마다(정각·15분·30분·45분) 시작해요', W / 2, 380); }
   else if (sec < 25) { x.font = '96px "Jua", sans-serif'; x.fillText('🎤 콩알 자장가 공연', W / 2, 220); x.font = '48px "Jua", sans-serif'; x.fillStyle = '#ffe14d'; x.fillText('곧 태어날 아기들을 위해', W / 2, 320); }
   else if (sec < 31) { const n = Math.max(1, 3 - Math.floor((sec - 25) / 2)); x.font = `${230 + Math.sin(T * 12) * 20}px "Jua", sans-serif`; x.fillStyle = '#ffe14d'; x.fillText(sec >= 30 ? '🎆' : String(n), W / 2, 330); }
   else { x.font = `${100 + Math.sin(T * 6) * 8}px "Jua", sans-serif`; x.fillStyle = '#ffffff'; x.fillText(sec > 158 ? '🎆 피날레! 🎆' : '건강하게 만나자 💕', W / 2, 230); x.font = '46px "Jua", sans-serif'; x.fillStyle = '#ffc8e0'; x.fillText('하늘을 올려다보세요!', W / 2, 330); for (let k = 0; k < 6; k++) { x.fillStyle = '#ff5fa2'; x.font = '54px "Jua", sans-serif'; x.fillText('♥', (k * 190 + T * 120) % W, 440 + Math.sin(T * 4 + k) * 20); } }
@@ -1797,7 +1798,7 @@ async function loadBag() { if (!sb || !myUid) return beachBag; const { data } = 
 function popup(id, html) { const old = document.getElementById(id); if (old) old.remove(); const ov = document.createElement('div'); ov.id = id; ov.className = 'bpop'; ov.innerHTML = `<div class="bp2">${html}</div>`; document.body.appendChild(ov); ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); }); const x = ov.querySelector('[data-x]'); if (x) x.onclick = () => ov.remove(); return ov; }
 async function openBeachShop(shopName) {
   const ov = popup('bshop', `<header><b>🌺 ${clean(shopName)} · 해변 한정 소품</b><button type="button" data-x>닫기</button></header><p class="sub">여기서만 담을 수 있는 소품이에요. <b>무료</b>로 담고, 종류마다 한 사람당 <b>3개까지</b>(집에 놓은 것 포함) 가질 수 있어요. 담은 소품은 우리 집 <b>꾸미기</b>에서 꺼내 놓아요.</p><div class="goods" id="bshopList"></div>`);
-  const draw = () => { const L = ov.querySelector('#bshopList'); L.innerHTML = BEACH_GOODS.map(k => `<div class="good"><i style="background:${ITEMS[k].c}"></i><b>${ITEMS[k].n}</b><small>${ITEMS[k].d}</small><span>가방 ${beachBag[k] || 0}개</span><button type="button" data-buy="${k}">🧺 담기 (무료)</button></div>`).join(''); };
+  const draw = () => { const L = ov.querySelector('#bshopList'); L.innerHTML = BEACH_GOODS.map(k => `<div class="good"><i class="th" data-th="${k}" style="background-color:${ITEMS[k].c}"></i><b>${ITEMS[k].n}</b><small>${ITEMS[k].d}</small><span>가방 ${beachBag[k] || 0}개</span><button type="button" data-buy="${k}">🧺 담기 (무료)</button></div>`).join(''); fillThumbs(L); };
   try { await ensureAuth(); } catch {}
   await loadBag(); draw();
   ov.querySelector('#bshopList').onclick = async e => { const bt = e.target.closest('[data-buy]'); if (!bt) return; const k = bt.dataset.buy; bt.disabled = true;
@@ -3347,7 +3348,7 @@ function openProduct(sd, p) {
   $('prodCoupon').hidden = !sd.coupon; if (sd.coupon) $('prodCoupon').textContent = `쿠폰 ${sd.coupon.code} · ${sd.coupon.text}`;
   $('prodView').hidden = false; track('view', sd.id + ':' + p.key);
 }
-$('prodClose').onclick = () => { $('prodView').hidden = true; viewingProd = null; };
+$('prodClose').onclick = $('prodX').onclick = () => { $('prodView').hidden = true; viewingProd = null; };
 $('prodView').addEventListener('click', e => { if (e.target === $('prodView')) { $('prodView').hidden = true; viewingProd = null; } });
 $('prodStore').addEventListener('click', e => { if (!$('prodStore').href) { e.preventDefault(); toast('입점하면 이 버튼이 브랜드 스토어 상품으로 연결돼요'); return; } track('store', viewingProd.sd.id + ':' + viewingProd.p.key); });
 $('prodCoupon').onclick = async () => { const cp = viewingProd && viewingProd.sd.coupon; if (!cp) return; try { await navigator.clipboard.writeText(cp.code); toast(`쿠폰 코드 ${cp.code}를 복사했어요`); } catch { toast(`쿠폰 코드: ${cp.code}`); } track('coupon', viewingProd.sd.id + ':' + viewingProd.p.key); };
@@ -4377,7 +4378,7 @@ actBtn.onclick = () => {
   else if (t.k === 'booth') openSheet('sheetBooth');
   else if (t.k === 'names') openNames();
   else if (t.k === 'cheer') sendCheer();
-  else if (t.k === 'stageinfo') toast(showState().on ? '지금 자장가 공연과 불꽃놀이가 한창이에요. 하늘을 올려다보세요!' : '공연은 매시 정각과 30분에 3분 동안 열려요');
+  else if (t.k === 'stageinfo') toast(showState().on ? '지금 자장가 공연과 불꽃놀이가 한창이에요. 하늘을 올려다보세요!' : '공연은 15분마다(정각·15분·30분·45분) 3분 동안 열려요');
   else if (t.k === 'momchat') openMom();
   else if (t.k === 'leaveCafe') leaveCafe();
   else if (t.k === 'order') orderDrink();
@@ -4423,7 +4424,7 @@ const itemButtons = cat => Object.entries(ITEMS).filter(([, v]) => v.cat === cat
 /* ---------- 물건 미리보기 그림: 실제 3D 모양을 작은 사진으로 찍어서 버튼에 보여줘요 ---------- */
 const THUMB = { cache: new Map(), q: [], busy: false, r: null, sc: null, cam: null, idle: 0 };
 function fillThumbs(root) {
-  (root || document).querySelectorAll('i.th[data-th]').forEach(el => { const k = el.dataset.th; let u = THUMB.cache.get(k); if (!u) { try { u = localStorage.getItem('bv_th1_' + k); if (u) THUMB.cache.set(k, u); } catch { } } if (u) { el.style.backgroundImage = `url(${u})`; el.classList.add('ok'); } else if (!THUMB.q.includes(k)) THUMB.q.push(k); });
+  (root || document).querySelectorAll('i.th[data-th]').forEach(el => { const k = el.dataset.th; let u = THUMB.cache.get(k); if (!u) { try { u = localStorage.getItem('bv_th2_' + k); if (u) THUMB.cache.set(k, u); } catch { } } if (u) { el.style.backgroundImage = `url(${u})`; el.classList.add('ok'); } else if (!THUMB.q.includes(k)) THUMB.q.push(k); });
   if (!THUMB.busy && THUMB.q.length) thumbNext();
 }
 async function thumbNext() {
@@ -4432,11 +4433,11 @@ async function thumbNext() {
   try {
     if (!THUMB.r) { THUMB.r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); THUMB.r.setPixelRatio(1); THUMB.r.setSize(128, 128); THUMB.r.outputEncoding = renderer.outputEncoding; THUMB.r.toneMapping = renderer.toneMapping;
       THUMB.sc = new THREE.Scene(); THUMB.sc.add(new THREE.HemisphereLight('#ffffff', '#c9b8a8', .95)); const dl = new THREE.DirectionalLight('#fff4e6', .8); dl.position.set(3, 5, 4); THUMB.sc.add(dl); THUMB.cam = new THREE.PerspectiveCamera(30, 1, .05, 100); }
-    const g = itemMesh(k); if (KK_ITEMS[k]) await kkLoad(KK_ITEMS[k][0]).catch(() => { }); await new Promise(r => setTimeout(r, 0));
-    g.rotation.y = .6; THUMB.sc.add(g); g.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()), R = Math.max(sz.x, sz.y, sz.z) * .62 || 1;
+    const g = k.startsWith('house:') ? makeHouseMesh({ style: k.slice(6) }).g : itemMesh(k); if (KK_ITEMS[k]) await kkLoad(KK_ITEMS[k][0]).catch(() => { }); await new Promise(r => setTimeout(r, 0));
+    g.rotation.y = k.startsWith('house:') ? .45 : .6; THUMB.sc.add(g); g.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()), R = Math.max(sz.x, sz.y, sz.z) * (k.startsWith('house:') ? .36 : .62) || 1; if (k.startsWith('house:')) c.set(0, 2.6, 0);
     const d = R / Math.sin(THREE.MathUtils.degToRad(15)); THUMB.cam.position.set(c.x, c.y + d * .38, c.z + d * .92); THUMB.cam.lookAt(c); THUMB.cam.near = d / 20; THUMB.cam.far = d * 4; THUMB.cam.updateProjectionMatrix();
-    THUMB.r.render(THUMB.sc, THUMB.cam); const url = THUMB.r.domElement.toDataURL('image/webp', .85); THUMB.sc.remove(g); try { localStorage.setItem('bv_th1_' + k, url); } catch { }
+    THUMB.r.render(THUMB.sc, THUMB.cam); const url = THUMB.r.domElement.toDataURL('image/webp', .85); THUMB.sc.remove(g); try { localStorage.setItem('bv_th2_' + k, url); } catch { }
     THUMB.cache.set(k, url); document.querySelectorAll(`i.th[data-th="${k}"]`).forEach(el => { el.style.backgroundImage = `url(${url})`; el.classList.add('ok'); });
   } catch (e) { }
   setTimeout(thumbNext, 16);
@@ -4517,7 +4518,7 @@ function startPlace(kind, spot, moving) {
   const ghost = itemMesh(kind); ghost.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = .55; m.material.depthWrite = false; m.castShadow = false; } });
   const ring = mesh(new THREE.RingGeometry(.7, .85, 32), new THREE.MeshBasicMaterial({ color: '#f0c75a', transparent: true, opacity: .9, toneMapped: false, depthWrite: false, depthTest: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .04; ring.renderOrder = 10; ghost.add(ring);
   // 가구 뒤에 가려도 어디 있는지 보이게: 둥실 화살표
-  const arrow = mesh(new THREE.ConeGeometry(.24, .5, 14), new THREE.MeshBasicMaterial({ color: '#ff7f6a', toneMapped: false, depthTest: false, transparent: true })); arrow.rotation.x = Math.PI; arrow.position.y = 2; arrow.renderOrder = 11; ghost.add(arrow); ghost.userData.arrow = arrow;
+  const arrow = mesh(new THREE.ConeGeometry(.24, .5, 14), new THREE.MeshBasicMaterial({ color: '#ff7f6a', toneMapped: false, depthTest: false, transparent: true })); arrow.rotation.x = Math.PI; arrow.position.y = 2; arrow.renderOrder = 11; ghost.add(arrow); ghost.userData.arrow = arrow; ghost.userData.ring = ring;
   scene.add(ghost);
   const base = spotBase(spot);
   let lx, lz, rot;
@@ -4529,13 +4530,26 @@ function startPlace(kind, spot, moving) {
   camTilt = Math.max(camTilt, 1.35);   // 위에서 내려다보면 놓을 자리가 잘 보여요
   ghost.position.set(base.x + lx, 0, base.z + lz); ghost.rotation.y = rot;
   toastOnce('placeHow', '물건을 손가락으로 끌거나, 조이스틱으로 조금씩 옮길 수 있어요', 3600);
-  bar(`${ITEMS[kind].n}: 끌어서 옮기고 돌려 보세요`, [['↺', () => turnGhost(-1)], ['↻', () => turnGhost(1)], ['여기에 놓기', confirmPlace, 'go'], ['취소', cancelPlace]]);
+  bar(`${ITEMS[kind].n}: 끌어서 옮기고 돌려 보세요`, [['↺', () => turnGhost(-1)], ['↻', () => turnGhost(1)], ['여기에 놓기', confirmPlace, 'go'], ['취소', cancelPlace]]); placeCheck();
 }
-function moveGhost(wx, wz) { if (!placing) return; const base = spotBase(placing.spot); [placing.lx, placing.lz] = clampLocal(placing.spot, wx - base.x, wz - base.z); placing.ghost.position.set(base.x + placing.lx, 0, base.z + placing.lz); }
-function turnGhost(dir) { if (!placing) return; placing.rot = normRot(placing.rot + dir * Math.PI / 4); placing.ghost.rotation.y = placing.rot; }
+function moveGhost(wx, wz) { if (!placing) return; const base = spotBase(placing.spot); [placing.lx, placing.lz] = clampLocal(placing.spot, wx - base.x, wz - base.z); placing.ghost.position.set(base.x + placing.lx, 0, base.z + placing.lz); placeCheck(); }
+// 놓을 수 있는 자리면 초록, 다른 물건·가구와 겹치면 빨강
+function placeOk(P) {
+  const { spot, lx, lz, moving } = P, base = spotBase(spot), x = base.x + lx, z = base.z + lz, arr = spot.room ? roomItems : spot.rec.items;
+  for (const o of arr) { if (o === moving || !o.g.visible) continue; if (Math.hypot(o.g.position.x - x, o.g.position.z - z) < .8) return false; }
+  if (spot.room) { for (const b of RU.boxes) { if (b.crib && !RU.crib.visible) continue; if (Math.abs(lx - b.x) < b.hx + .3 && Math.abs(lz - b.z) < b.hz + .3) return false; } if (Math.abs(lx) < 1.1 && lz > RD - 1.4) return false; }
+  else { for (const q of solids) if (Math.hypot(x - q.x, z - q.z) < q.r + .35) return false; if (Math.hypot(x - POND.x, z - POND.z) < POND.r + .5) return false; }
+  return true;
+}
+function placeCheck() {
+  if (!placing) return; const ok = placeOk(placing), c = ok ? '#4fcf7a' : '#ff5a5a'; placing.ok = ok;
+  const u = placing.ghost.userData; if (u.ring) u.ring.material.color.set(c); if (u.arrow) u.arrow.material.color.set(c);
+  const hb = $('placeHint'); if (hb && placing.kind) hb.textContent = ok ? `${ITEMS[placing.kind].n}: 초록색이면 놓을 수 있어요` : '🚫 빨간색은 다른 물건과 겹쳐요. 옆으로 옮겨 주세요';
+}
+function turnGhost(dir) { if (!placing) return; placing.rot = normRot(placing.rot + dir * Math.PI / 4); placing.ghost.rotation.y = placing.rot; placeCheck(); }
 function cancelPlace() { if (!placing) return; camTilt = placing.tilt0 ?? camTilt; scene.remove(placing.ghost); if (placing.moving && placing.moving.fromStore) { dropItemObj(placing.moving); placing.moving = null; } if (placing.moving) { placing.moving.g.visible = true; if (placing.moving.el) placing.moving.el.style.visibility = ''; } placing = null; hideBar(); }
 async function confirmPlace() {
-  if (!placing) return; const P = placing; placing = null; camTilt = P.tilt0 ?? camTilt; scene.remove(P.ghost); hideBar();
+  if (!placing) return; if (placing.ok === false) { toast('🚫 다른 물건과 겹치는 자리예요. 초록색이 되는 곳으로 옮겨 주세요'); return; } const P = placing; placing = null; camTilt = P.tilt0 ?? camTilt; scene.remove(P.ghost); hideBar();
   const { kind, spot, lx, lz, rot, moving } = P, base = spotBase(spot);
   if (moving) {
     const old = { ...moving.row };
@@ -4790,6 +4804,63 @@ $('tourAgain').onclick = () => { closeSheets(); showTour(true); };
 $('newsAgain').onclick = () => { closeSheets(); if (!mainRec() || !myHouses.has(mainRec().data.id)) { toast('우리 아기 집이 있으면 소식을 받아요'); return; } dailyNews(true); };
 $('installBtn').onclick = () => { closeSheets(); installApp(); };
 $('inqBtn').onclick = () => { closeSheets(); openInquiry('마을 안내'); };
+/* ---------- 📢 콩알 게시판: 공지 · 이런 거 만들어 주세요 · 오류 제보 ---------- */
+const KBD = { tab: 'notice', admin: null };
+const BD_TABS = { notice: '📢 공지', idea: '💡 제안하기', bug: '🐞 오류 제보' }, BD_ST = { new: '접수', doing: '만드는 중', done: '반영 완료', no: '보류' };
+async function openBoard(tab) {
+  if (!sb) return; ping('board'); if (tab) KBD.tab = tab;
+  if (KBD.admin === null) { try { await ensureAuth(); const { data } = await sb.rpc('bv_is_admin'); KBD.admin = !!data; } catch { KBD.admin = false; } }
+  const ov = popup('board', `<header><b>📢 콩알 게시판</b><button type="button" data-x>닫기</button></header><div class="bd-tabs">${Object.entries(BD_TABS).map(([k, v]) => `<button type="button" data-t="${k}" aria-pressed="${k === KBD.tab}">${v}</button>`).join('')}</div><div id="bdBody"></div>`);
+  ov.querySelectorAll('.bd-tabs button').forEach(b => b.onclick = () => { KBD.tab = b.dataset.t; ov.querySelectorAll('.bd-tabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); drawBoard(ov); });
+  drawBoard(ov);
+}
+async function drawBoard(ov) {
+  const box = ov.querySelector('#bdBody'), t = KBD.tab, canWrite = t !== 'notice' || KBD.admin;
+  const intro = t === 'idea' ? '갖고 싶은 장소, 놀이, 기능을 마음껏 적어 주세요. <b>하나하나 읽고 최대한 반영해서 만들어 드려요.</b> 다른 분 글에 👍를 누르면 먼저 만들어요.' : t === 'bug' ? '이상하게 움직이거나 안 되는 게 있으면 알려 주세요. 어디서(장소), 무엇을 했을 때인지 적어 주시면 빨리 고칠 수 있어요. <b>제보는 운영자만 볼 수 있어요.</b>' : '콩알집 새 소식과 바뀐 점을 알려 드려요.';
+  box.innerHTML = `<p class="sub">${intro}</p>${canWrite ? `<div class="bd-form"><input id="bdTitle" maxlength="40" placeholder="${t === 'idea' ? '예: 놀이공원 만들어 주세요' : t === 'bug' ? '예: 해변에서 캐릭터가 멈춰요' : '공지 제목'}"><textarea id="bdText" maxlength="600" placeholder="${t === 'idea' ? '어떤 모습이면 좋을지 자유롭게 적어 주세요' : t === 'bug' ? '언제, 어디서, 무엇을 했을 때 그랬는지 적어 주세요 (폰 기종도 알려 주시면 좋아요)' : '공지 내용'}"></textarea><button type="button" class="primary" id="bdSend">${t === 'notice' ? '공지 올리기' : '남기기'}</button></div>` : ''}<div class="bd-list"><p class="sub">불러오는 중…</p></div>`;
+  if (canWrite) box.querySelector('#bdSend').onclick = async e => {
+    const title = box.querySelector('#bdTitle').value.trim(), body = box.querySelector('#bdText').value.trim(); if (!body && !title) { toast('내용을 적어 주세요'); return; }
+    e.currentTarget.disabled = true;
+    try { await ensureAuth(); const { error } = await sb.rpc('bv_board_post', { p_kind: t, p_title: title, p_body: body || title, p_name: myName || '' }); if (error) throw error;
+      toast(t === 'bug' ? '🐞 제보 고마워요! 확인하고 고칠게요' : t === 'idea' ? '💡 고마워요! 꼼꼼히 읽고 반영해 볼게요' : '📢 공지를 올렸어요', 2800); drawBoard(ov); }
+    catch (er) { toast(errText(er, '올리지 못했어요')); e.currentTarget.disabled = false; }
+  };
+  let q = sb.from('bv_board').select('id,kind,uid,name,title,body,reply,status,hidden,created_at').eq('kind', t).order('created_at', { ascending: false }).limit(60);
+  const { data, error } = await q; const list = box.querySelector('.bd-list'); if (error) { list.innerHTML = '<p class="sub">불러오지 못했어요</p>'; return; }
+  const rows = data || []; let likes = new Map(), mine = new Set();
+  if (t === 'idea' && rows.length) { const { data: lk } = await sb.from('bv_board_likes').select('post_id,uid').in('post_id', rows.map(r => r.id)); (lk || []).forEach(l => { likes.set(l.post_id, (likes.get(l.post_id) || 0) + 1); if (l.uid === myUid) mine.add(l.post_id); }); rows.sort((a, b) => (likes.get(b.id) || 0) - (likes.get(a.id) || 0) || b.id - a.id); }
+  list.innerHTML = rows.length ? '' : `<p class="sub">${t === 'bug' ? '내가 남긴 제보가 여기 보여요.' : t === 'idea' ? '첫 아이디어를 남겨 주세요!' : '아직 공지가 없어요.'}</p>`;
+  rows.forEach(r => {
+    const d = document.createElement('div'); d.className = 'bd-post'; const dt = new Date(r.created_at);
+    d.innerHTML = `<b></b><small></small><p></p>${r.reply ? '<div class="rp"><b style="font-size:13px">💬 운영자 답변</b><p></p></div>' : ''}<div class="act"></div>`;
+    d.querySelector('b').textContent = r.title || (r.body || '').slice(0, 24);
+    if (t !== 'notice') { const st = document.createElement('span'); st.className = 'st ' + r.status; st.textContent = BD_ST[r.status] || ''; d.querySelector('b').appendChild(st); }
+    d.querySelector('small').textContent = `${clean(r.name || '')} · ${dt.getMonth() + 1}월 ${dt.getDate()}일${r.hidden ? ' · 숨김' : ''}`;
+    d.querySelector('p').textContent = r.title && r.body !== r.title ? r.body : (r.title ? '' : r.body); if (!d.querySelector('p').textContent) d.querySelector('p').remove();
+    if (r.reply) d.querySelector('.rp p').textContent = r.reply;
+    const act = d.querySelector('.act');
+    if (t === 'idea') { const b = document.createElement('button'); b.type = 'button'; const n = likes.get(r.id) || 0; b.textContent = `👍 나도 원해요 ${n}`; if (mine.has(r.id)) b.className = 'on';
+      b.onclick = async () => { try { await ensureAuth(); const on = mine.has(r.id); const { error } = on ? await sb.from('bv_board_likes').delete().eq('post_id', r.id).eq('uid', myUid) : await sb.from('bv_board_likes').insert({ post_id: r.id }); if (error) throw error; on ? mine.delete(r.id) : mine.add(r.id); const c = (likes.get(r.id) || 0) + (on ? -1 : 1); likes.set(r.id, c); b.textContent = `👍 나도 원해요 ${c}`; b.className = on ? '' : 'on'; } catch (er) { toast(errText(er, '누르지 못했어요')); } };
+      act.appendChild(b); }
+    if (r.uid === myUid || KBD.admin) { const x = document.createElement('button'); x.type = 'button'; x.textContent = '지우기'; x.onclick = async () => { if (x.dataset.sure !== '1') { x.dataset.sure = '1'; x.textContent = '정말 지울까요?'; return; } const { error } = await sb.from('bv_board').delete().eq('id', r.id); if (error) { toast('지우지 못했어요'); return; } d.remove(); }; act.appendChild(x); }
+    if (KBD.admin && t !== 'notice') { const a = document.createElement('button'); a.type = 'button'; a.textContent = '✍️ 답변·상태'; a.onclick = () => {
+        if (d.querySelector('.bd-form')) return; const f = document.createElement('div'); f.className = 'bd-form'; f.style.marginTop = '8px';
+        f.innerHTML = `<textarea maxlength="600" placeholder="답변 (비우면 답변 없음)"></textarea><div style="display:flex;gap:6px;flex-wrap:wrap">${Object.entries(BD_ST).map(([k, v]) => `<button type="button" class="ghost" data-s="${k}" style="flex:1;min-width:70px${k === r.status ? ';background:#fff1c8' : ''}">${v}</button>`).join('')}</div><label class="sub" style="display:flex;gap:6px;align-items:center"><input type="checkbox"${r.hidden ? ' checked' : ''}> 다른 사람에게 숨기기</label><button type="button" class="primary">저장</button>`;
+        f.querySelector('textarea').value = r.reply || ''; let stv = r.status; f.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { stv = b.dataset.s; f.querySelectorAll('[data-s]').forEach(y => y.style.background = y === b ? '#fff1c8' : ''); });
+        f.querySelector('.primary').onclick = async () => { const { error } = await sb.rpc('bv_board_reply', { p_id: r.id, p_reply: f.querySelector('textarea').value, p_status: stv, p_hidden: f.querySelector('input').checked }); if (error) { toast(errText(error, '저장하지 못했어요')); return; } toast('저장했어요'); drawBoard(ov); };
+        d.appendChild(f); }; act.appendChild(a); }
+    if (!act.children.length) act.remove();
+    list.appendChild(d);
+  });
+  if (t === 'notice' && rows[0]) try { localStorage.setItem('bv_notice_seen', String(rows[0].id)); } catch { }
+}
+async function noticeCheck() {
+  if (!sb) return; const { data } = await sb.from('bv_board').select('id,title').eq('kind', 'notice').order('id', { ascending: false }).limit(1); const n = data && data[0]; if (!n) return;
+  let seen = 0; try { seen = Number(localStorage.getItem('bv_notice_seen') || 0); } catch { } if (n.id <= seen) return;
+  setTimeout(() => toast(`📢 새 공지: ${clean(n.title || '')} · 마을 안내 > 게시판에서 볼 수 있어요`, 4200), 6000);
+}
+$('boardBtn').onclick = () => { closeSheets(); openBoard(); };
+
 $('myDataBtn').onclick = () => { closeSheets(); openMyData(); };
 setInterval(() => { if (zone === 'village' && myHouses && myHouses.size && $('memView').hidden && !document.querySelector('.bpop') && !document.querySelector('.sheet:not([hidden])')) { try { if (localStorage.getItem('bv_tour') === '1') return; } catch { return; } showTour(); } }, 3000);
 /* ---------- 다시 올 이유: 주수별 아기 소식 · 가족이 남긴 새 소식 · 태어난 뒤 이어지기 · 앱처럼 설치 ---------- */
@@ -4906,7 +4977,7 @@ function drawMap() {
     { const [x0, y0] = P(BEACH_PIER.x0, BEACH_PIER.z - BEACH_PIER.w); g.fillStyle = '#a07850'; g.fillRect(x0, y0, (BEACH_PIER.x1 - BEACH_PIER.x0) * k, BEACH_PIER.w * 2 * k); }
     BEACH_SHOPS.forEach(sh => { const [x, y] = P(sh.x - 4, sh.z - 3); g.fillStyle = sh.c; g.fillRect(x, y, 8 * k, 6 * k); });
     g.textAlign = 'center'; const lab = (t, x, z, c = '#2b2a3a', px = 18) => { const [a, b] = P(x, z); g.fillStyle = c; g.font = font(px, 700); g.fillText(t, a, b); };
-    lab('✈ 공항', 100, -8, '#2f4a8a'); lab('🐴 마차', 84, 22, '#8a5e40', 16); lab('🌺 대문', 58, -10, '#a8553a', 15); lab('가게 거리', -5, 26, '#7a3048', 15); lab('🍹 선셋 바', -80, -26, '#c9614a', 16); lab('🌊 그네', -116, 20, '#ffffff', 15); lab('🏮 풍등', -168, 44, '#ffe9a8', 15); lab('🛕 사원', 5, -72, '#5a5a5a', 15); lab('🏖 선베드', 25, 108, '#2f7fae', 15); lab('🌅 노을', -150, -60, '#ffd27a', 20);
+    lab('✈ 공항', 100, -8, '#2f4a8a'); lab('🐴 마차', 84, 22, '#8a5e40', 16); lab('🌺 대문', 58, -10, '#a8553a', 15); lab('가게 거리', -5, 26, '#7a3048', 15); lab('🍹 선셋 바', -80, -26, '#c9614a', 16); lab('🌊 그네', -116, 20, '#ffffff', 15); lab('🏮 풍등', -168, 44, '#ffe9a8', 15); lab('🛕 사원', 5, -72, '#5a5a5a', 15); { const a = 1.55, r = beachR(a) + 2; lab('🤿 스노클링', Math.cos(a) * r, Math.sin(a) * r - 6, '#ffffff', 17); } lab('🏖 선베드', 25, 108, '#2f7fae', 15); lab('🌅 노을', -150, -60, '#ffd27a', 20);
   } else if (zone === 'air') {
     const k = Math.min(W / 172, H / 140); mapTf = { air: true, k, cx: W / 2, cy: H / 2 + 4 * k }; const P = (x, z) => [W / 2 + x * k, mapTf.cy + z * k], R = (x0, x1, z0, z1, c) => { const [a, b] = P(x0, z0); g.fillStyle = c; g.fillRect(a, b, (x1 - x0) * k, (z1 - z0) * k); };
     g.fillStyle = '#8fbf7a'; g.fillRect(0, 0, W, H); R(-86, 86, 53, 69, '#55575f'); R(-86, 86, 46, 53, '#d8d2c8'); R(-78, 78, -64, 44, '#e9e6e1'); R(-78, 78, -6, -4.6, '#9aa3b5'); R(-4.5, 4.5, -6, -4.6, '#ffe14d');
@@ -5452,17 +5523,21 @@ $('goMake').onclick = () => showScreen('make');
 $('goLook').onclick = () => enterWorld(null);
 $('installNow').onclick = () => { if (installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; $('installNow').hidden = true; }); } else installApp(); };
 function prepMake() {
-  const d = new Date(Date.now() + 150 * DAY), min = new Date(Date.now() - 14 * DAY), max = new Date(Date.now() + 300 * DAY);
+  const d = new Date(Date.now() + 150 * DAY), min = new Date(Date.now() - 14 * DAY), max = new Date(Math.max(Date.now() + 300 * DAY, new Date(new Date().getFullYear() + 2, 11, 31).getTime()));   // 내후년 말까지 고를 수 있어요
   const f = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
   if (!$('mDue').value) $('mDue').value = f(d); $('mDue').min = f(min); $('mDue').max = f(max);
-  laneHint();
+  laneHint(); fillThumbs($('mStyle')); makeChips();
 }
 let makePlace = 0;   // 0 = 알아서 (덜 붐비는 곳)
 function laneHint() { const v = $('mDue').value; if (!v) { $('makeLane').textContent = ''; return; } const [y] = v.split('-').map(Number); $('makeLane').textContent = `${y}년생 마을${makePlace ? ' ' + PLACES[makePlace - 1].n : ''}에 집이 지어져요. 같은 해에 태어날 아기들이 이웃이에요.`; }
 $('mPlace').innerHTML = '<button type="button" data-v="0" aria-pressed="true">✨ 알아서</button>' + PLACES.map((P, i) => `<button type="button" data-v="${i + 1}" aria-pressed="false">${P.e} ${P.n}</button>`).join('');
 $('mPlace').onclick = e => { const b = e.target.closest('button[data-v]'); if (!b) return; makePlace = +b.dataset.v; $('mPlace').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); laneHint(); };
 $('mDue').addEventListener('input', laneHint);
-$('mNick').addEventListener('input', () => { $('mName').placeholder = ($('mNick').value.trim() || '콩이') + ' 엄마'; });
+$('mNick').addEventListener('input', () => { $('mName').placeholder = ($('mNick').value.trim() || '콩이') + ' 엄마'; makeChips(); });
+// 이름표 예시: 눌러서 바로 채워요
+function nameChips(el, input, list) { el.innerHTML = ''; list.forEach(t => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { input.value = t; input.focus(); }; el.appendChild(b); }); }
+function makeChips() { const n = clean($('mNick').value.trim()) || '콩이'; nameChips($('mNameChips'), $('mName'), [`${n} 엄마`, `${n} 아빠`]); }
+function joinChips() { const n = invitePeek && invitePeek.nick ? clean(invitePeek.nick) : '콩이'; nameChips($('jNameChips'), $('jName'), joinDad ? [`${n} 아빠`] : joinFriend ? [`${n} 엄마 친구`, `${n} 아빠 친구`, `${n} 이웃`] : [`${n} 외할머니`, `${n} 외할아버지`, `${n} 친할머니`, `${n} 친할아버지`, `${n} 이모`, `${n} 삼촌`, `${n} 고모`]); }
 $('mStyle').onclick = e => { const b = e.target.closest('button[data-v]'); if (!b) return; $('mStyle').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
 $('makeForm').onsubmit = async e => {
   e.preventDefault(); const btn = $('makeBtn'); btn.disabled = true; btn.textContent = '집 짓는 중…';
@@ -5483,7 +5558,7 @@ $('makeForm').onsubmit = async e => {
   finally { btn.disabled = false; btn.textContent = '집 짓기'; }
 };
 let inviteCode = null, invitePeek = null, joinDad = false, joinFriend = false;
-document.querySelectorAll('#joinRole button').forEach(b => b.onclick = () => { joinDad = b.dataset.r === 'dad'; joinFriend = b.dataset.r === 'friend'; document.querySelectorAll('#joinRole button').forEach(x => x.setAttribute('aria-pressed', x === b)); const nk = invitePeek && invitePeek.nick ? invitePeek.nick + ' ' : ''; $('jName').placeholder = joinDad ? `아빠 → ${nk}아빠로 보여요` : joinFriend ? `지은 → ${nk}친구 지은` : `외할머니 → ${nk}외할머니`; if (joinDad && !$('jName').value.trim()) $('jName').value = '아빠'; });
+document.querySelectorAll('#joinRole button').forEach(b => b.onclick = () => { joinDad = b.dataset.r === 'dad'; joinFriend = b.dataset.r === 'friend'; document.querySelectorAll('#joinRole button').forEach(x => x.setAttribute('aria-pressed', x === b)); const nk = invitePeek && invitePeek.nick ? invitePeek.nick + ' ' : ''; $('jName').placeholder = joinDad ? `아빠 → ${nk}아빠로 보여요` : joinFriend ? `지은 → ${nk}친구 지은` : `외할머니 → ${nk}외할머니`; if (joinDad && !$('jName').value.trim()) $('jName').value = '아빠'; joinChips(); });
 async function showInvite(code) {
   inviteCode = code;
   const { data } = await sb.rpc('bv_peek', { p_invite: code });
@@ -5495,7 +5570,7 @@ async function showInvite(code) {
   $('jLane').textContent = `${h.village}년생 마을 · ${placeOf(h.lane).n}`;
   $('jTitle').textContent = `${h.nick}네 집에 초대받았어요`;
   $('jLine').textContent = wi.left >= 0 ? `${h.nick}${josa(h.nick, '는', '는')} 지금 ${wi.w}주예요. 만나기까지 ${ddayText(h.due)}. 놀러 가서 선물도 놓고 집도 같이 꾸며 주세요.` : `${h.nick}${josa(h.nick, '를', '를')} 곧 만나요. 놀러 가서 선물 하나 놓아 주세요.`;
-  showScreen('join'); setTimeout(() => drawPreview(document.querySelector('.lookpick[data-for=join]'), pickers.join), 50); return true;
+  joinChips(); showScreen('join'); setTimeout(() => drawPreview(document.querySelector('.lookpick[data-for=join]'), pickers.join), 50); return true;
 }
 $('joinForm').onsubmit = async e => {
   e.preventDefault(); const btn = $('joinBtn'); btn.disabled = true; btn.textContent = '들어가는 중…';
@@ -5515,7 +5590,7 @@ $('joinForm').onsubmit = async e => {
 
 /* ---------- 마을로 들어가기 ---------- */
 async function enterWorld(houseId, first) {
-  showScreen('loading');
+  showScreen('loading'); noticeCheck().catch(() => { });
   await loadVillage();
   if (!me || me.look !== myLook || me.name !== myName) rebuildMe();
   leaveRoomNow(); zone = 'village';
